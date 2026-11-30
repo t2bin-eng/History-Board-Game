@@ -322,7 +322,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [lowLatency, setLowLatency] = usePersistentFlag("lessondeck.lowLatency", true);
   /** 도형 보정(긋다 멈추면 도형·직선)·필기 보정(뗄 때 글씨를 반듯하게) */
   const [straighten, setStraighten] = usePersistentFlag("lessondeck.straighten", true);
-  const [beautify, setBeautify] = usePersistentFlag("lessondeck.beautify", true);
+  // 필기 보정 (v0.55부터 기본 끔, 새 키 — 펜을 뗄 때 글씨가 바뀌어 보정이 세다는 의견. 삼성노트처럼 쓴 그대로)
+  const [beautify, setBeautify] = usePersistentFlag("lessondeck.beautify2", false);
   const [debugOpen, setDebugOpen] = usePersistentFlag("lessondeck.debugOpen", false);
   const [pagePanelOpen, setPagePanelOpen] = usePersistentFlag("lessondeck.pagePanel", true);
   const [paletteOpen, setPaletteOpen] = usePersistentFlag("lessondeck.penPalette", true);
