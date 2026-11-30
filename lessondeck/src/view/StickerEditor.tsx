@@ -7,6 +7,7 @@ import {
   Crop,
   FlipHorizontal2,
   FlipVertical2,
+  Lock,
   Maximize2,
   MoveUpRight,
   Paintbrush,
@@ -71,6 +72,8 @@ interface Props {
   onPopup: () => void;
   /** 팝업 그림에서 화살표 내기 (v0.52): 다음에 누른 곳·상자·팝업 그림을 가리킴 */
   onArrow?: () => void;
+  /** 잠그기 (v0.57): 옮기기·크기·꾸미기·지우기를 하지 않게 (길게 눌러 풀기) */
+  onLock?: () => void;
 }
 
 type Gesture =
@@ -478,6 +481,11 @@ export function StickerEditor(props: Props) {
             <ToolButton label="스티커 복제" onClick={props.onDuplicate}>
               <CopyPlus size={17} />
             </ToolButton>
+            {props.onLock && (
+              <ToolButton label="잠그기 (옮기거나 고치지 않게, 길게 눌러 풀기)" onClick={props.onLock}>
+                <Lock size={17} />
+              </ToolButton>
+            )}
             <ToolButton label="스티커 지우기" onClick={props.onDelete}>
               <Trash2 size={17} />
             </ToolButton>

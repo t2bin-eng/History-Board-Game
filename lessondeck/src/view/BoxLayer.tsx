@@ -23,6 +23,7 @@ import {
   Italic,
   Keyboard,
   Copy,
+  Lock,
   ExternalLink,
   Link2,
   Minus,
@@ -137,6 +138,10 @@ interface Props {
   liveSticker?: Sticker | null;
   /** 손가락 필기 (v0.52): 켜져 있으면 텍스트 모드에서도 한 손가락은 펜처럼(베일 끌어 그리기), 꺼져 있으면 빈 곳을 끄는 손가락은 스크롤 */
   fingerDraw?: boolean;
+  /** 잠그기 (v0.57, 상자 막대의 자물쇠) */
+  onLock?: (id: string) => void;
+  /** 잠긴 상자를 톡 눌렀을 때 (알림: 풀기 단추) */
+  onLockedTap?: (id: string) => void;
 }
 
 const DRAG_SLOP = 5;
@@ -154,6 +159,8 @@ export interface StickerGrab {
   /** 스티커 왼쪽 위 (페이지 대비) — 끌면 여기서 옮긴다 */
   x: number;
   y: number;
+  /** 잠긴 그림 (v0.57): 끌어도 옮기지 않고(손가락은 스크롤), 톡은 알림 */
+  locked?: boolean;
 }
 /** 입력 중인 상자: 이만큼 넘게 누른 채 있다가 끌면 글자 고르기, 그 전에 끌면 상자 옮기기 (v0.52) */
 const HOLD_SELECT_MS = 300;
@@ -242,6 +249,8 @@ export function BoxLayer(props: Props) {
     dy: number;
     moved: boolean;
     grip?: boolean;
+    /** 잠긴 상자 (v0.57): 옮기지 않고 톡만 본다 */
+    locked?: boolean;
     /** 입력 중인 상자의 몸통을 누름 (v0.52): 누른 시각과 그때의 입력 칸 고른 자리 (옮기면 되돌린다) */
     typing?: { t: number; start: number; end: number; dir: "forward" | "backward" | "none" };
   } | null>(null);
@@ -292,7 +301,7 @@ export function BoxLayer(props: Props) {
   useFontsVersion();
 
   // 이미지 끌기 (v0.52, 텍스트 모드)
-  const grab = useRef<{ id: string; pointer: number; sx: number; sy: number; x0: number; y0: number; w: number; h: number; moved: boolean; last?: { x: number; y: number } } | null>(null);
+  const grab = useRef<{ id: string; pointer: number; sx: number; sy: number; x0: number; y0: number; w: number; h: number; moved: boolean; locked?: boolean; last?: { x: number; y: number } } | null>(null);
   // 길게 누르기로 메뉴가 열리면 누르고 있던 상자는 고르기·고치기로 넘어가지 않는다 (이미지도)
   useEffect(() => {
     const onLongPress = () => {
@@ -524,7 +533,8 @@ export function BoxLayer(props: Props) {
   const onGrabDown = (g: StickerGrab, e: ReactPointerEvent<HTMLElement>) => {
     if (e.button > 0) return;
     e.stopPropagation();
-    grab.current = { id: g.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, x0: g.x, y0: g.y, w: g.width / size.width, h: g.height / size.height, moved: false };
+    grab.current = { id: g.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, x0: g.x, y0: g.y, w: g.width / size.width, h: g.height / size.height, moved: false, locked: g.locked };
+    // 잠긴 그림 (v0.57): 옮기지 않는다 — 손가락은 그대로 스크롤·확대, 톡은 알림. 끌다가 빈 곳에서 떼도 새 상자가 생기지 않게 잡아는 둔다
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -535,6 +545,10 @@ export function BoxLayer(props: Props) {
     const g = grab.current;
     if (!g || g.pointer !== e.pointerId) return;
     if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < DRAG_SLOP) return;
+    if (g.locked) {
+      grab.current = null;
+      return;
+    }
     g.moved = true;
     const r = layerRef.current!.getBoundingClientRect();
     // 가운데가 페이지 밖으로 나가지 않게
@@ -558,6 +572,18 @@ export function BoxLayer(props: Props) {
 
   const onBoxDown = (b: TextBox, e: ReactPointerEvent<HTMLElement>) => {
     if (!editMode || e.button > 0) return;
+    if (b.locked) {
+      // 잠긴 상자 (v0.57): 잡지 않는다 — 손가락은 그대로 스크롤·확대, 톡은 알림(화살표로 잇는 중이면 잇기)
+      drag.current = { id: b.id, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0, moved: false, locked: true };
+      e.stopPropagation();
+      // 잡아 둔다: 끌다가 빈 곳에서 떼도 그 클릭으로 새 상자가 생기지 않게 (손가락 스크롤·확대는 그대로)
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // 잡을 수 없는 포인터면 그냥 둔다
+      }
+      return;
+    }
     if (editingId === b.id) {
       // 입력 중 (v0.52): 바로 끌면 상자를 옮기고, 잠깐(HOLD_SELECT_MS) 누른 채 끌면 글자 고르기(브라우저 그대로), 톡은 커서.
       // 0.51까지는 입력 중인 상자는 옮기기 손잡이로만 옮길 수 있어, 텍스트 모드에서 만든 상자(바로 입력 중)를 끌어도 움직이지 않았다
@@ -593,6 +619,10 @@ export function BoxLayer(props: Props) {
     if (!d || d.pointer !== e.pointerId) return;
     if (!d.moved) {
       if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < DRAG_SLOP) return;
+      if (d.locked) {
+        drag.current = null;
+        return;
+      }
       if (d.typing && performance.now() - d.typing.t > HOLD_SELECT_MS) {
         // 잠깐 누른 뒤 끈 것: 글자 고르기
         drag.current = null;
@@ -621,6 +651,14 @@ export function BoxLayer(props: Props) {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
     drag.current = null;
+    if (d.locked) {
+      if (e.type !== "pointerup") return;
+      if (props.connectFrom) {
+        if (b.id !== props.connectFrom) props.onConnect(b.id);
+        else props.onCancelConnect();
+      } else props.onLockedTap?.(b.id);
+      return;
+    }
     if (d.moved) {
       if (dragPos && dragPos.id === b.id) props.onMove(b.id, dragPos.x, dragPos.y);
       setDragPos(null);
@@ -822,17 +860,24 @@ export function BoxLayer(props: Props) {
         props.grabs?.map((g) => (
           <div
             key={g.id}
-            className="sticker-grab"
+            className={`sticker-grab${g.locked ? " locked" : ""}`}
             data-no-gesture
+            data-finger-pan={g.locked || undefined}
             data-sticker-id={g.id}
-            aria-label="이미지 (끌어서 옮기기 · 눌러서 고르기)"
+            aria-label={g.locked ? "잠긴 이미지" : "이미지 (끌어서 옮기기 · 눌러서 고르기)"}
             style={{ left: g.left, top: g.top, width: g.width, height: g.height, transform: g.angle ? `rotate(${g.angle}rad)` : undefined }}
             onPointerDown={(e) => onGrabDown(g, e)}
             onPointerMove={onGrabMove}
             onPointerUp={onGrabUp}
             onPointerCancel={onGrabUp}
             onClick={(e) => e.stopPropagation()}
-          />
+          >
+            {g.locked && (
+              <span className="lock-badge" aria-hidden="true">
+                <Lock size={12} strokeWidth={2.6} />
+              </span>
+            )}
+          </div>
         ))}
       {shapes.length > 0 && (
         <svg className="arrow-layer" width={size.width} height={size.height} aria-hidden={!editMode}>
@@ -920,8 +965,10 @@ export function BoxLayer(props: Props) {
         const live = liveSize?.id === b.id ? { ...b, w: liveSize.w, h: liveSize.h } : b;
         const label = boxLabel(b, pages, hidden);
         const dangling = isDangling(b, pages);
-        const editing = editingId === b.id;
-        const selected = selectedId === b.id && editMode;
+        // 잠긴 상자 (v0.57)는 고르거나 고치지 않는다
+        const editing = editingId === b.id && !b.locked;
+        const selected = selectedId === b.id && editMode && !b.locked;
+        const lockedHere = editMode && !!b.locked;
         // 줄은 직접 나눈다 (썸네일과 같은 결과). 크기가 정해진 상자는 글자 크기도 상자에 맞춘다
         const layout = layoutBox({ ...live, x: pos.x }, editing ? b.text || label : label, heightRatio, measureFor(b));
         const fontSize = (layout.size * size.width) / 1000;
@@ -1021,6 +1068,7 @@ export function BoxLayer(props: Props) {
           b.veil && "veil-box",
           marked.has(b.id) && "marked",
           emph?.id === b.id && `emph-${emph.kind}`,
+          lockedHere && "locked",
           // 작은 상자 (v0.55): 모서리 손잡이는 바깥쪽만 잡혀 가운데를 끌면 옮겨진다
           selected && rect && Math.min(rect.w, rect.h) * zoom < COMPACT_FRAME_PX && "compact",
         ]
@@ -1044,6 +1092,8 @@ export function BoxLayer(props: Props) {
           className,
           style,
           "data-no-gesture": true,
+          // 잠긴 상자는 손가락으로 끌면 스크롤·확대 (v0.57)
+          "data-finger-pan": lockedHere || undefined,
           "data-box-id": b.id,
           onPointerDown: (e: ReactPointerEvent<HTMLElement>) => onBoxDown(b, e),
           onPointerMove: onBoxMove,
@@ -1088,6 +1138,10 @@ export function BoxLayer(props: Props) {
               else emphasize(b.id, b.anim?.emphasis, true);
             }}
             onVeilColor={(c) => props.onVeilColor?.(b.id, c)}
+            onLock={() => {
+              if (editing) finishEdit();
+              props.onLock?.(b.id);
+            }}
             panel={boxPanel?.id === b.id ? boxPanel.panel : null}
             setPanel={(panel) => setBoxPanel(panel ? { id: b.id, panel } : null)}
             onStartConnect={() => {
@@ -1306,6 +1360,11 @@ export function BoxLayer(props: Props) {
               {body}
               {toolbar}
               {handles}
+              {lockedHere && (
+                <span className="lock-badge" aria-label="잠김" title="잠긴 상자 (길게 눌러 잠금 풀기)">
+                  <Lock size={11} strokeWidth={2.6} />
+                </span>
+              )}
               {editMode && b.anim && !b.veil && !playing && (
                 <span className="tb-anim-badge" aria-label="애니메이션 있음" title={foldable(b) ? "강의 모드에서 쪽지로 접혀 있다가 누르면 펼쳐짐" : "강의 모드에서 손가락으로 누르면 강조"}>
                   {foldable(b) ? <StickyNote size={11} strokeWidth={2.6} /> : <Sparkles size={11} strokeWidth={2.6} />}
@@ -1349,6 +1408,7 @@ function BoxToolbar({
   onCopy,
   onCut,
   onDelete,
+  onLock,
 }: {
   box: TextBox;
   /** 상자 위쪽 자리 (페이지 px): 막대 높이보다 모자라면 상자 아래에 둔다 */
@@ -1384,6 +1444,8 @@ function BoxToolbar({
   onCopy: () => void;
   onCut: () => void;
   onDelete: () => void;
+  /** 잠그기 (v0.57) */
+  onLock: () => void;
 }) {
   // 상자를 끌거나 고르는 동작과 겹치지 않게 막대 위의 누름은 상자에 전달하지 않는다
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -1449,6 +1511,9 @@ function BoxToolbar({
         </button>
         <button aria-label="상자 잘라내기" title="잘라내기 (Ctrl+X)" onClick={onCut}>
           <Scissors size={16} />
+        </button>
+        <button aria-label="상자 잠그기" title="잠그기 (옮기거나 고치지 않게, 길게 눌러 풀기)" onClick={onLock}>
+          <Lock size={16} />
         </button>
         <button aria-label="상자 지우기" title="지우기" onClick={onDelete}>
           <Trash2 size={16} />
@@ -1526,6 +1591,9 @@ function BoxToolbar({
       </button>
       <button aria-label="상자 잘라내기" title="잘라내기 (Ctrl+X)" onClick={onCut}>
         <Scissors size={16} />
+      </button>
+      <button aria-label="상자 잠그기" title="잠그기 (옮기거나 고치지 않게, 길게 눌러 풀기)" onClick={onLock}>
+        <Lock size={16} />
       </button>
       <button aria-label="상자 지우기" title="지우기" onClick={onDelete}>
         <Trash2 size={16} />

@@ -58,6 +58,8 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
   const onDown = (s: Sticker, e: ReactPointerEvent) => {
     if (!interactive || e.button > 0) return;
     press.current = { id: s.id, pointer: e.pointerId, x: e.clientX, y: e.clientY, long: false, sx: s.x, sy: s.y, moved: false };
+    // 잠긴 그림 (v0.57): 옮기지 않는다 — 톡은 그대로 크게 보기, 손가락으로 끌면 스크롤
+    if (s.locked) return;
     // 끌어 옮길 수 있게 (빨리 끌어도 작은 아이콘 밖으로 빠지지 않게) 잡아 둔다
     try {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -68,7 +70,7 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
   // 아이콘 끌어 옮기기 (v0.50.1): 톡은 크게 보기, 10px 넘게 끌면 그 자리로 옮긴다 (0.50까지는 길게 눌러 고른 뒤에만 옮길 수 있었다)
   const onMove = (s: Sticker, e: ReactPointerEvent) => {
     const p = press.current;
-    if (!p || p.id !== s.id || p.pointer !== e.pointerId || !onMoveIcon) return;
+    if (!p || p.id !== s.id || p.pointer !== e.pointerId || !onMoveIcon || s.locked) return;
     if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= TAP_SLOP) return;
     p.moved = true;
     p.long = true;
@@ -116,9 +118,9 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
             size={size}
             className={`popup-icon${open === s.id ? " opened" : ""}${drag?.id === s.id ? " dragging" : ""}${connectFrom === s.id ? " connect-from" : ""}`}
             role={interactive ? "button" : undefined}
-            aria-label={interactive ? "그림 크게 보기" : undefined}
-            title={interactive ? "눌러서 크게 보기 · 끌어서 옮기기" : undefined}
-            data-no-gesture={interactive && onMoveIcon ? true : undefined}
+            aria-label={interactive ? (s.locked ? "잠긴 그림 크게 보기" : "그림 크게 보기") : undefined}
+            title={interactive ? (s.locked ? "눌러서 크게 보기 (잠김: 길게 눌러 풀기)" : "눌러서 크게 보기 · 끌어서 옮기기") : undefined}
+            data-no-gesture={interactive && onMoveIcon && !s.locked ? true : undefined}
             onPointerDown={(e) => onDown(s1, e)}
             onPointerMove={(e) => onMove(s1, e)}
             onPointerUp={(e) => onUp(s, e)}

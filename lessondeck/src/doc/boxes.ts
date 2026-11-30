@@ -215,7 +215,8 @@ export function pasteBoxes(
   let unlinked = 0;
   if (!pages.some((p) => p.id === pageId)) return { pages, ids, unlinked };
   clip.boxes.forEach((src, i) => {
-    const { backOf: _backOf, link, role, ...rest } = src;
+    // 잠금은 풀린 채로 붙는다 (v0.57: 상자만 붙이면 바로 옮기고 고치려는 것이므로)
+    const { backOf: _backOf, link, role, locked: _locked, ...rest } = src;
     let box: TextBox = { ...rest, id: newId("b"), x: Math.min(0.95, Math.max(0, rest.x + dx)), y: Math.min(0.97, Math.max(0, rest.y + dy)) };
     let pageLink = link?.type === "page" ? link : undefined;
     if (link?.type === "url") box.link = link;

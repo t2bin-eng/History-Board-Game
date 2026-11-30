@@ -29,7 +29,8 @@ export function Toaster() {
           className="toast-action"
           onClick={() => {
             toast.action!.run();
-            setToast(null);
+            // 단추가 새 알림을 띄웠으면 (예: 잠금 풀기 → "풀었습니다") 그것은 남긴다
+            setToast((cur) => (cur === toast ? null : cur));
           }}
         >
           {toast.action.label}

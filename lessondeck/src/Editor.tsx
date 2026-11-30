@@ -46,6 +46,8 @@ import {
   Trash2,
   Type,
   Undo2,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -1605,6 +1607,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
 
   const selectSticker = (id: string, style = false) => {
+    if (findSticker(id)?.sticker.locked) return lockedNotice("sticker", id);
     setSelectedSticker(id);
     setCropping(false);
     setSelectedBox(null);
@@ -1752,9 +1755,36 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const pickStickerAt = (clientX: number, clientY: number): boolean => {
     const id = stickerAt(clientX, clientY);
     if (!id) return false;
+    // 잠긴 그림 (v0.57): 고르지 않고 알린다
+    if (findSticker(id)?.sticker.locked) {
+      lockedNotice("sticker", id);
+      return true;
+    }
     if (id !== selectedSticker) selectSticker(id);
     return true;
   };
+
+  // ── 잠금 (v0.57, SPEC 5장 boxes·stickers `locked`): 옮기기·크기·고치기·지우기를 막는다 ──
+  const setBoxLocked = (id: string, on: boolean) => {
+    editBoxes(id, (pages, pageId) => patchBox(pages, pageId, id, { locked: on ? true : undefined }));
+    if (on) {
+      setSelectedBox(null);
+      setEditingBox(null);
+      setSelectedArrow(null);
+    }
+    showToast(on ? "글상자를 잠갔습니다 — 옮기거나 고치지 않습니다 (길게 눌러 잠금 풀기)" : "글상자 잠금을 풀었습니다");
+  };
+  const setStickerLocked = (id: string, on: boolean) => {
+    editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { locked: on ? true : undefined }));
+    if (on) deselectSticker();
+    showToast(on ? "그림을 잠갔습니다 — 옮기거나 크기를 바꾸지 않습니다 (길게 눌러 잠금 풀기)" : "그림 잠금을 풀었습니다");
+  };
+  /** 잠긴 것을 눌렀을 때: 알림의 단추로 풀 수 있게 */
+  const lockedNotice = (kind: "box" | "sticker", id: string) =>
+    showToast(kind === "box" ? "잠긴 글상자입니다" : "잠긴 그림입니다", {
+      label: "잠금 풀기",
+      run: () => (kind === "box" ? setBoxLocked(id, false) : setStickerLocked(id, false)),
+    });
 
   /** 클립보드에 든 것을 지금 페이지에 붙인다 (페이지면 지금 페이지 뒤에) */
   const pasteAny = (at?: { x: number; y: number }) => {
@@ -1892,6 +1922,45 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (!box) return { groups: [] };
       const id = box.id;
       const dangling = isDangling(box, doc.pages);
+      const openLink = box.link &&
+        !dangling && {
+          label: box.link.type === "url" ? "링크 열기" : `${pageNumberLabel(doc.pages, doc.hidden, box.link.pageId)}으로 가기`,
+          icon: box.link.type === "url" ? <ExternalLink size={18} /> : <Link2 size={18} />,
+          onSelect: () => (box.link!.type === "url" ? openExternal(box.link!.url) : followLink(box.link!)),
+        };
+      // 잠긴 상자 (v0.57): 풀기·링크·화살표·복사만
+      if (box.locked) {
+        return {
+          title: `${box.veil ? "베일" : box.link ? "링크" : "글상자"} (잠김)`,
+          groups: [
+            [
+              openLink,
+              { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setBoxLocked(id, false) },
+              !box.veil && {
+                label: "화살표",
+                icon: <MoveUpRight size={18} />,
+                onSelect: () => {
+                  startConnect(id);
+                  showToast("화살표 끝을 둘 곳이나 이을 상자·팝업 그림을 누르세요");
+                },
+              },
+            ],
+            [
+              {
+                label: "복사",
+                icon: <Copy size={18} />,
+                hint: "Ctrl+C",
+                onSelect: () => {
+                  copyBox(id);
+                  showToast("상자를 복사했습니다. 붙일 곳을 길게 누르세요");
+                },
+              },
+              { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicateBox(id) },
+              { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+            ],
+          ],
+        };
+      }
       return {
         title: box.veil ? "베일" : box.link ? "링크" : "글상자",
         groups: [
@@ -1932,6 +2001,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setSelectedBox(id);
               },
             },
+            { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setBoxLocked(id, true) },
           ],
           [
             {
@@ -1969,7 +2039,32 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     }
     if (menu.kind === "sticker") {
       const id = menu.stickerId;
-      if (!findSticker(id)) return { groups: [] };
+      const found = findSticker(id);
+      if (!found) return { groups: [] };
+      // 잠긴 그림 (v0.57): 풀기·화살표(팝업)·복사만
+      if (found.sticker.locked) {
+        return {
+          title: found.sticker.popup ? "팝업 그림 (잠김)" : "스티커 (잠김)",
+          groups: [
+            [
+              { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setStickerLocked(id, false) },
+              found.sticker.popup && {
+                label: "화살표",
+                icon: <MoveUpRight size={18} />,
+                onSelect: () => {
+                  startConnect(id);
+                  showToast("화살표 끝을 둘 곳이나 이을 상자·팝업 그림을 누르세요");
+                },
+              },
+            ],
+            [
+              { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
+              { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
+              { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+            ],
+          ],
+        };
+      }
       return {
         title: "스티커",
         groups: [
@@ -1994,6 +2089,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   },
                 ]),
             { label: "꾸미기", icon: <Paintbrush size={18} />, onSelect: () => selectSticker(id, true) },
+            { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setStickerLocked(id, true) },
             // 팝업 그림에서 화살표 (v0.52)
             ...(findSticker(id)?.sticker.popup
               ? [
@@ -2644,7 +2740,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     current && textMode && !veilMode && !connectFrom && !selectedSticker && !cropping
                       ? stickersOf(page).map((s) => {
                           const b = shownBox(s, mediaAsset(doc.assets, s.asset), size);
-                          return { id: s.id, left: b.left, top: b.top, width: b.width, height: b.height, angle: b.angle, x: s.x, y: s.y };
+                          return { id: s.id, left: b.left, top: b.top, width: b.width, height: b.height, angle: b.angle, x: s.x, y: s.y, locked: !!s.locked };
                         })
                       : undefined
                   }
@@ -2688,6 +2784,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   onCut={(id) => cutBox(id)}
                   onDelete={(id) => deleteBox(id)}
                   onPickAt={pickStickerAt}
+                  onLock={(id) => setBoxLocked(id, true)}
+                  onLockedTap={(id) => lockedNotice("box", id)}
                 />
                 <PopupLayer
                   page={page}
@@ -2721,6 +2819,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                       onDelete={() => deleteSticker(id)}
                       onOrder={(to) => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, to))}
                       onPopup={() => toggleStickerPopup(id)}
+                      onLock={() => setStickerLocked(id, true)}
                       onArrow={() => {
                         startConnect(id);
                         showToast("화살표 끝을 둘 곳이나 이을 상자·팝업 그림을 누르세요");

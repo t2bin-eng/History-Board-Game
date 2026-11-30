@@ -183,7 +183,8 @@ export function placePasted(
   const dx = at && first ? at.x - (first.x + first.w / 2) : 0;
   const dy = at && first ? at.y - (first.y + (heights?.[0] ?? 0) / 2) : 0;
   const placed: Sticker[] = [];
-  for (const src of clip) {
+  // 잠금은 풀린 채로 붙는다 (v0.57: 스티커만 붙이면 바로 옮기고 고치려는 것이므로). 페이지 복제(copyStickers)는 그대로
+  for (const { locked: _locked, ...src } of clip) {
     let x = clamp(src.x + dx, -src.w / 2, 1 - src.w / 2);
     let y = clamp(src.y + dy, -0.1, 0.95);
     const taken = [...existing, ...placed];

@@ -95,6 +95,8 @@ export interface TextBox {
   role?: "back";
   /** 이 돌아가기 링크를 만든 원래 링크 상자 id (원래 링크를 지우면 같이 지운다) */
   backOf?: string;
+  /** 잠금 (v0.57): 옮기기·크기·고치기·지우기를 하지 않는다 (링크·화살표·강의 모드 동작은 그대로) */
+  locked?: true;
 }
 
 /** 글자 일부 색 구간 (v0.48): text의 start번째부터 end번째 앞까지 (UTF-16 위치) */
@@ -175,6 +177,8 @@ export interface Sticker {
   flipY?: boolean;
   /** 팝업 그림 (v0.27): 페이지에는 폭 w(페이지 가로 대비)의 정사각형 아이콘, 누르면 크게. x·y는 아이콘 왼쪽 위 */
   popup?: { w: number };
+  /** 잠금 (v0.57): 옮기기·크기·돌리기·꾸미기·지우기를 하지 않는다 (팝업 크게 보기·화살표는 그대로) */
+  locked?: true;
 }
 
 export type Page = (

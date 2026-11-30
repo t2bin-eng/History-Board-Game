@@ -4081,6 +4081,31 @@ body:has(.select-bar) .toast {
   cursor: move;
 }
 
+/* 잠금 (v0.57): 텍스트 모드에서 잠긴 글상자·그림 왼쪽 위의 자물쇠 (확대해도 같은 크기) */
+.sticker-grab.locked {
+  cursor: default;
+}
+
+.box-layer.edit .text-box.locked {
+  cursor: default;
+}
+
+.lock-badge {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #4a5563;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  zoom: var(--iz, 1);
+}
+
 /* 화살표를 내는 중인 팝업 그림 (v0.52, 글상자의 connect-from과 같게) */
 .popup-icon.connect-from {
   outline: 2.5px solid var(--accent);
