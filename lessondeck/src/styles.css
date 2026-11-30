@@ -6381,3 +6381,61 @@ button.version-btn {
 .tb-move:active {
   cursor: grabbing;
 }
+
+/* ── 손잡이는 확대해도 같은 크기 (v0.55) ──
+   페이지 안에 함께 그려져 확대하면 손잡이·누르는 자리도 배율만큼 커져, 작은 대상(올가미로 고른 글씨, 팝업 아이콘, 글상자)의
+   가운데를 덮었다 — 가운데를 끌어도 옮겨지지 않고 크기가 바뀌었다. --iz = 1 / 배율 (useViewportGestures·ScrollView가 정함).
+   틀에 붙은 손잡이는 zoom(퍼센트 자리는 그대로, px 크기·거리만 줄어듦), 자리를 px로 받은 손잡이는 가운데를 축으로 scale */
+.tb-handle,
+.tb-move,
+.se-handle:not(.se-end):not(.se-bend),
+.se-rotate:not(.se-move),
+.se-stem,
+.sf-handle,
+.sf-rotate,
+.sf-stem,
+.crop-handle {
+  zoom: var(--iz, 1);
+}
+
+.se-end,
+.se-bend,
+.se-move,
+.arrow-handle,
+.space-handle,
+.sel-move-mark {
+  transform: scale(var(--iz, 1));
+}
+
+/* 작은 틀 (v0.55, 화면에서 짧은 변이 64px 아래): 변 손잡이는 빼고, 모서리 손잡이는 바깥쪽만 잡혀 가운데를 끌면 옮겨진다 */
+:is(.se-frame, .sticker-frame).compact :is(.se-handle, .sf-handle).side {
+  display: none;
+}
+
+:is(.text-box, .se-frame, .sticker-frame).compact :is(.tb-handle, .se-handle, .sf-handle).nw::before {
+  inset: -14px -2px -2px -14px;
+}
+
+:is(.text-box, .se-frame, .sticker-frame).compact :is(.tb-handle, .se-handle, .sf-handle).ne::before {
+  inset: -14px -14px -2px -2px;
+}
+
+:is(.text-box, .se-frame, .sticker-frame).compact :is(.tb-handle, .se-handle, .sf-handle).sw::before {
+  inset: -2px -2px -14px -14px;
+}
+
+:is(.text-box, .se-frame, .sticker-frame).compact :is(.tb-handle, .se-handle, .sf-handle).se::before {
+  inset: -2px -14px -14px -2px;
+}
+
+/* 손잡이는 손가락 톡이 입력 칸 등으로 비켜 가지 않게 포커스할 수 있게 해 두었다 (tabIndex -1, v0.55) — 포커스 테는 그리지 않는다 */
+:is(.tb-handle, .tb-move, .se-handle, .se-rotate, .se-move, .sf-handle, .sf-rotate, .crop-handle, .arrow-handle, .space-handle):focus {
+  outline: none;
+}
+
+/* 틀 안의 옮기는 자리 (v0.55): 손잡이 아래, 틀을 채운다. 누름은 틀(옮기기)로 올라간다 */
+.move-pad {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}

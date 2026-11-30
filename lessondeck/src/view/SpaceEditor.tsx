@@ -94,6 +94,7 @@ export function SpaceEditor({ y, size, moving, onLive, onCommit, onDone }: Props
         <div className="se-ui space-line" style={{ top: y }} aria-label="여백 넣기 줄" {...grab} />
         <span
           className="se-ui space-handle"
+                tabIndex={-1}
           style={{ top: handleTop, left: size.width - 40 }}
           role="slider"
           aria-label="끌어서 여백 넣기"

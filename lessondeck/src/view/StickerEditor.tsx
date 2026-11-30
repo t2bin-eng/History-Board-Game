@@ -19,6 +19,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useSettledZoom } from "./viewMotion";
+import { COMPACT_FRAME_PX } from "./handles";
 import { useScreenFit } from "./screenFit";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
@@ -121,6 +123,8 @@ export function StickerEditor(props: Props) {
 
   const begin = (e: ReactPointerEvent, g: Gesture) => {
     e.stopPropagation();
+    // 손잡이(tabIndex -1, v0.55)로 포커스가 옮겨 가지 않게
+    e.preventDefault();
     if (e.button > 0) return;
     gesture.current = g;
     try {
@@ -234,6 +238,8 @@ export function StickerEditor(props: Props) {
     props.onCropMode(false);
   };
 
+  // 확대 배율 (v0.55): 작은 틀(화면 — 팝업 아이콘 등)이면 변 손잡이를 빼고 모서리는 바깥쪽만, 가운데를 끌면 옮겨진다
+  const zoom = useSettledZoom();
   // ── 도구 막대 자리: 돌린 틀 위 (자리가 없으면 아래) ──
   const tbRef = useRef<HTMLDivElement>(null);
   const [tbSize, setTbSize] = useState({ width: 360, height: 46 });
@@ -287,7 +293,7 @@ export function StickerEditor(props: Props) {
     >
       {!cropping && (
         <div
-          className="sticker-frame"
+          className={`sticker-frame${Math.min(b.width, b.height) * zoom < COMPACT_FRAME_PX ? " compact" : ""}`}
           style={frameStyle}
           onPointerDown={(e) =>
             begin(e, {
@@ -299,11 +305,14 @@ export function StickerEditor(props: Props) {
             })
           }
         >
+          {/* 옮기는 자리 (v0.55): 손가락 톡이 가까운 손잡이로 비켜 가지 않게 — 손잡이를 품지 않은, 포커스할 수 있는 요소라야 브라우저 터치 보정이 고른다 */}
+          <span className="move-pad" tabIndex={-1} aria-hidden="true" />
           {/* 크기 손잡이 (v0.29): 네 모서리 + 네 변. 끈 쪽만 움직이고 맞은편은 그대로 (그림이라 비율은 유지) */}
           {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const).map((handle) => (
             <span
               key={handle}
               className={`sf-handle ${handle}${handle.length === 1 ? " side" : ""}`}
+                tabIndex={-1}
               onPointerDown={(e) =>
                 begin(e, {
                   kind: "scale",
@@ -317,6 +326,7 @@ export function StickerEditor(props: Props) {
           <span className="sf-stem" />
           <span
             className="sf-rotate"
+                tabIndex={-1}
             aria-label="돌리기"
             onPointerDown={(e) =>
               begin(e, {
@@ -381,6 +391,7 @@ export function StickerEditor(props: Props) {
               <span
                 key={mode}
                 className={`crop-handle ${mode}`}
+                tabIndex={-1}
                 onPointerDown={(e) =>
                   begin(e, {
                     kind: "crop",

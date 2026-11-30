@@ -1,4 +1,6 @@
 import { ARROW_HEADS } from "../ink/arrowHeads";
+import { COMPACT_FRAME_PX } from "./handles";
+import { useSettledZoom } from "./viewMotion";
 import { useLiveIcon } from "./liveIcon";
 import { popupIconRectPx } from "../doc/stickers";
 import { useScreenFit } from "./screenFit";
@@ -309,6 +311,8 @@ export function BoxLayer(props: Props) {
   const boxes = boxesOf(page).filter((b) => !(b.role === "back" && isDangling(b, pages)));
   // 끌어 옮기는 중인 팝업 아이콘 (화살표가 따라가게, v0.52)
   const liveIcon = useLiveIcon();
+  // 확대 배율 (v0.55): 손잡이는 화면에서 같은 크기라, 작은 상자인지는 화면 크기로 본다
+  const zoom = useSettledZoom();
 
   // ── 애니메이션 (v0.26 · v0.28): 강의 모드에서 쪽지로 접혀 있다가 누르면 쪽지가 떼어지며 펼쳐지고, 글자가 입력되듯 나온다 ──
   const foldable = (b: TextBox) => b.anim?.reveal === "fold" && !b.link && !b.veil;
@@ -861,7 +865,7 @@ export function BoxLayer(props: Props) {
       )}
       {props.connectFrom && editMode && (
         <div className="connect-hint">
-          화살표 끝을 둘 곳이나 이을 상자를 누르세요
+          화살표 끝을 둘 곳이나 이을 상자·팝업 그림을 누르세요
           <button
             type="button"
             onClick={(e) => {
@@ -883,6 +887,7 @@ export function BoxLayer(props: Props) {
               <span
                 key={kind}
                 className={`arrow-handle ${kind}`}
+                tabIndex={-1}
                 style={{ left: at[0], top: at[1] }}
                 role="slider"
                 aria-label={kind === "end" ? "화살 끝 옮기기" : "화살표 휘기"}
@@ -1013,6 +1018,8 @@ export function BoxLayer(props: Props) {
           b.veil && "veil-box",
           marked.has(b.id) && "marked",
           emph?.id === b.id && `emph-${emph.kind}`,
+          // 작은 상자 (v0.55): 모서리 손잡이는 바깥쪽만 잡혀 가운데를 끌면 옮겨진다
+          selected && rect && Math.min(rect.w, rect.h) * zoom < COMPACT_FRAME_PX && "compact",
         ]
           .filter(Boolean)
           .join(" ");
@@ -1100,8 +1107,9 @@ export function BoxLayer(props: Props) {
         );
 
         // 크기 손잡이 · 옮기기 손잡이 (v0.50.1: 글을 입력하는 중에도, 작은 상자는 변 손잡이를 빼 모서리끼리 겹치지 않게)
-        const boxW = rect.w;
-        const boxH = rect.h;
+        // 화면 크기로 (v0.55: 손잡이는 확대해도 같은 크기)
+        const boxW = rect.w * zoom;
+        const boxH = rect.h * zoom;
         const sides = (mode: HandleMode) =>
           mode === "n" || mode === "s"
             ? boxW >= SIDE_HANDLE_MIN_PX && boxH >= SIDE_HANDLE_THICK_PX
@@ -1114,11 +1122,14 @@ export function BoxLayer(props: Props) {
         const handles =
           selected && !playing ? (
             <>
+              {/* 옮기는 자리 (v0.55): 고른(입력 중이 아닌) 상자 — 손가락 톡이 가까운 손잡이로 비켜 가지 않게. 입력 중에는 입력 칸이 그 자리 */}
+              {!editing && <span className="move-pad" tabIndex={-1} aria-hidden="true" />}
               {!dragPos &&
                 HANDLES.filter(sides).map((mode) => (
                   <span
                     key={mode}
                     className={`tb-handle ${mode}`}
+                tabIndex={-1}
                     role="slider"
                     aria-label={`크기 ${HANDLE_NAMES[mode]}`}
                     onPointerDown={(e) => onHandleDown(b, mode, e)}
@@ -1131,6 +1142,7 @@ export function BoxLayer(props: Props) {
               {!liveSize && (!dragPos || dragPos.id === b.id) && (
                 <span
                   className={`tb-move${gripRight ? " right" : ""}`}
+                tabIndex={-1}
                   role="button"
                   aria-label="상자 옮기기"
                   title="끌어서 옮기기"

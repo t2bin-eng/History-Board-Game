@@ -3,7 +3,7 @@ import { blocksGesture, fingerWritesOn } from "./gestureTarget";
 import { onPalm, palmActive, penRecentlyActive, pointerKind } from "../lib/inputState";
 import { clampView, identity, zoomAt, type Size, type View } from "./viewport";
 import { usePinnedScroll } from "./usePinnedScroll";
-import { viewMoved } from "./viewMotion";
+import { setViewZoom, viewMoved } from "./viewMotion";
 
 interface Options {
   areaRef: RefObject<HTMLElement | null>;
@@ -49,6 +49,9 @@ export function useViewportGestures(opts: Options) {
     const { z, tx, ty } = view.current;
     el.style.transition = animate ? "transform 180ms ease-out" : "";
     el.style.transform = z === 1 && tx === 0 && ty === 0 ? "" : `translate(${tx}px, ${ty}px) scale(${z})`;
+    // 손잡이·옮기기 단추는 확대해도 같은 크기 (v0.55, CSS --iz)
+    el.style.setProperty("--iz", String(1 / z));
+    setViewZoom(z);
     viewMoved();
   }, []);
 

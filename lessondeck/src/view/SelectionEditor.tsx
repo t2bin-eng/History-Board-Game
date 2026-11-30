@@ -1,4 +1,6 @@
 import { BringToFront, Check, Copy, CopyPlus, Layers, Minus, Move, Palette, Plus, RotateCw, Scissors, SendToBack, Trash2 } from "lucide-react";
+import { useSettledZoom } from "./viewMotion";
+import { COMPACT_FRAME_PX } from "./handles";
 import { useScreenFit } from "./screenFit";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { snapAngle } from "../doc/stickers";
@@ -56,6 +58,8 @@ export function SelectionEditor(props: Props) {
     [strokes, size],
   );
 
+  // 확대 배율 (v0.55): 작은 틀(화면)이면 변 손잡이를 빼고 모서리는 바깥쪽만 — 가운데를 끌면 옮겨지게
+  const zoom = useSettledZoom();
   // 막대 크기: 재서 자리를 잡는다 (색·순서 줄을 펴면 두 줄)
   const tbRef = useRef<HTMLDivElement>(null);
   const [tb, setTb] = useState({ width: 300, height: 46 });
@@ -155,23 +159,27 @@ export function SelectionEditor(props: Props) {
       {draft && preview(false)}
       <div className="shape-edit sel-edit" aria-label="고른 필기">
         <div
-          className="se-ui se-frame sel-frame"
+          className={`se-ui se-frame sel-frame${Math.min(f.w, f.h) * zoom < COMPACT_FRAME_PX ? " compact" : ""}`}
           style={{ left: f.cx - f.w / 2, top: f.cy - f.h / 2, width: f.w, height: f.h, transform: `rotate(${f.rot}deg)` }}
           aria-label="고른 필기 옮기기"
           onPointerDown={(e) => start(e, { kind: "move", p0: [0, 0], moved: false })}
           {...grab}
         >
+          {/* 옮기는 자리 (v0.55): 손가락 톡이 가까운 손잡이로 비켜 가지 않게 */}
+          <span className="move-pad" tabIndex={-1} aria-hidden="true" />
           {HANDLES.map((h) => (
             <span
               key={h}
               className={`se-ui se-handle ${h}${h.length === 1 ? " side" : ""}`}
+                tabIndex={-1}
               aria-label={h.length === 2 ? "크기 (비율 그대로)" : "한쪽으로 늘이기"}
               onPointerDown={(e) => start(e, { kind: "resize", handle: h })}
               {...grab}
             />
           ))}
           <span className="se-stem" />
-          <span className="se-ui se-rotate" aria-label="고른 필기 돌리기" onPointerDown={(e) => start(e, { kind: "rotate" })} {...grab}>
+          <span className="se-ui se-rotate"
+                tabIndex={-1} aria-label="고른 필기 돌리기" onPointerDown={(e) => start(e, { kind: "rotate" })} {...grab}>
             <RotateCw size={14} />
           </span>
           <span className="sel-move-mark" aria-hidden="true">

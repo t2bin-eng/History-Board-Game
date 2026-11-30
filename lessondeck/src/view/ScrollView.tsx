@@ -35,7 +35,7 @@ import {
 } from "./scrollLayout";
 import { useLongPressMenu, type LongPress } from "./useLongPressMenu";
 import { usePinnedScroll } from "./usePinnedScroll";
-import { viewMoved } from "./viewMotion";
+import { setViewZoom, viewMoved } from "./viewMotion";
 import { useWebScroll, type WebScroll } from "./webScroll";
 import { WebStage } from "./WebStage";
 
@@ -176,6 +176,9 @@ export function ScrollView(props: Props) {
     if (el) {
       const { z, x, y } = view.current;
       el.style.transform = `translate3d(${-x * z}px, ${-y * z}px, 0) scale(${z})`;
+      // 손잡이·옮기기 단추는 확대해도 같은 크기 (v0.55, CSS --iz)
+      el.style.setProperty("--iz", String(1 / z));
+      setViewZoom(z);
       viewMoved();
     }
     if (!checkRaf.current) checkRaf.current = requestAnimationFrame(check);

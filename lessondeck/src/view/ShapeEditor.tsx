@@ -1,4 +1,6 @@
 import { ArrowLeftRight, Check, CopyPlus, Move, RotateCw, Trash2 } from "lucide-react";
+import { useSettledZoom } from "./viewMotion";
+import { COMPACT_FRAME_PX } from "./handles";
 import { useScreenFit, type Anchor } from "./screenFit";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ARROW_HEADS } from "../ink/arrowHeads";
@@ -47,6 +49,8 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
   const arrow = spec.kind === "arrow" || spec.kind === "arrow2";
   // 화살표: 촉 모양 고르기 줄 (v0.30)
   const [headsOpen, setHeadsOpen] = useState(false);
+  // 확대 배율 (v0.55): 작은 틀(화면)이면 변 손잡이를 빼고 모서리는 바깥쪽만
+  const zoom = useSettledZoom();
   // 막대 크기 (화살표는 단추가 많고 촉 줄을 펴면 두 줄): 재서 자리를 잡는다
   const tbRef = useRef<HTMLDivElement>(null);
   const [tb, setTb] = useState({ width: 136, height: 46 });
@@ -168,6 +172,7 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
             <span
               key={i}
               className="se-ui se-handle se-end"
+                tabIndex={-1}
               style={{ left: x, top: y }}
               aria-label={i ? "끝점" : "시작점"}
               onPointerDown={(e) => start(e, { kind: "end", end: i as 0 | 1, s0: stroke.shape })}
@@ -175,11 +180,12 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
             />
           ))
         ) : (
-          <div className="se-frame" style={{ left: f.cx - f.w / 2, top: f.cy - f.h / 2, width: f.w, height: f.h, transform: `rotate(${spec.rot}deg)` }}>
+          <div className={`se-frame${Math.min(f.w, f.h) * zoom < COMPACT_FRAME_PX ? " compact" : ""}`} style={{ left: f.cx - f.w / 2, top: f.cy - f.h / 2, width: f.w, height: f.h, transform: `rotate(${spec.rot}deg)` }}>
             {(["nw", "ne", "sw", "se", "n", "s", "e", "w"] as const).map((h) => (
               <span
                 key={h}
                 className={`se-ui se-handle ${h}${h.length === 1 ? " side" : ""}`}
+                tabIndex={-1}
                 onPointerDown={(e) => start(e, { kind: "resize", handle: h, s0: stroke.shape })}
                 {...grab}
               />
@@ -187,6 +193,7 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
             <span className="se-stem" />
             <span
               className="se-ui se-rotate"
+                tabIndex={-1}
               aria-label="돌리기"
               onPointerDown={(e) => start(e, { kind: "rotate", s0: stroke.shape })}
               {...grab}
@@ -198,6 +205,7 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
         {line && (
           <span
             className="se-ui se-handle se-bend"
+                tabIndex={-1}
             style={{ left: curveMid(spec, size)[0], top: curveMid(spec, size)[1] }}
             aria-label="휘기"
             title="끌어서 휘기"
@@ -207,6 +215,7 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
         )}
         <span
           className="se-ui se-move"
+                tabIndex={-1}
           style={mv}
           aria-label="옮기기"
           onPointerDown={(e) => start(e, { kind: "move", p0: [0, 0], s0: stroke.shape })}
