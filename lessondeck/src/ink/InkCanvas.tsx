@@ -123,11 +123,11 @@ const SMALL_WRITING_PX = 24;
 const SHAPE_MIN_PX = 28;
 /** 작은 획도 거의 곧으면 이만큼(화면 px, 가로·세로 중 긴 쪽, 약 2mm)부터 멈추면 직선 (v0.54) */
 const LINE_MIN_PX = 10;
-/** 작은 획의 "거의 곧음": 시작 → 끝 줄에서 가장 먼 점이 이만큼(화면 px) 또는 줄 길이의 12% 안 */
-const SMALL_LINE_DEV_PX = 1.5;
-const SMALL_LINE_DEV = 0.12;
-/** 작은 획은 이만큼(화면 px) 안에 머물러야 멈춘 것 (보통 HOLD_SLOP 8px — 작은 획을 천천히 그으면 다 긋기 전에 멈춘 것으로 보였다) */
-const HOLD_SLOP_SMALL = 3;
+/** 작은 획의 "거의 곧음": 시작 → 끝 줄에서 가장 먼 점이 이만큼(화면 px) 또는 줄 길이의 14% 안 (v0.55, 0.54는 1.5px·12%) */
+const SMALL_LINE_DEV_PX = 2;
+const SMALL_LINE_DEV = 0.14;
+/** 작은 획은 이만큼(화면 px) 안에 머물러야 멈춘 것 (보통 HOLD_SLOP 8px — 작은 획을 천천히 그으면 다 긋기 전에 멈춘 것으로 보였다. v0.55: 3 → 5, 펜을 멈춘 동안의 떨림) */
+const HOLD_SLOP_SMALL = 5;
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
 const SMALL_KEEP = 5;
 /** 펜 끝 예측을 그리는 최대 길이 (화면 px, v0.36) */
@@ -689,24 +689,33 @@ export function InkCanvas(props: Props) {
       const stroke = g.stroke;
       if (gesture !== g || !stroke || g.straight || g.shaped) return;
       const p = page();
-      const px = stroke.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]);
-      const xs = px.map((q) => q[0]);
-      const ys = px.map((q) => q[1]);
       const zoom = propsRef.current.zoom || 1;
+      const all = stroke.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]);
+      const xs = all.map((q) => q[0]);
+      const ys = all.map((q) => q[1]);
       const longSide = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * zoom;
+      const small = longSide < SHAPE_MIN_PX;
+      // 멈춘 자리에서 떨린 점은 빼고 모양을 본다 (v0.55): 짧은 줄은 그 떨림(1~2px)만으로 "곧지 않음"이 되었다
+      const slopPage = (small ? HOLD_SLOP_SMALL : HOLD_SLOP) / zoom;
+      const last = all[all.length - 1];
+      let cut = all.length;
+      while (cut > 2 && Math.hypot(all[cut - 2][0] - last[0], all[cut - 2][1] - last[1]) <= slopPage) cut--;
+      const px = cut < all.length ? [...all.slice(0, cut - 1), last] : all;
+      // 길이는 화면 px로 (v0.55: 0.54까지 큰 획은 페이지 px로 재어 확대하면 화면에서 꽤 긴 줄도 짧다고 걸렀다 — 2배 확대 35px 줄 0/6)
+      const lenScr = pathLengthPx(stroke.points, p) * zoom;
+      const widthScr = unitsToPx(stroke.width, p) * zoom;
       let hold: ReturnType<typeof guessHoldShape>;
-      if (longSide < SHAPE_MIN_PX) {
+      if (small) {
         // 작은 획 (v0.54): 도형·곡선으로는 바꾸지 않고(v0.37: 작은 ㅇ이 원이 되던 문제), 거의 곧은 획만 직선으로.
         // 0.53까지는 작은 획은 멈춰도 직선이 되지 않았다
-        const widthScr = unitsToPx(stroke.width, p) * zoom;
-        if (longSide < LINE_MIN_PX || pathLengthPx(stroke.points, p) * zoom < Math.max(LINE_MIN_PX, widthScr * 3)) return;
+        if (longSide < LINE_MIN_PX || lenScr < Math.max(LINE_MIN_PX, widthScr * 3)) return;
         if (!nearlyStraight(px, (len) => Math.max(SMALL_LINE_DEV_PX / zoom, len * SMALL_LINE_DEV))) return;
         hold = { type: "line" };
         g.lockR = SMALL_KEEP;
         g.smallLine = true;
       } else {
         // 짧은 획(점, 짧은 삐침)은 그대로
-        if (pathLengthPx(stroke.points, p) < Math.max(24, unitsToPx(stroke.width, p) * 4)) return;
+        if (lenScr < Math.max(24, widthScr * 4)) return;
         // 알아본 도형·곡선이 쓴 획과 서로 가까울 때만, 곧은 선은 거의 곧을 때만 (v0.51: 흘려 쓴 글자가 멈추면 네모·화살표·직선이 되던 것)
         hold = guessHoldShape(px, p, unitsToPx(stroke.width, p), true);
       }
@@ -714,7 +723,7 @@ export function InkCanvas(props: Props) {
       if (hold.type === "line") {
         g.straight = { start: px[0] };
         g.lineLock = { x: g.holdAt.x, y: g.holdAt.y };
-        g.stroke = lineStroke(g, px[px.length - 1]);
+        g.stroke = lineStroke(g, last);
       } else {
         g.shaped = true;
         g.stroke = makeShapeStroke(stroke.id, hold.spec, stroke, p);
