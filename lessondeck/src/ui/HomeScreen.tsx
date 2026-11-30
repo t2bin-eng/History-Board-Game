@@ -259,8 +259,28 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     return true;
   };
 
+  /**
+   * 손가락·펜으로 길게 누름 (v0.58.1): 선택 모드로 바뀌며 그 카드가 골라지고, 메뉴도 함께 뜬다.
+   * 이미 선택 중이면 그 카드를 더한다(빼지 않음) → 메뉴는 고른 것 모두에 대해
+   */
+  const hold = (item: CardItem, x: number, y: number) => {
+    navigator.vibrate?.(12);
+    const k = itemKey(item);
+    setSelected((s) => {
+      if (selecting && s.has(k)) return s;
+      const next = selecting ? new Set(s) : new Set<string>();
+      next.add(k);
+      return next;
+    });
+    setSelecting(true);
+    setMenu({ item, x, y });
+  };
+
   const { bind, ghost, lifted } = useCardDrag({
     onMenu: (item, x, y) => setMenu({ item, x, y }),
+    onHold: hold,
+    // 들린 카드를 끌면 메뉴를 닫고 옮기기 (고른 것 모두)
+    onDragStart: () => setMenu(null),
     onDrop: (item, target) => void doMove(itemsFor(item).filter((i) => canDropOne(i, target)), target),
     canDrop: (item, target) => itemsFor(item).some((i) => canDropOne(i, target)),
     ghostLabel: (item) => {
@@ -352,6 +372,12 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
       [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete([item]) }],
     ];
   };
+
+  /** 한 개만 고른 채 연 메뉴(길게 누르기 v0.58.1): 항목을 고르면 선택도 끝낸다. 메뉴를 그냥 닫으면 계속 고를 수 있다 */
+  const endSelectingAfter = (groups: MenuGroups): MenuGroups =>
+    groups.map((g) =>
+      g ? g.map((i) => (i ? { ...i, onSelect: () => (setSelecting(false), i.onSelect()) } : i)) : g,
+    );
 
   const openMenuFromButton = (item: CardItem, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -609,7 +635,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           x={menu.x}
           y={menu.y}
           title={itemsFor(menu.item).length > 1 ? `${itemsFor(menu.item).length}개 선택` : undefined}
-          groups={menuGroups(menu.item)}
+          groups={selecting && itemsFor(menu.item).length === 1 ? endSelectingAfter(menuGroups(menu.item)) : menuGroups(menu.item)}
           onClose={() => setMenu(null)}
         />
       )}

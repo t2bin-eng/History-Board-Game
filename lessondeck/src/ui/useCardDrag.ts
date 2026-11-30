@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 // 홈 카드 길게 누르기·끌어서 옮기기.
-// 손가락·펜: 길게 누르면 카드가 들리고, 그대로 끌면 옮기기, 움직이지 않고 떼면 메뉴.
+// 손가락·펜: 길게 누르면 카드가 들리고(onHold — v0.58.1 홈은 그때 선택 모드·메뉴), 그대로 끌면 옮기기(onDragStart),
+// onHold가 없으면 움직이지 않고 뗄 때 메뉴.
 // 마우스: 누른 채 움직이면 바로 끌기, 오른쪽 클릭은 메뉴.
 // 놓을 곳은 data-drop 속성이 있는 요소 (폴더 id, 맨 위 "내 문서"는 빈 문자열).
 
@@ -22,6 +23,10 @@ export interface DragGhost {
 
 interface Options {
   onMenu: (item: CardItem, x: number, y: number) => void;
+  /** 손가락·펜으로 길게 눌러 카드가 들린 때 (있으면 뗄 때 메뉴를 열지 않는다) */
+  onHold?: (item: CardItem, x: number, y: number) => void;
+  /** 끌어서 옮기기를 시작할 때 */
+  onDragStart?: () => void;
   onDrop: (item: CardItem, target: string | null) => void;
   canDrop: (item: CardItem, target: string | null) => boolean;
   ghostLabel: (item: CardItem) => string;
@@ -81,6 +86,7 @@ export function useCardDrag(options: Options) {
     if (p.lifted || press.current !== p) return;
     p.lifted = true;
     setLifted(itemKey(p.item));
+    opts.current.onHold?.(p.item, p.x, p.y);
   };
 
   const dropTarget = (p: Press): string | null | undefined => {
@@ -94,6 +100,7 @@ export function useCardDrag(options: Options) {
     p.dragging = true;
     clearTimeout(p.timer);
     setLifted(itemKey(p.item));
+    opts.current.onDragStart?.();
     setGhost({ label: opts.current.ghostLabel(p.item), x: p.x, y: p.y, over: dropTarget(p) });
   };
 
@@ -131,7 +138,7 @@ export function useCardDrag(options: Options) {
     finish(p);
     if (wasLifted) {
       suppressClick.current = true;
-      opts.current.onMenu(p.item, p.x, p.y);
+      if (!opts.current.onHold) opts.current.onMenu(p.item, p.x, p.y);
     }
   };
 
@@ -171,7 +178,7 @@ export function useCardDrag(options: Options) {
       e.preventDefault();
       const type = (e.nativeEvent as PointerEvent).pointerType || "mouse";
       const p = press.current;
-      // 손가락·펜으로 길게 누를 때 브라우저가 보내는 것 → 들어 올리기만 (메뉴는 뗄 때)
+      // 손가락·펜으로 길게 누를 때 브라우저가 보내는 것 → 들어 올리기 (메뉴는 onHold, 없으면 뗄 때)
       if (p && p.type !== "mouse") lift(p);
       else if (type === "mouse" || !p) opts.current.onMenu(item, e.clientX, e.clientY);
     },
