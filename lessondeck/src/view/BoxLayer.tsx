@@ -1,4 +1,5 @@
 import { ARROW_HEADS } from "../ink/arrowHeads";
+import { Dial } from "../ui/Dial";
 import { COMPACT_FRAME_PX } from "./handles";
 import { useSettledZoom } from "./viewMotion";
 import { useLiveIcon } from "./liveIcon";
@@ -139,6 +140,8 @@ interface Props {
 }
 
 const DRAG_SLOP = 5;
+/** 글자 크기 다이얼 (v0.56, 페이지 가로 1000 기준): 8~120, 1씩 */
+const BOX_SIZE_DIAL = { min: 8, max: 120, step: 1 };
 
 /** 텍스트 모드의 이미지 잡는 자리 (페이지 px의 보이는 틀, 라디안) */
 export interface StickerGrab {
@@ -1544,15 +1547,19 @@ function BoxToolbar({
               </button>
             ))}
           </div>
-          <div className="box-format-row" role="radiogroup" aria-label="글자 크기">
-            {BOX_SIZES.map((v) => {
-              const on = Math.abs(v - fittedSize) < 0.5;
-              return (
-                <button key={v} role="radio" aria-checked={on} aria-label={`글자 크기 ${v}`} className={`box-size-opt${on ? " on" : ""}`} onClick={() => onFontSize(v)}>
-                  {v}
-                </button>
-              );
-            })}
+          {/* 글자 크기 (v0.56): 돌리는 다이얼로 아무 크기나 + 자주 쓰는 크기 */}
+          <div className="box-format-row box-size-row">
+            <Dial value={Math.round(fittedSize)} {...BOX_SIZE_DIAL} scale="log" label="글자 크기" size={76} onChange={(v) => onFontSize(v)} />
+            <div className="box-size-presets" role="radiogroup" aria-label="글자 크기">
+              {BOX_SIZES.map((v) => {
+                const on = Math.abs(v - fittedSize) < 0.5;
+                return (
+                  <button key={v} role="radio" aria-checked={on} aria-label={`글자 크기 ${v}`} className={`box-size-opt${on ? " on" : ""}`} onClick={() => onFontSize(v)}>
+                    {v}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="box-format-row">
             <button aria-label="굵게" aria-pressed={!!box.bold} className={box.bold ? "on" : undefined} onClick={() => onFormat({ bold: !box.bold })}>

@@ -1,4 +1,5 @@
 import { art } from "./art";
+import { Dial } from "./Dial";
 import { useTheme } from "../lib/theme";
 import { Check, Pipette, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -49,6 +50,10 @@ type Props =
     };
 
 const LEVEL_NAMES = ["가늘게", "보통", "굵게"];
+
+/** 굵기 다이얼 범위 (v0.56, 페이지 가로 1000 기준): 펜 0.5~12 (0.1씩), 형광펜 4~50 (1씩) */
+const PEN_DIAL = { min: 0.5, max: 12, step: 0.1 };
+const HL_DIAL = { min: 4, max: 50, step: 1 };
 
 /** 펜 종류 (v0.41): 볼펜은 nib 없음 */
 const NIB_CHOICES: { id: PenNib | undefined; label: string; art: string | string[] }[] = [
@@ -212,7 +217,19 @@ export function ToolSettings(props: Props) {
             )}
             <HexInput color={props.preset.color} onColor={(c) => props.onChange({ color: c })} />
           </div>
-          <div className="ts-row" role="radiogroup" aria-label="굵기">
+          {/* 굵기 (v0.56): 돌리는 다이얼로 아무 굵기나 + 세 단계 */}
+          <div className="ts-row ts-width-row">
+            <Dial
+              value={props.preset.width}
+              {...(props.preset.tool === "highlighter" ? HL_DIAL : PEN_DIAL)}
+              scale="log"
+              label={props.preset.tool === "highlighter" ? "형광펜 굵기" : "펜 굵기"}
+              format={(v) => (props.preset.tool === "highlighter" ? String(Math.round(v)) : v.toFixed(1))}
+              color={props.preset.color}
+              size={76}
+              onChange={(v) => props.onChange({ width: v })}
+            />
+          <div className="ts-width-levels" role="radiogroup" aria-label="굵기">
             {WIDTH_LEVELS[props.preset.tool].map((w, i) => (
               <button
                 key={w}
@@ -232,6 +249,7 @@ export function ToolSettings(props: Props) {
                 <span className="ts-width-label">{LEVEL_NAMES[i]}</span>
               </button>
             ))}
+          </div>
           </div>
           {props.preset.tool === "pen" && (
             <>

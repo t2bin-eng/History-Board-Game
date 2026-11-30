@@ -6439,3 +6439,111 @@ button.version-btn {
   inset: 0;
   outline: none;
 }
+
+/* ── 돌리는 다이얼 (v0.56): 오디오 볼륨 노브처럼 — 글상자 글자 크기·펜 굵기 ── */
+.dial {
+  --dial-hi: var(--float-bg, #fff);
+  --dial-lo: color-mix(in srgb, var(--float-bg, #fff) 80%, var(--ink, #222));
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dial.turning {
+  cursor: grabbing;
+}
+
+.dial:focus-visible {
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.35);
+}
+
+.dial svg {
+  display: block;
+  overflow: visible;
+}
+
+.dial-tick {
+  stroke: var(--divider);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.dial-track,
+.dial-fill {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.dial-track {
+  stroke: var(--divider);
+}
+
+.dial-fill {
+  stroke: var(--accent);
+}
+
+.dial-knob {
+  stroke: var(--panel-border);
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 3px rgba(var(--shadow-rgb), 0.3));
+  transition: filter 0.15s;
+}
+
+.dial.turning .dial-knob {
+  filter: drop-shadow(0 1px 1px rgba(var(--shadow-rgb), 0.35));
+}
+
+.dial-knob-ring {
+  fill: none;
+  stroke: rgba(var(--ink-rgb), 0.08);
+  stroke-width: 1;
+}
+
+.dial-notch {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.dial-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.dial-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 굵기·글자 크기 줄: 다이얼 + 세 단계·자주 쓰는 크기 (v0.56) */
+.ts-width-row,
+.box-format-row.box-size-row {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.ts-width-levels {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+}
+
+.box-size-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 240px;
+}
