@@ -6692,3 +6692,267 @@ button.version-btn {
   gap: 2px;
   max-width: 240px;
 }
+
+/* ── 홈 위쪽 (v0.59): 새 문서 메뉴 + 오른쪽 빈 곳에 최근 작업 ── */
+.home-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 32px;
+}
+
+.home-top .home-actions {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-content: start;
+  margin-bottom: 0;
+}
+
+@media (max-width: 860px) {
+  .home-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 3D 회전 메뉴: transform·opacity만 움직인다 (사양을 덜 타게) */
+.car {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.car-stage {
+  position: relative;
+  height: 322px;
+  overflow: hidden;
+  perspective: 900px;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+}
+
+.car-stage:active {
+  cursor: grabbing;
+}
+
+.car-item {
+  position: absolute;
+  top: 92px;
+  left: calc(50% - 86px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 172px;
+  height: 192px;
+  padding: 12px;
+  border: 1px solid var(--divider);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--card-shadow);
+  text-align: center;
+  cursor: pointer;
+  transform-origin: 50% 60%;
+  backface-visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 움직이는 동안만 레이어로 (멈추면 다시 선명하게 그림) */
+.car-stage.moving .car-item {
+  will-change: transform, opacity;
+}
+
+.car-item.front {
+  border-color: var(--accent-line);
+  box-shadow: 0 2px 4px rgba(var(--shadow-rgb), 0.06), 0 16px 32px rgba(var(--shadow-rgb), 0.14);
+}
+
+.car-item:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.car-art {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.car-item strong {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.car-item small {
+  min-height: 2.6em;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.3;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.car-item.front small {
+  opacity: 1;
+}
+
+.car-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.car-arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--divider);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.car-arrow:hover {
+  color: var(--ink);
+  border-color: var(--accent-line);
+}
+
+.car-dots {
+  display: inline-flex;
+  gap: 7px;
+}
+
+.car-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--divider);
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.car-dots span.on {
+  background: var(--accent);
+  transform: scale(1.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-item small,
+  .car-dots span {
+    transition: none;
+  }
+}
+
+/* 최근 작업 */
+.recent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.recent-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.recent-empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-item:hover,
+.recent-item:focus-visible {
+  background: var(--hover, rgba(0, 0, 0, 0.04));
+}
+
+.recent-item.first {
+  background: rgba(var(--accent-soft-rgb), 0.45);
+}
+
+.recent-cover {
+  flex: none;
+  width: 34px;
+  container-type: inline-size;
+}
+
+.recent-cover .doc-thumb {
+  border-radius: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.recent-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recent-info strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-info small {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.recent-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}

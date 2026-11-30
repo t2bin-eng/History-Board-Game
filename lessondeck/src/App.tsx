@@ -3,6 +3,7 @@ import { AI_DOC_ID, openAiScratch, releaseAiScratch, type AiRequest } from "./do
 import type { DocState } from "./doc/types";
 import { Editor } from "./Editor";
 import { autoCheckDue, checkForUpdate, isSkipped, onOpenUpdateDialog, openUpdateDialog } from "./lib/appUpdate";
+import { recordOpened } from "./lib/homePrefs";
 import { isNativeApp, showToast } from "./lib/platform";
 import { clearRenderCache } from "./pdf/renderCache";
 import { clearThumbnails } from "./pdf/thumbnails";
@@ -55,6 +56,8 @@ export default function App() {
       return;
     }
     editorDoc.current = opened.doc;
+    // 홈 "최근 작업" (v0.59): 이 기기에서 연 시각
+    recordOpened(docId);
     await setMeta("lastDocId", docId);
     setRoute({ screen: "editor", docId, opened, version: Date.now() });
     if (notice) showToast(notice);

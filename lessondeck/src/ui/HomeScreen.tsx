@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   Circle,
+  Clock,
   CircleCheck,
   EllipsisVertical,
   FileDown,
@@ -11,6 +12,7 @@ import {
   Palette,
   Pencil,
   Search,
+  Settings,
   Share2,
   SquareCheckBig,
   Trash2,
@@ -29,8 +31,10 @@ import type { DocRecord } from "../store/db";
 import { deleteDoc, listDocs, onDocChange, renameDoc } from "../store/docStore";
 import { createBlankDoc, createDocFromPdf, createSampleDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
-import { MergeDialog, PdfExportDialog } from "./DocDialogs";
-import { byName, emptyLibrary, uniqueName, viewLibrary, type Folder } from "../store/folders";
+import { HomeSettingsDialog, MergeDialog, PdfExportDialog } from "./DocDialogs";
+import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
+import { lastPageLabel, loadOpened, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
+import { byName, emptyLibrary, uniqueName, viewLibrary, type CoverChoice, type Folder } from "../store/folders";
 import { createFolder, deleteFolders, editFolder, moveItems, placeDoc, setDocCovers, setDocThumbPage, useLibraryView } from "../store/library";
 import { useThumbRebuild } from "../view/thumbJob";
 import { exportProject, importProject, PROJECT_ACCEPT, PROJECT_EXT } from "../store/projectFile";
@@ -75,6 +79,9 @@ function loadSort(): Sort {
 export function HomeScreen({ onOpen, headerExtra }: Props) {
   const theme = useTheme();
   const [themeOpen, setThemeOpen] = useState(false);
+  /** 홈 설정 창 (v0.59) */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const menuStyle = useHomeMenuStyle();
   /** 홈 머리 그림 (그 테마에 있을 때만, v0.49) */
   const banner = art("backgrounds/garden-banner", theme);
   const [docs, setDocs] = useState<DocRecord[] | null>(null);
@@ -213,6 +220,13 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   };
 
   const docById = useMemo(() => new Map((docs ?? []).map((d) => [d.id, d])), [docs]);
+  /** 새 문서 메뉴 (3D 회전 · 카드 모두 같은 항목) */
+  const newDocItems: CarouselItem[] = [
+    { id: "pdf", art: art("home-actions/pdf-new", theme), title: "PDF로 새 수업", desc: "수업 자료 PDF 열기", onSelect: () => pdfRef.current?.click() },
+    { id: "blank", art: art("home-actions/note-blank", theme), title: "빈 노트", desc: "백지 한 장에서 시작", onSelect: () => void run("빈 노트", () => createBlankDoc()) },
+    { id: "import", art: art("home-actions/file-import", theme), title: "파일 가져오기", desc: `다른 기기에서 내보낸 ${PROJECT_EXT}`, onSelect: () => projectRef.current?.click() },
+    { id: "sample", art: art("home-actions/pen-practice", theme), title: "필기감 시험지", desc: "샘플 문서", onSelect: () => void run("샘플", createSampleDoc) },
+  ];
   // 다른 기기에서 고른 썸네일 페이지 등: 이 기기에 그림이 없으면 문서를 열어 만든다 (v0.22)
   useThumbRebuild(docs, view.lib.covers);
 
@@ -434,6 +448,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           </div>
         </div>
         <div className="topbar-right">
+          {/* 홈 설정 (v0.59): 새 문서 메뉴 모양 · 테마 */}
+          <button className="icon-btn" aria-label="설정" title="설정" onClick={() => setSettingsOpen(true)}>
+            <Settings size={22} />
+          </button>
           {/* 테마 (v0.49) */}
           <button className="icon-btn" aria-label="테마" title="테마" onClick={() => setThemeOpen(true)}>
             <Icon name="palette" size={22} />
@@ -442,6 +460,15 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         </div>
       </header>
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {settingsOpen && (
+        <HomeSettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          onTheme={() => {
+            setSettingsOpen(false);
+            setThemeOpen(true);
+          }}
+        />
+      )}
 
       <main className="home-main" ref={mainRef}>
         {/* 머리 그림이 있는 테마(v0.49 수련 정원)는 인사말 뒤에 그림 — 왼쪽 밝은 여백에 글 */}
@@ -449,17 +476,19 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           <small>{todayLabel()}</small>
           <h1>오늘은 어떤 수업을 펼쳐 볼까요?</h1>
         </div>
-        <section className="home-actions" aria-label="새 문서">
-          <ActionCard art="home-actions/pdf-new" title="PDF로 새 수업" desc="수업 자료 PDF 열기" onClick={() => pdfRef.current?.click()} />
-          <ActionCard art="home-actions/note-blank" title="빈 노트" desc="백지 한 장에서 시작" onClick={() => run("빈 노트", () => createBlankDoc())} />
-          <ActionCard
-            art="home-actions/file-import"
-            title="파일 가져오기"
-            desc={`다른 기기에서 내보낸 ${PROJECT_EXT}`}
-            onClick={() => projectRef.current?.click()}
-          />
-          <ActionCard art="home-actions/pen-practice" title="필기감 시험지" desc="샘플 문서" onClick={() => run("샘플", createSampleDoc)} />
-        </section>
+        {/* 새 문서 메뉴(3D 회전 · 카드, v0.59) + 오른쪽 빈 곳에 최근 작업 */}
+        <div className="home-top">
+          {menuStyle === "carousel" ? (
+            <ActionCarousel items={newDocItems} />
+          ) : (
+            <section className="home-actions" aria-label="새 문서">
+              {newDocItems.map((it) => (
+                <ActionCard key={it.id} artUrl={it.art} title={it.title} desc={it.desc} onClick={it.onSelect} />
+              ))}
+            </section>
+          )}
+          <RecentDocs docs={docs} covers={view.lib.covers} onOpen={onOpen} />
+        </div>
         {here && !searching && (
           <p className="home-target">
             <FolderIcon color={here.color} size={16} /> 새 문서는 ‘{here.name}’ 폴더에 만듭니다
@@ -811,16 +840,60 @@ function commonLocation(locations: (string | null)[]): string | null | undefined
   return set.size === 1 ? locations[0] : undefined;
 }
 
-function ActionCard({ art: name, title, desc, onClick }: { art: string; title: string; desc: string; onClick: () => void }) {
-  const theme = useTheme();
+function ActionCard({ artUrl, title, desc, onClick }: { artUrl: string; title: string; desc: string; onClick: () => void }) {
   return (
     <button className="action-card" onClick={onClick}>
-      <img className="action-art" src={art(name, theme)} alt="" draggable={false} />
+      <img className="action-art" src={artUrl} alt="" draggable={false} />
       <span className="action-text">
         <strong>{title}</strong>
         <small>{desc}</small>
       </span>
     </button>
+  );
+}
+
+/**
+ * 최근 작업 (v0.59, SPEC 6장): 홈 위쪽 오른쪽 빈 곳. 고친 때와 이 기기에서 연 때 중 나중 순서로 5개,
+ * 맨 위는 "이어서" — 누르면 마지막으로 본 페이지에서 열린다
+ */
+function RecentDocs({ docs, covers, onOpen }: { docs: DocRecord[] | null; covers: Record<string, CoverChoice>; onOpen: (id: string) => void }) {
+  const opened = useMemo(() => loadOpened(), [docs]);
+  const list = useMemo(() => recentDocs(docs ?? [], opened), [docs, opened]);
+  return (
+    <aside className="recent-panel" aria-label="최근 작업">
+      <header className="recent-head">
+        <Clock size={16} /> 최근 작업
+      </header>
+      {docs && !list.length ? (
+        <p className="recent-empty">문서를 열거나 고치면 여기서 바로 이어서 할 수 있습니다.</p>
+      ) : (
+        <ol className="recent-list">
+          {list.map((d, i) => {
+            const page = lastPageLabel(d);
+            return (
+              <li key={d.id}>
+                <button type="button" className={`recent-item${i === 0 ? " first" : ""}`} onClick={() => onOpen(d.id)} aria-label={`${d.title} ${i === 0 ? "이어서 하기" : "열기"}`}>
+                  <span className="recent-cover">
+                    <DocCover doc={d} choice={covers[d.id]} />
+                  </span>
+                  <span className="recent-info">
+                    <strong>{d.title}</strong>
+                    <small>
+                      {relativeTime(workedAt(d, opened))} · {page ? `${page}부터` : `${d.pageCount}쪽`}
+                    </small>
+                  </span>
+                  {i === 0 && (
+                    <span className="recent-go">
+                      이어서 <ChevronRight size={14} />
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </aside>
   );
 }
 
