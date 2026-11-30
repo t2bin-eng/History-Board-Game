@@ -43,6 +43,7 @@ import {
   RotateCw,
   Rows3,
   Share2,
+  FileDown,
   Trash2,
   Type,
   Undo2,
@@ -52,7 +53,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   addBox,
-  BOX_COLORS,
   boxesOf,
   boxLabel,
   boxPlainLabel,
@@ -164,7 +164,10 @@ import { AI_SHOT_ID, type AiRequest } from "./doc/aiScratch";
 import { AiBar, AiIcon } from "./ui/AiBar";
 import { usePersistentFlag } from "./lib/usePersistentFlag";
 import { collectAssets, importAssets } from "./store/assetTransfer";
-import { putAsset, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { defaultTools, makeTools, saveLastTools, sameTools } from "./doc/docTools";
+import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
+import { PdfExportDialog, type PdfChoice } from "./ui/DocDialogs";
 import { readSystemClipboard, type SystemClip } from "./lib/systemClipboard";
 import { exportProject, PROJECT_EXT } from "./store/projectFile";
 import { AddPageMenu, type LinkKind } from "./ui/AddPageMenu";
@@ -254,6 +257,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const theme = useTheme();
   /** 테마 고르기 창 (v0.49) */
   const [themeOpen, setThemeOpen] = useState(false);
+  /** PDF로 내보내기 창 (v0.58) */
+  const [pdfOpen, setPdfOpen] = useState(false);
   /** AI 창: 기기 저장소에 아무것도 쓰지 않는다 */
   const aiMode = !!ai;
   const storeAsset = (docId: string, id: string, blob: Blob) => (aiMode ? Promise.resolve() : putAsset(docId, id, blob));
@@ -271,6 +276,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const currentIdRef = useRef(currentId);
   currentIdRef.current = currentId;
 
+  /** 문서 기본 서식 (v0.58): 이 문서에서 마지막으로 쓴 펜·지우개·글상자 설정 (없으면 이 기기에서 마지막으로 쓴 것) */
+  const [startTools] = useState(() => opened.tools ?? defaultTools());
   /** 펜 바·지우개 설정 (v0.40: ink/usePenSettings로 떼어 냄) */
   const {
     presets,
@@ -293,10 +300,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setStabilize,
     recentColors,
     rememberColor,
-  } = usePenSettings();
+  } = usePenSettings(startTools);
   /** 스포이트로 색을 고르는 중 (v0.42): 다 고르면 그 펜 설정 창을 같은 자리에 다시 연다 */
   const [eyedrop, setEyedrop] = useState<{ presetId: string; left: number; top: number } | null>(null);
-  const [tool, setTool] = useState<Tool>("pen");
+  // 고른 펜이 형광펜이면 형광펜으로 연다 (v0.58)
+  const [tool, setTool] = useState<Tool>(() => activePreset.tool);
   const presetToolRef = useRef(activePreset.tool);
   presetToolRef.current = activePreset.tool;
   /** S펜 버튼을 누르고 있는지 (inputState) */
@@ -342,14 +350,15 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [editingBox, setEditingBox] = useState<string | null>(null);
   /** 링크 걸기 창. created: "링크 만들기"로 방금 만든 상자 (취소하면 지우고 원래 모드로) */
   const [linkDialog, setLinkDialog] = useState<{ boxId: string; created: boolean; wasTextMode?: boolean } | null>(null);
-  const [textColor, setTextColor] = useState(BOX_COLORS[0]);
+  // 새 글상자 서식 (v0.58부터 문서 기본 서식으로 시작)
+  const [textColor, setTextColor] = useState(startTools.box.color);
   /** 새 글상자 배경 (기본 자동: 글자가 잘 보이는 색). 상자에서 고르면 다음 상자도 그 배경 */
-  const [boxBg, setBoxBg] = useState<string | undefined>("auto");
+  const [boxBg, setBoxBg] = useState<string | undefined>(startTools.box.bg);
   /** 새 글상자 테두리 (상자에서 고르면 다음 상자도) */
-  const [boxBorderStyle, setBoxBorderStyle] = useState<BoxBorder | undefined>(undefined);
+  const [boxBorderStyle, setBoxBorderStyle] = useState<BoxBorder | undefined>(startTools.box.border);
   /** 지난번에 고른 글상자 서식·글자 크기 (다음 새 상자에도, v0.25) */
-  const [boxFormat, setBoxFormat] = useState<BoxFormat>({});
-  const [boxSize, setBoxSize] = useState(DEFAULT_BOX_SIZE);
+  const [boxFormat, setBoxFormat] = useState<BoxFormat>(startTools.box.format ?? {});
+  const [boxSize, setBoxSize] = useState(startTools.box.size);
   /** 화살표로 잇는 중인 시작 상자 / 고른 화살표 (텍스트 모드) */
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
   const [selectedArrow, setSelectedArrow] = useState<string | null>(null);
@@ -512,6 +521,37 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     }
   }, [ink, doc.id]);
 
+  // 문서 기본 서식 (v0.58): 바뀌면 0.4초 뒤 이 문서 기록과 "이 기기에서 마지막으로 쓴 서식"에 저장.
+  // 서식이 없던 문서는 연 그때의 서식을 저장한다. 문서를 닫을 때 기다리던 것을 바로 쓴다
+  const tools = useMemo(
+    () =>
+      makeTools({
+        presets,
+        active: activePresetId,
+        last: lastByTool,
+        eraser: { size: eraserSize, target: eraserTarget, mode: eraserMode },
+        box: { color: textColor, size: boxSize, bg: boxBg, border: boxBorderStyle, format: boxFormat },
+      }),
+    [presets, activePresetId, lastByTool, eraserSize, eraserTarget, eraserMode, textColor, boxSize, boxBg, boxBorderStyle, boxFormat],
+  );
+  const savedToolsRef = useRef(opened.tools);
+  const toolsTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const flushTools = useRef(() => {});
+  flushTools.current = () => {
+    clearTimeout(toolsTimer.current);
+    toolsTimer.current = undefined;
+    if (sameTools(savedToolsRef.current, tools)) return;
+    savedToolsRef.current = tools;
+    saveLastTools(tools);
+    if (!aiMode) saveDocTools(doc.id, tools).catch((err) => console.warn("서식을 저장하지 못했습니다", err));
+  };
+  useEffect(() => {
+    if (sameTools(savedToolsRef.current, tools)) return;
+    clearTimeout(toolsTimer.current);
+    toolsTimer.current = setTimeout(() => flushTools.current(), MANIFEST_SAVE_DELAY);
+  }, [tools]);
+  useEffect(() => () => flushTools.current(), []);
+
   // 마지막으로 본 페이지 기억
   useEffect(() => {
     try {
@@ -563,6 +603,17 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       console.error(err);
       showToast(err instanceof Error ? `내보내지 못했습니다: ${err.message}` : "내보내지 못했습니다");
     }
+  };
+
+  // PDF로 내보내기 (v0.58): 지금 화면의 문서·필기 그대로
+  const exportPdf = async (choice: PdfChoice, progress: (done: number, total: number) => void) => {
+    await flushManifest();
+    const d = docRef.current;
+    const book = inkRef.current;
+    const pages = pdfPages(d, choice.includeHidden);
+    const bytes = await buildPdf(d, (id) => book[id]?.present ?? [], { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress: progress });
+    await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)}.pdf`);
+    showToast(`PDF를 만들었습니다 (${pages.length}쪽)`);
   };
 
   // ── 페이지 넣기 ─────────────────────────────────────────
@@ -2254,6 +2305,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         [
           { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: rename },
           { label: "내보내기", icon: <Share2 size={18} />, onSelect: exportDoc },
+          { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setPdfOpen(true) },
         ],
         [
           { label: "도형 보정", icon: <Ruler size={18} />, checked: straighten, onSelect: () => setStraighten((v) => !v) },
@@ -3444,6 +3496,16 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} {...menuGroups()} onClose={() => setMenu(null)} />}
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {pdfOpen && (
+        <PdfExportDialog
+          title={doc.title}
+          pageCount={doc.pages.length}
+          hiddenCount={doc.pages.filter((p) => doc.hidden.includes(p.id)).length}
+          hasVeil={hasVeils(doc.pages)}
+          onClose={() => setPdfOpen(false)}
+          onExport={exportPdf}
+        />
+      )}
       {linkDialog && currentPage && (
         <LinkDialog
           pages={doc.pages}

@@ -19,6 +19,17 @@ const isPreset = (v: unknown): v is PenPreset => {
   );
 };
 
+/** 알아볼 수 있는 펜 값만 남긴다 */
+function cleanPreset(p: PenPreset): PenPreset {
+  const out: PenPreset = { id: p.id, tool: p.tool, color: p.color, width: p.width };
+  if (p.tool === "highlighter" && p.straight) out.straight = true;
+  if (p.tool === "pen" && p.fixedWidth) out.fixedWidth = true;
+  // 펜 종류·불투명도 (v0.41)
+  if (p.tool === "pen" && p.nib && PEN_NIBS.includes(p.nib)) out.nib = p.nib;
+  if (p.tool === "pen" && typeof p.opacity === "number" && p.opacity >= 0.2 && p.opacity < 1) out.opacity = p.opacity;
+  return out;
+}
+
 /** 기억한 펜들 (없거나 모양이 틀리면 처음 펜) */
 export function loadPresets(): PenPreset[] {
   try {
@@ -26,18 +37,23 @@ export function loadPresets(): PenPreset[] {
     if (!raw) return DEFAULT_PRESETS;
     const list = JSON.parse(raw) as unknown;
     if (!Array.isArray(list) || !list.length || !list.every(isPreset)) return DEFAULT_PRESETS;
-    return list.map((p) => {
-      const out: PenPreset = { id: p.id, tool: p.tool, color: p.color, width: p.width };
-      if (p.tool === "highlighter" && p.straight) out.straight = true;
-      if (p.tool === "pen" && p.fixedWidth) out.fixedWidth = true;
-      // 펜 종류·불투명도 (v0.41)
-      if (p.tool === "pen" && p.nib && PEN_NIBS.includes(p.nib)) out.nib = p.nib;
-      if (p.tool === "pen" && typeof p.opacity === "number" && p.opacity >= 0.2 && p.opacity < 1) out.opacity = p.opacity;
-      return out;
-    });
+    return list.map(cleanPreset);
   } catch {
     return DEFAULT_PRESETS;
   }
+}
+
+/** 문서 기본 서식(v0.58)의 펜들: 모양이 틀린 펜만 버린다 (같은 id는 앞의 것). 남는 펜이 없으면 null */
+export function parsePresets(list: unknown): PenPreset[] | null {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set<string>();
+  const out: PenPreset[] = [];
+  for (const p of list) {
+    if (!isPreset(p) || seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push(cleanPreset(p));
+  }
+  return out.length ? out : null;
 }
 
 export function savePresets(list: PenPreset[]) {

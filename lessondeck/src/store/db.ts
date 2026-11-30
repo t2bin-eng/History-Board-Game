@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { DocTools } from "../doc/docTools";
 import type { Page } from "../doc/types";
 import type { Stroke } from "../ink/types";
 
@@ -32,6 +33,8 @@ export interface DocRecord {
   thumb?: string;
   /** thumb이 어느 페이지인지 (v0.22) */
   thumbPage?: string;
+  /** 문서 기본 서식 (v0.58): 이 문서에서 마지막으로 쓴 펜·지우개·글상자 설정. 내용이 아니라 updatedAt을 바꾸지 않는다 */
+  tools?: DocTools;
 }
 
 export interface AssetRecord {

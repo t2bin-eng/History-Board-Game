@@ -1,3 +1,4 @@
+import { readTools, type DocTools } from "../doc/docTools";
 import type { Asset, DocState } from "../doc/types";
 import { emptyHistory, type InkBook } from "../ink/history";
 import type { Stroke } from "../ink/types";
@@ -37,6 +38,8 @@ export interface NewDocInput {
   ink?: Record<string, Stroke[]>;
   createdAt?: number;
   updatedAt?: number;
+  /** 문서 기본 서식 (v0.58): 이 기기에 그 문서의 서식이 이미 있으면 그것을 남긴다 */
+  tools?: DocTools;
 }
 
 /** 새 문서(또는 드라이브·파일에서 받은 문서)를 통째로 쓴다. 같은 id가 있으면 바꿔 쓴다. */
@@ -55,6 +58,9 @@ export async function writeDoc(input: NewDocInput, kind: ChangeKind = "local"): 
   const old = await tx.objectStore("docs").get(input.id);
   if (old?.thumb) record.thumb = old.thumb;
   if (old?.thumbPage) record.thumbPage = old.thumbPage;
+  // 문서 기본 서식 (v0.58): 이 기기 것이 먼저, 없을 때만 받은 것
+  const tools = old?.tools ?? input.tools;
+  if (tools) record.tools = tools;
   // 바꿔 쓰는 경우 예전 필기는 지운다 (원본 Blob은 같은 id면 덮어쓴다)
   for (const key of await tx.objectStore("ink").index("byDoc").getAllKeys(input.id)) await tx.objectStore("ink").delete(key);
   for (const [assetId, data] of Object.entries(input.assets)) {
@@ -90,6 +96,15 @@ export async function saveManifest(docId: string, manifest: Manifest): Promise<v
   await tx.store.put({ ...rec, manifest, title: manifest.title, pageCount: manifest.pages.length, updatedAt: Date.now() });
   await tx.done;
   emitDocChange(docId, "local");
+}
+
+/** 문서 기본 서식 저장 (v0.58): 내용 변경이 아니므로 updatedAt·알림 없음 (동기화하지 않음) */
+export async function saveDocTools(docId: string, tools: DocTools): Promise<void> {
+  const d = await db();
+  const tx = d.transaction("docs", "readwrite");
+  const rec = await tx.store.get(docId);
+  if (rec) await tx.store.put({ ...rec, tools });
+  await tx.done;
 }
 
 /** 한 페이지의 필기 저장 (획이 끝날 때마다) */
@@ -187,6 +202,8 @@ export interface OpenedDoc {
   ink: InkBook;
   /** 원본 파일이 없는 것(드라이브에서 아직 다 못 받음 등) */
   missingAssets: string[];
+  /** 문서 기본 서식 (v0.58). 없으면 이 기기에서 마지막으로 쓴 서식으로 연다 */
+  tools?: DocTools;
 }
 
 /** 저장된 문서를 열어 화면용 상태로 만든다 (PDF 열기, 이미지·동영상 URL 만들기) */
@@ -214,6 +231,7 @@ export async function openDoc(docId: string): Promise<OpenedDoc | null> {
     doc: { id: docId, title: rec.title, assets, pages: rec.manifest.pages, hidden: rec.manifest.hidden ?? [] },
     ink,
     missingAssets,
+    tools: readTools(rec.tools),
   };
 }
 

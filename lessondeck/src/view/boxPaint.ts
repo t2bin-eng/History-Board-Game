@@ -8,9 +8,16 @@ import { popupIconRectPx } from "../doc/stickers";
 import { boxTextStyle, canvasFont } from "../doc/boxFonts";
 import { measureFor } from "./textMeasure";
 import { lineSegments, spansOf } from "../doc/textSpans";
+import { veilLabel } from "../doc/boxAnim";
+
+/**
+ * 베일 그리기: ghost — 선생님이 보는 썸네일(반투명·점선, 기본) · cover — 덮은 채(불투명 + 베일 위 글, PDF 내보내기 v0.58) ·
+ * lift — 걷어서(그리지 않음)
+ */
+export type VeilPaint = "ghost" | "cover" | "lift";
 
 // 페이지 바 축소 이미지에 텍스트 상자를 그린다 (화면의 BoxLayer와 같은 배치: 같은 줄·글자 크기·링크 단추 모양)
-export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Page[], hidden: string[], size: PageSize) {
+export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Page[], hidden: string[], size: PageSize, veil: VeilPaint = "ghost") {
   ctx.save();
   ctx.textBaseline = "top";
   const heightRatio = size.height / Math.max(1, size.width);
@@ -54,6 +61,28 @@ export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Pag
     const dangling = isDangling(b, pages);
     if (b.role === "back" && dangling) continue;
     // 베일 (v0.28): 썸네일은 선생님이 보는 것이라 반투명(그 밑이 보임)·점선 테두리
+    if (b.veil && veil === "lift") continue;
+    if (b.veil && veil === "cover") {
+      // 덮은 채 (v0.58 PDF): 강의 모드에서 처음 보이는 모양처럼 불투명한 천 + 한 줄 글
+      const r = rects.get(b.id)!;
+      ctx.save();
+      ctx.fillStyle = b.veil.color;
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, r.w, r.h, 6 * scale);
+      ctx.fill();
+      const label = veilLabel(b);
+      const px = Math.max(9 * scale, Math.min(72 * scale, r.h * 0.58, (r.w * 0.86) / Math.max(1, [...label].length)));
+      ctx.font = `700 ${px}px "Pretendard", "Noto Sans KR", sans-serif`;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+      ctx.shadowBlur = 2 * scale;
+      ctx.shadowOffsetY = scale;
+      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.94);
+      ctx.restore();
+      continue;
+    }
     if (b.veil) {
       const r = rects.get(b.id)!;
       ctx.save();

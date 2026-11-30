@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ERASER_MODES, ERASER_TARGETS, loadEraserMode, loadEraserTarget, saveEraserMode, saveEraserTarget, type EraserMode, type EraserTarget } from "./eraser";
-import { ERASER_LEVELS } from "./palette";
+import { ERASER_MODES, ERASER_TARGETS, saveEraserMode, saveEraserTarget, type EraserMode, type EraserTarget } from "./eraser";
+import type { DocTools } from "../doc/docTools";
 import { loadPenButton, savePenButton, type PenButtonAction } from "./penButton";
-import { loadPresets, savePresets } from "./presets";
+import { savePresets } from "./presets";
 import { loadRecentColors, pushRecentColor, saveRecentColors, type RecentColors } from "./recentColors";
 import { loadStabilize, saveStabilize, type StabilizeLevel } from "./smoothing";
 import type { InkTool, PenPreset } from "./types";
@@ -14,16 +14,13 @@ const RECENT_SETTLE_MS = 1200;
  * 펜 바·지우개 설정 (v0.40에 편집 화면에서 떼어 냄, SPEC 7장 "노트앱 확장" 1단계 기반 정리).
  * 펜 바의 펜들(기기에 기억), 고른 펜, 도구별 마지막 펜, S펜 버튼 동작, 지우개 크기·지울 것·지우는 방법.
  * 도구 고르기처럼 다른 모드(글상자·도형·웹 페이지)와 엮인 동작은 편집 화면에 남긴다.
+ * start (v0.58): 이 문서의 기본 서식(없으면 이 기기에서 마지막으로 쓴 것)으로 시작한다.
  */
-export function usePenSettings() {
-  /** 펜 바의 펜들 (v0.33부터 기기에 기억) */
-  const [presets, setPresets] = useState<PenPreset[]>(loadPresets);
-  const firstOf = (t: InkTool) => (presets.find((p) => p.tool === t) ?? presets[0]).id;
-  const [activePresetId, setActivePresetId] = useState(() => firstOf("pen"));
-  const [lastByTool, setLastByTool] = useState<Record<InkTool, string>>(() => ({
-    pen: firstOf("pen"),
-    highlighter: firstOf("highlighter"),
-  }));
+export function usePenSettings(start: DocTools) {
+  /** 펜 바의 펜들 (v0.33부터 기기에 기억, v0.58부터 문서마다) */
+  const [presets, setPresets] = useState<PenPreset[]>(start.presets);
+  const [activePresetId, setActivePresetId] = useState(start.active);
+  const [lastByTool, setLastByTool] = useState<Record<InkTool, string>>(() => ({ ...start.last }));
   useEffect(() => savePresets(presets), [presets]);
   const activePreset = presets.find((p) => p.id === activePresetId) ?? presets[0];
 
@@ -34,15 +31,15 @@ export function usePenSettings() {
     savePenButton(a);
   }, []);
 
-  const [eraserSize, setEraserSize] = useState(ERASER_LEVELS[1]);
-  /** 지우개가 지울 것 (v0.32): 전부 · 펜만 · 형광펜만 — 기기에 기억 */
-  const [eraserTarget, setEraserTargetState] = useState<EraserTarget>(loadEraserTarget);
+  const [eraserSize, setEraserSize] = useState(start.eraser.size);
+  /** 지우개가 지울 것 (v0.32): 전부 · 펜만 · 형광펜만 — 기기에 기억 (v0.58부터 문서마다) */
+  const [eraserTarget, setEraserTargetState] = useState<EraserTarget>(start.eraser.target);
   const setEraserTarget = useCallback((t: EraserTarget) => {
     setEraserTargetState(t);
     saveEraserTarget(t);
   }, []);
   /** 지우는 방법 (v0.40): 획 통째로 · 문지른 부분만 — 기기에 기억 */
-  const [eraserMode, setEraserModeState] = useState<EraserMode>(loadEraserMode);
+  const [eraserMode, setEraserModeState] = useState<EraserMode>(start.eraser.mode);
   const setEraserMode = useCallback((m: EraserMode) => {
     setEraserModeState(m);
     saveEraserMode(m);

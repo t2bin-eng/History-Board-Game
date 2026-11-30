@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { readTools, type DocTools } from "../doc/docTools";
 import { newId } from "../doc/types";
 import type { Stroke } from "../ink/types";
 import { db, getMeta, setMeta, type DocRecord, type Manifest, type SyncRecord } from "../store/db";
@@ -58,6 +59,8 @@ interface DocPayload {
   updatedAt: number;
   manifest: Manifest;
   ink: Record<string, Stroke[]>;
+  /** 문서 기본 서식 (v0.58): 내용을 올릴 때 함께. 받는 기기에 그 문서 서식이 있으면 그것이 먼저 */
+  tools?: DocTools;
 }
 
 /** 고친 뒤 이만큼 조용하면 올린다 */
@@ -453,6 +456,7 @@ async function upload(docBefore: DocRecord, st: SyncRecord | undefined, remote: 
     updatedAt,
     manifest: doc.manifest,
     ink: await loadInk(doc.id),
+    ...(doc.tools ? { tools: doc.tools } : {}),
   };
   const data = await gzipJson(payload);
   const meta = { appProperties: { kind: "doc", docId: doc.id, updatedAt: String(updatedAt) } };
@@ -504,6 +508,7 @@ async function download(r: DriveFile, remote: Remote, asCopy: boolean): Promise<
       ink: payload.ink,
       createdAt: payload.createdAt,
       updatedAt: asCopy ? Date.now() : payload.updatedAt,
+      tools: readTools(payload.tools),
     },
     "remote",
   );

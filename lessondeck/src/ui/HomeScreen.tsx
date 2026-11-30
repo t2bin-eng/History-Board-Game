@@ -3,7 +3,9 @@ import {
   Circle,
   CircleCheck,
   EllipsisVertical,
+  FileDown,
   FileText,
+  Layers,
   FolderInput,
   FolderOpen,
   Palette,
@@ -25,7 +27,9 @@ import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
 import type { DocRecord } from "../store/db";
 import { deleteDoc, listDocs, onDocChange, renameDoc } from "../store/docStore";
-import { createBlankDoc, createDocFromPdf, createSampleDoc } from "../store/create";
+import { createBlankDoc, createDocFromPdf, createSampleDoc, mergeDocs } from "../store/create";
+import { buildStoredPdf, hasVeils } from "../view/pdfExport";
+import { MergeDialog, PdfExportDialog } from "./DocDialogs";
 import { byName, emptyLibrary, uniqueName, viewLibrary, type Folder } from "../store/folders";
 import { createFolder, deleteFolders, editFolder, moveItems, placeDoc, setDocCovers, setDocThumbPage, useLibraryView } from "../store/library";
 import { useThumbRebuild } from "../view/thumbJob";
@@ -51,7 +55,9 @@ type DialogState =
   | { type: "renameDoc"; doc: DocRecord }
   | { type: "move"; docIds: string[]; folderIds: string[] }
   | { type: "delete"; docIds: string[]; folderIds: string[] }
-  | { type: "cover"; docIds: string[] };
+  | { type: "cover"; docIds: string[] }
+  | { type: "pdf"; doc: DocRecord }
+  | { type: "merge"; docIds: string[] };
 
 /** 문서를 열었다 돌아오면 보던 폴더 (앱을 켜 둔 동안) */
 let rememberedFolder: string | null = null;
@@ -271,6 +277,12 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
       await shareOrDownload(blob, `${safeFileName(title)}${PROJECT_EXT}`);
     });
 
+  /** 문서 합치기 (v0.58): 둘 이상 고른 문서 */
+  const askMerge = (items: CardItem[]) => {
+    const docIds = split(items).docIds;
+    if (docIds.length >= 2) setDialog({ type: "merge", docIds });
+  };
+
   const askDelete = (items: CardItem[]) => setDialog({ type: "delete", ...split(items) });
 
   const confirmDelete = async (docIds: string[], folderIds: string[], mode: "keep" | "all") => {
@@ -294,6 +306,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         [
           { label: `${many.length}개 옮기기`, icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", ...split(many) }) },
           split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 표지`, icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: split(many).docIds }) },
+          split(many).docIds.length > 1 && { label: `문서 ${split(many).docIds.length}개 합치기`, icon: <Layers size={18} />, onSelect: () => askMerge(many) },
           { label: `${many.length}개 삭제`, icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete(many) },
         ],
       ];
@@ -333,6 +346,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         { label: "표지", icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: [doc.id] }) },
         { label: "옮기기", icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", docIds: [doc.id], folderIds: [] }) },
         { label: "내보내기", icon: <Share2 size={18} />, onSelect: () => onExport(doc) },
+        { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setDialog({ type: "pdf", doc }) },
         select,
       ],
       [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete([item]) }],
@@ -570,6 +584,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           <button disabled={!split(selectedItems()).docIds.length} onClick={() => setDialog({ type: "cover", docIds: split(selectedItems()).docIds })}>
             <Palette size={18} /> 표지
           </button>
+          <button disabled={split(selectedItems()).docIds.length < 2} onClick={() => askMerge(selectedItems())}>
+            <Layers size={18} /> 합치기
+          </button>
           <button className="danger" disabled={!nSelected} onClick={() => askDelete(selectedItems())}>
             <Trash2 size={18} /> 삭제
           </button>
@@ -678,6 +695,38 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
             />
           );
         })()}
+      {dialog?.type === "pdf" && (
+        <PdfExportDialog
+          title={dialog.doc.title}
+          pageCount={dialog.doc.manifest.pages.length}
+          hiddenCount={dialog.doc.manifest.pages.filter((p) => dialog.doc.manifest.hidden?.includes(p.id)).length}
+          hasVeil={hasVeils(dialog.doc.manifest.pages)}
+          onClose={() => setDialog(null)}
+          onExport={async (choice, progress) => {
+            const { bytes, title, pages } = await buildStoredPdf(dialog.doc.id, choice, progress);
+            await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(title)}.pdf`);
+            showToast(`PDF를 만들었습니다 (${pages}쪽)`);
+          }}
+        />
+      )}
+      {dialog?.type === "merge" && (
+        <MergeDialog
+          items={dialog.docIds.flatMap((id) => {
+            const d = docById.get(id);
+            return d ? [{ id, title: d.title, pageCount: d.pageCount }] : [];
+          })}
+          onClose={() => setDialog(null)}
+          onMerge={(ids, title) => {
+            setDialog(null);
+            setSelecting(false);
+            void run("합치기", async () => {
+              const id = await mergeDocs(ids, title);
+              showToast(`문서 ${ids.length}개를 ${josa(`‘${title}’`, "으로", "로")} 합쳤습니다. 원래 문서는 그대로 있습니다`);
+              return id;
+            });
+          }}
+        />
+      )}
       {dialog?.type === "delete" &&
         (() => {
           const { docIds, folderIds } = dialog;

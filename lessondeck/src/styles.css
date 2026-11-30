@@ -3964,6 +3964,126 @@ body:has(.select-bar) .toast {
   font-size: 13px;
 }
 
+/* 문서 창 (v0.58): PDF로 내보내기 · 문서 합치기 */
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+
+.choice-label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.choice-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.choice-seg button {
+  min-width: 72px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.choice-seg button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.choice-seg button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dialog-error {
+  margin: 12px 0 0;
+  color: #d9534f;
+  font-size: 14px;
+}
+
+.dialog-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.merge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(46vh, 360px);
+  margin: 12px 0 14px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.merge-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.merge-no {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.merge-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.merge-title strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.merge-title small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.merge-list .pp-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 .folder-tree {
   display: flex;
   flex-direction: column;

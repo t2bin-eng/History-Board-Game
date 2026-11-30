@@ -1,0 +1,71 @@
+import type { Manifest } from "../store/db";
+import type { Stroke } from "../ink/types";
+import { newId, newPageId, type Page } from "./types";
+
+// 문서 합치기 (v0.58, SPEC 5장 "문서 합치기"): 여러 문서의 페이지를 순서대로 이어 붙인 새 문서.
+// 같은 파일을 두 번 가져온 문서처럼 페이지·원본 id가 겹칠 수 있으므로, 앞 문서에서 이미 쓴 id는 새 id로 바꾸고
+// 그 문서 안에서 그것을 가리키는 곳(페이지·스티커의 원본, 글상자 페이지 링크, 숨긴 목록, 필기)을 함께 바꾼다.
+
+export interface MergeSource {
+  docId: string;
+  manifest: Manifest;
+  ink: Record<string, Stroke[]>;
+}
+
+export interface MergePlan {
+  manifest: Manifest;
+  ink: Record<string, Stroke[]>;
+  /** 새 원본 id ← 어느 문서의 어느 원본 */
+  assets: { id: string; docId: string; assetId: string }[];
+  /** 새 페이지 id ← 어느 문서의 어느 페이지 (주소 페이지 미리보기 복사용) */
+  pages: { id: string; docId: string; pageId: string }[];
+}
+
+/** 한 문서의 페이지를 새 id로 (그 문서 안 참조도 함께) */
+function remapPage(page: Page, pageIds: Map<string, string>, assetIds: Map<string, string>): Page {
+  const out = { ...page, id: pageIds.get(page.id) ?? page.id } as Page;
+  if ("asset" in out) (out as { asset: string }).asset = assetIds.get(out.asset) ?? out.asset;
+  if (page.stickers) out.stickers = page.stickers.map((s) => ({ ...s, asset: assetIds.get(s.asset) ?? s.asset }));
+  if (page.boxes)
+    out.boxes = page.boxes.map((b) =>
+      b.link?.type === "page" && pageIds.has(b.link.pageId) ? { ...b, link: { type: "page", pageId: pageIds.get(b.link.pageId)! } } : b,
+    );
+  return out;
+}
+
+/** 합칠 계획: sources 순서대로 페이지를 잇는다 */
+export function planMerge(sources: MergeSource[], title: string, ids = { page: newPageId, asset: () => newId("a") }): MergePlan {
+  const usedPages = new Set<string>();
+  const usedAssets = new Set<string>();
+  const manifest: Manifest = { version: 1, title, assets: {}, pages: [], hidden: [] };
+  const ink: Record<string, Stroke[]> = {};
+  const assets: MergePlan["assets"] = [];
+  const pages: MergePlan["pages"] = [];
+  const fresh = (used: Set<string>, id: string, make: () => string) => {
+    let next = id;
+    while (used.has(next)) next = make();
+    used.add(next);
+    return next;
+  };
+  for (const src of sources) {
+    const assetIds = new Map<string, string>();
+    for (const [assetId, meta] of Object.entries(src.manifest.assets)) {
+      const id = fresh(usedAssets, assetId, ids.asset);
+      assetIds.set(assetId, id);
+      manifest.assets[id] = meta;
+      assets.push({ id, docId: src.docId, assetId });
+    }
+    const pageIds = new Map<string, string>();
+    for (const p of src.manifest.pages) pageIds.set(p.id, fresh(usedPages, p.id, ids.page));
+    const hidden = new Set(src.manifest.hidden ?? []);
+    for (const p of src.manifest.pages) {
+      const page = remapPage(p, pageIds, assetIds);
+      manifest.pages.push(page);
+      pages.push({ id: page.id, docId: src.docId, pageId: p.id });
+      if (hidden.has(p.id)) manifest.hidden.push(page.id);
+      const strokes = src.ink[p.id];
+      if (strokes?.length) ink[page.id] = strokes;
+    }
+  }
+  return { manifest, ink, assets, pages };
+}

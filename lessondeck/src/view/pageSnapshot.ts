@@ -46,7 +46,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-function card(ctx: CanvasRenderingContext2D, w: number, h: number, bg: string, fg: string, lines: string[]) {
+export function card(ctx: CanvasRenderingContext2D, w: number, h: number, bg: string, fg: string, lines: string[]) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = fg;
@@ -66,7 +66,8 @@ function hostOf(url: string): string {
   }
 }
 
-async function paintBase(ctx: CanvasRenderingContext2D, page: Page, doc: DocState, w: number, h: number) {
+/** 페이지 바탕만 (PDF 쪽·그림·템플릿·동영상 첫 장면·웹 페이지 대체 카드) */
+export async function paintBase(ctx: CanvasRenderingContext2D, page: Page, doc: DocState, w: number, h: number) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
   switch (page.kind) {

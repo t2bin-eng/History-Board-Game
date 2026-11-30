@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import type { Manifest } from "../store/db";
+import type { Stroke } from "../ink/types";
+import { planMerge, type MergeSource } from "./merge";
+import { mergedTitle } from "../ui/DocDialogs";
+
+// 문서 합치기 (v0.58, SPEC 5장 "문서 합치기")
+const stroke = (id: string): Stroke => ({ id, tool: "pen", color: "#000000", width: 2, points: [[0.1, 0.1, 0.5]] });
+
+const source = (docId: string, title: string): MergeSource => {
+  const manifest: Manifest = {
+    version: 1,
+    title,
+    assets: {
+      "pdf-a": { type: "pdf", name: `${title}.pdf`, pageCount: 2, aspects: [0.7, 0.7] },
+      "img-1": { type: "image", name: "그림.png", mime: "image/png", width: 10, height: 10 },
+    },
+    pages: [
+      { id: "p1", kind: "pdf", asset: "pdf-a", pageIndex: 0, boxes: [{ id: "b1", x: 0, y: 0, text: "가기", size: 24, color: "#000000", link: { type: "page", pageId: "p2" } }] },
+      { id: "p2", kind: "pdf", asset: "pdf-a", pageIndex: 1, stickers: [{ id: "s1", asset: "img-1", x: 0, y: 0, w: 0.2 }] },
+      { id: "p3", kind: "blank", background: "lined", aspect: 0.7, boxes: [{ id: "b2", x: 0, y: 0, text: "밖", size: 24, color: "#000000", link: { type: "page", pageId: "gone" } }] },
+    ],
+    hidden: ["p3"],
+  };
+  return { docId, manifest, ink: { p1: [stroke("k1")], p3: [stroke("k3")] } };
+};
+
+let n = 0;
+const ids = { page: () => `np${++n}`, asset: () => `na${++n}` };
+
+describe("문서 합치기 (v0.58)", () => {
+  it("겹치지 않는 문서는 id를 그대로 두고 순서대로 잇는다", () => {
+    const a = source("A", "가");
+    const b = source("B", "나");
+    b.manifest.pages = b.manifest.pages.map((p) => ({ ...p, id: `b-${p.id}` }));
+    b.manifest.hidden = [];
+    b.ink = {};
+    const plan = planMerge([a, b], "합본", ids);
+    expect(plan.manifest.pages.map((p) => p.id)).toEqual(["p1", "p2", "p3", "b-p1", "b-p2", "b-p3"]);
+    expect(plan.manifest.title).toBe("합본");
+    expect(plan.manifest.hidden).toEqual(["p3"]);
+    expect(Object.keys(plan.ink)).toEqual(["p1", "p3"]);
+  });
+
+  it("같은 파일을 두 번 가져온 문서: 둘째 문서의 페이지·원본 id를 바꾸고 그 안 참조도 함께", () => {
+    n = 0;
+    const plan = planMerge([source("A", "가"), source("B", "나")], "합본", ids);
+    const pages = plan.manifest.pages;
+    expect(new Set(pages.map((p) => p.id)).size).toBe(6);
+    const [, , , q1, q2, q3] = pages;
+    // 원본
+    expect(Object.keys(plan.manifest.assets)).toHaveLength(4);
+    expect(q1.kind === "pdf" && q1.asset).not.toBe("pdf-a");
+    expect(q1.kind === "pdf" && plan.manifest.assets[q1.asset]?.type).toBe("pdf");
+    expect(q2.stickers?.[0].asset).not.toBe("img-1");
+    expect(plan.manifest.assets[q2.stickers![0].asset]?.type).toBe("image");
+    expect(plan.assets.filter((a) => a.docId === "B").map((a) => a.assetId)).toEqual(["pdf-a", "img-1"]);
+    // 그 문서 안 페이지 링크는 새 id로, 없는 페이지 링크는 그대로
+    expect(q1.boxes?.[0].link).toEqual({ type: "page", pageId: q2.id });
+    expect(pages[0].boxes?.[0].link).toEqual({ type: "page", pageId: "p2" });
+    expect(q3.boxes?.[0].link).toEqual({ type: "page", pageId: "gone" });
+    // 숨긴 페이지·필기
+    expect(plan.manifest.hidden).toEqual(["p3", q3.id]);
+    expect(plan.ink[q1.id]?.[0].id).toBe("k1");
+    expect(plan.ink[q3.id]?.[0].id).toBe("k3");
+    expect(plan.ink.p1?.[0].id).toBe("k1");
+    // 미리보기 복사용 표
+    expect(plan.pages.find((p) => p.id === q3.id)).toEqual({ id: q3.id, docId: "B", pageId: "p3" });
+  });
+
+  it("원래 문서는 바꾸지 않는다", () => {
+    const b = source("B", "나");
+    const before = JSON.stringify(b);
+    planMerge([source("A", "가"), b], "합본", ids);
+    expect(JSON.stringify(b)).toBe(before);
+  });
+
+  it("합친 문서 제목 기본값", () => {
+    expect(mergedTitle(["3단원", "4단원"])).toBe("3단원 + 4단원");
+    expect(mergedTitle(["3단원", "4단원", "5단원"])).toBe("3단원 외 2개");
+  });
+});

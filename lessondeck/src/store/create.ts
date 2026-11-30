@@ -1,6 +1,9 @@
+import { readTools } from "../doc/docTools";
 import { loadPdfAsset, pagesForAsset } from "../doc/load";
+import { planMerge, type MergeSource } from "../doc/merge";
 import { A4_PORTRAIT, newId, newPageId } from "../doc/types";
-import { assetMeta, writeDoc } from "./docStore";
+import { getMeta, setMeta } from "./db";
+import { assetMeta, getAsset, getDoc, loadInk, writeDoc } from "./docStore";
 
 // 새 문서 만들기 (문서 목록 화면)
 
@@ -49,4 +52,38 @@ export async function createSampleDoc(): Promise<string> {
   if (!res.ok) throw new Error(`샘플 PDF를 불러오지 못했습니다 (${res.status})`);
   const blob = await res.blob();
   return createDocFromPdf(new Blob([blob], { type: "application/pdf" }), "필기감 시험지.pdf");
+}
+
+/**
+ * 문서 합치기 (v0.58, SPEC 5장): docIds 순서대로 페이지를 이어 붙인 새 문서. 고른 문서는 그대로 둔다.
+ * 원본을 아직 다 받지 못한 문서(드라이브)는 합치지 않는다 — 새 문서는 드라이브에서 그 원본을 받을 수 없으므로
+ */
+export async function mergeDocs(docIds: string[], title: string): Promise<string> {
+  const sources: MergeSource[] = [];
+  let tools;
+  for (const [i, docId] of docIds.entries()) {
+    const rec = await getDoc(docId);
+    if (!rec) throw new Error("합칠 문서를 찾을 수 없습니다");
+    if (i === 0) tools = readTools(rec.tools);
+    sources.push({ docId, manifest: rec.manifest, ink: await loadInk(docId) });
+  }
+  const plan = planMerge(sources, title);
+  const assets: Record<string, Blob> = {};
+  for (const a of plan.assets) {
+    const blob = await getAsset(a.docId, a.assetId);
+    if (!blob) {
+      const name = sources.find((s) => s.docId === a.docId)?.manifest.title ?? "문서";
+      throw new Error(`‘${name}’의 원본을 아직 다 받지 못했습니다. 동기화가 끝난 뒤 합쳐 주세요`);
+    }
+    assets[a.id] = blob;
+  }
+  const id = newId("doc");
+  await writeDoc({ id, manifest: plan.manifest, assets, ink: plan.ink, tools });
+  // 주소 페이지 미리보기 (기기마다 둔 그림)
+  for (const p of plan.pages) {
+    if (plan.manifest.pages.find((q) => q.id === p.id)?.kind !== "url") continue;
+    const shot = await getMeta<string>(`preview:${p.docId}:${p.pageId}`).catch(() => undefined);
+    if (shot) await setMeta(`preview:${id}:${p.id}`, shot);
+  }
+  return id;
 }

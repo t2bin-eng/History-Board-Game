@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { readTools, type DocTools } from "../doc/docTools";
 import { newId } from "../doc/types";
 import type { Stroke } from "../ink/types";
 import type { AssetMeta, Manifest } from "./db";
@@ -26,6 +27,8 @@ interface ManifestFile extends Manifest {
   updatedAt: number;
   /** 원본 파일 위치 (assetId → zip 안 경로) */
   files: Record<string, string>;
+  /** 문서 기본 서식 (v0.58) */
+  tools?: DocTools;
 }
 
 /** 문서 하나를 .lessondeck 파일로 */
@@ -52,6 +55,7 @@ export async function exportProject(docId: string): Promise<{ blob: Blob; title:
     createdAt: rec.createdAt,
     updatedAt: rec.updatedAt,
     files,
+    ...(rec.tools ? { tools: rec.tools } : {}),
   };
   zip.file("manifest.json", JSON.stringify(manifest, null, 2));
   const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType: "application/zip" });
@@ -91,6 +95,7 @@ export async function importProject(file: Blob): Promise<string> {
     assets,
     ink,
     createdAt: m.createdAt,
+    tools: readTools(m.tools),
   });
   return id;
 }
