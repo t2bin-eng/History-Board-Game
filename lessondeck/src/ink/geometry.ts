@@ -1,6 +1,7 @@
 import { getStroke, getStrokeOutlinePoints, getStrokePoints, type StrokeOptions } from "perfect-freehand";
 import { hasShape, shapeDistance, shapeStrokePath } from "./shapes";
 import { SMOOTH_V2, smoothPoints, strokeSmoothRadius } from "./smoothing";
+import { PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
 import { PAGE_UNITS, type InkPoint, type InkTool, type PenNib, type Stroke } from "./types";
 
 export interface PageSize {
@@ -123,18 +124,32 @@ export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra
   let pts = toPagePx(extra.length ? stroke.points.concat(extra) : stroke.points, page);
   // v0.32 획: 앞뒤 점으로 다듬는다 (끝 점은 그대로 — 쓰는 동안 끝 몇 점만 다시 다듬어짐)
   // 손떨림 보정 세기 (v0.42): 획에 붙은 다듬는 폭 (없으면 2)
-  if (smoothed) {
-    const r = strokeSmoothRadius(stroke.smoothR);
-    pts = smoothPoints(pts, r, Math.max(3, r));
-  }
+  // 필압은 점 번호가 아니라 획 길이 위에서 다듬는다 (v0.61.1, 아래 strokeWidth)
+  if (smoothed) pts = smoothPoints(pts, strokeSmoothRadius(stroke.smoothR), 0);
   const sizePx = unitsToPx(stroke.width, page);
   const nib = stroke.tool === "pen" ? stroke.nib : undefined;
   let lengthPx = 0;
   if (nib === "fountain") for (let i = 1; i < pts.length; i++) lengthPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const opts = strokeOptions(stroke.tool, sizePx, !!stroke.simulatePressure, last, smoothed, !!stroke.fixedWidth, nib, lengthPx);
+  if (smoothed) pts = settleWidth(pts, opts);
   // v0.32 획(떨림을 이미 거름)은 처음 굵기(size px)만큼의 점을 버리지 않는다 (v0.37): perfect-freehand는 획 처음 size px 안의 점을
   // 건너뛰어 펜을 댈 때의 떨림을 숨기는데, 작은 글씨에서는 ㅐ·ㅔ의 짧은 삐침이나 ㅇ의 시작이 깎여 사라졌다
   return freehandOutline(pts, opts, smoothed);
+}
+
+/**
+ * 굵기가 갑자기 바뀌지 않게 (v0.61.1, strokeWidth): 실제 필압 획은 필압을 획 길이 위에서 고르게(σ = 펜 굵기, 2px 이상),
+ * 끝이 가늘어지지 않는 획(만년필 아님)은 반지름보다 짧게 되꺾인 끝 꼬리와 둥근 끝 안에 숨은 처음·끝 점을 뗀다.
+ * 필압을 흉내 내는 손가락·마우스 획은 그대로.
+ */
+function settleWidth(pts: InkPoint[], o: StrokeOptions): InkPoint[] {
+  if (o.simulatePressure) return pts;
+  const size = o.size ?? 16;
+  const thin = o.thinning ?? 0;
+  const out = thin ? smoothPressureAlong(pts, Math.max(PRESSURE_SIGMA_MIN_PX, PRESSURE_SIGMA * size)) : pts;
+  const tapered = (e: StrokeOptions["start"]) => !!e && (e.taper === true || (typeof e.taper === "number" && e.taper > 0));
+  if (tapered(o.start) || tapered(o.end)) return out;
+  return trimTuckedEnds(trimFoldBacks(out, size), (p) => size * (0.5 - thin * (0.5 - p)), TUCK_TOL * size);
 }
 
 /**
