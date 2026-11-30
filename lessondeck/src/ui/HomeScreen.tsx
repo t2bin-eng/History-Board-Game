@@ -1,7 +1,17 @@
 import {
+  CalendarClock,
+  CalendarDays,
   ChevronRight,
   Circle,
   Clock,
+  CloudAlert,
+  CloudCheck,
+  CloudOff,
+  CloudUpload,
+  RotateCcw,
+  Star,
+  StarOff,
+  TextSearch,
   CircleCheck,
   EllipsisVertical,
   FileDown,
@@ -22,25 +32,31 @@ import { Icon } from "./Icon";
 import { art, subjectArt } from "./art";
 import { useTheme } from "../lib/theme";
 import { ThemeDialog } from "./ThemeDialog";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { safeFileName, shareOrDownload } from "../lib/files";
 import { onBackPress } from "../lib/nativeShell";
 import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
-import type { DocRecord } from "../store/db";
-import { deleteDoc, listDocs, onDocChange, renameDoc } from "../store/docStore";
+import type { DocRecord, SyncRecord } from "../store/db";
+import { listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
 import { createBlankDoc, createDocFromPdf, createSampleDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
 import { HomeSettingsDialog, MergeDialog, PdfExportDialog } from "./DocDialogs";
 import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
-import { lastPageLabel, loadOpened, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
-import { byName, emptyLibrary, uniqueName, viewLibrary, type CoverChoice, type Folder } from "../store/folders";
-import { createFolder, deleteFolders, editFolder, moveItems, placeDoc, setDocCovers, setDocThumbPage, useLibraryView } from "../store/library";
+import { lastPageLabel, loadOpened, RECENT_COUNT, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
+import { byName, emptyLibrary, isPinned, isTrashed, trashDaysLeft, uniqueName, viewLibrary, type Folder, type LibraryView } from "../store/folders";
+import { createFolder, deleteFolders, editFolder, moveItems, placeDoc, purgeDocs, purgeExpiredTrash, restoreDocs, setDocCovers, setDocThumbPage, setPinned, trashDocs, useLibraryView } from "../store/library";
+import { useSyncState } from "../sync/syncEngine";
+import { SYNC_BADGE_LABEL, syncBadge, type SyncBadge } from "../lib/syncBadge";
+import { loadTextCache, searchText, useTextIndexer, useTextIndexVersion } from "../lib/textSearch";
+import { lessonAt } from "../lib/timetable";
+import { TimetableDialog } from "./TimetableDialog";
+import { TEMPLATES, templateUrl } from "../doc/templates";
 import { useThumbRebuild } from "../view/thumbJob";
 import { exportProject, importProject, PROJECT_ACCEPT, PROJECT_EXT } from "../store/projectFile";
 import { ContextMenu, type MenuGroups } from "./ContextMenu";
 import { CoverDialog, DocCover } from "./DocCover";
-import { DeleteDialog, FolderIcon, MoveDialog, NameDialog } from "./FolderDialogs";
+import { DeleteDialog, Dialog, FolderIcon, MoveDialog, NameDialog } from "./FolderDialogs";
 import { itemKey, useCardDrag, type CardItem } from "./useCardDrag";
 import { openUpdateDialog } from "../lib/appUpdate";
 
@@ -61,7 +77,9 @@ type DialogState =
   | { type: "delete"; docIds: string[]; folderIds: string[] }
   | { type: "cover"; docIds: string[] }
   | { type: "pdf"; doc: DocRecord }
-  | { type: "merge"; docIds: string[] };
+  | { type: "merge"; docIds: string[] }
+  | { type: "purge"; docIds: string[]; all?: boolean }
+  | { type: "timetable"; slot?: string };
 
 /** 문서를 열었다 돌아오면 보던 폴더 (앱을 켜 둔 동안) */
 let rememberedFolder: string | null = null;
@@ -84,7 +102,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const menuStyle = useHomeMenuStyle();
   /** 홈 머리 그림 (그 테마에 있을 때만, v0.49) */
   const banner = art("backgrounds/garden-banner", theme);
-  const [docs, setDocs] = useState<DocRecord[] | null>(null);
+  /** 기기의 모든 문서 (휴지통 포함) */
+  const [allDocs, setAllDocs] = useState<DocRecord[] | null>(null);
+  /** 휴지통 화면 (v0.60) */
+  const [trashView, setTrashView] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [folderId, setFolderId] = useState<string | null>(rememberedFolder);
   const [query, setQuery] = useState("");
@@ -98,10 +119,39 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const mainRef = useRef<HTMLElement>(null);
   const loadedView = useLibraryView();
   const view = useMemo(() => loadedView ?? viewLibrary(emptyLibrary()), [loadedView]);
+  /** 휴지통에 없는 문서 (홈 목록·최근 작업·찾기·합치기·시간표) · 휴지통 문서 (v0.60) */
+  const docs = useMemo(() => allDocs && allDocs.filter((d) => !isTrashed(view.lib, d.id)), [allDocs, view]);
+  const trashedDocs = useMemo(() => (allDocs ?? []).filter((d) => isTrashed(view.lib, d.id)), [allDocs, view]);
+
+  // 휴지통: 30일이 지난 문서를 영구 삭제 (홈을 열 때)
+  const purgeChecked = useRef(false);
+  useEffect(() => {
+    if (!loadedView || purgeChecked.current) return;
+    purgeChecked.current = true;
+    void purgeExpiredTrash().then((n) => n && showToast(`휴지통에서 30일이 지난 문서 ${n}개를 영구 삭제했습니다`));
+  }, [loadedView]);
+
+  // 동기화 상태 표시 (v0.60): 문서마다 드라이브 기록
+  const syncState = useSyncState();
+  const [syncRecs, setSyncRecs] = useState<Map<string, SyncRecord>>(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    void listSyncRecords()
+      .then((rs) => alive && setSyncRecs(new Map(rs.map((r) => [r.docId, r]))))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [allDocs, syncState.phase, syncState.lastSyncAt]);
+  const badgeOf = useCallback((d: DocRecord) => syncBadge(d.updatedAt, syncRecs.get(d.id), syncState.phase), [syncRecs, syncState.phase]);
+
+  // 문서 안 글자 찾기 (v0.60): PDF 글자를 천천히 읽어 둔다
+  useTextIndexer(docs);
+  const textIndexState = useTextIndexVersion();
 
   useEffect(() => {
     let alive = true;
-    const refresh = () => listDocs().then((d) => alive && setDocs(d));
+    const refresh = () => listDocs().then((d) => alive && setAllDocs(d));
     refresh();
     // 드라이브에서 받은 문서 등 바뀌면 다시 읽는다
     const off = onDocChange(() => refresh());
@@ -164,6 +214,27 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     };
   }, [searching, query, view, folderId, docs, docFolderOf, sortDocs]);
 
+  const deferredQuery = useDeferredValue(query);
+  const [textIndex, setTextIndex] = useState<Map<string, string[]> | null>(null);
+  useEffect(() => {
+    if (searching && !textIndex) void loadTextCache().then(setTextIndex);
+  }, [searching, textIndex]);
+  const textHits = useMemo(
+    () => (searching && textIndex && docs ? searchText(sortDocs(docs), deferredQuery.trim(), textIndex) : []),
+    // textIndexState.version: 글자를 더 읽으면 다시
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searching, deferredQuery, docs, textIndex, textIndexState.version, sortDocs],
+  );
+  /** 찾은 쪽에서 열기 */
+  const openAt = (docId: string, pageId: string) => {
+    try {
+      localStorage.setItem(`lessondeck.lastPage.${docId}`, pageId);
+    } catch {
+      // 기억 못 하면 마지막 쪽에서
+    }
+    onOpen(docId);
+  };
+
   const path = view.path(folderId);
   const here = path.at(-1);
   const visibleItems: CardItem[] = useMemo(
@@ -224,6 +295,17 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const newDocItems: CarouselItem[] = [
     { id: "pdf", art: art("home-actions/pdf-new", theme), title: "PDF로 새 수업", desc: "수업 자료 PDF 열기", onSelect: () => pdfRef.current?.click() },
     { id: "blank", art: art("home-actions/note-blank", theme), title: "빈 노트", desc: "백지 한 장에서 시작", onSelect: () => void run("빈 노트", () => createBlankDoc()) },
+    // 템플릿으로 새 노트 (v0.60): 줄 · 모눈 · 점 · 코넬
+    ...TEMPLATES.filter((t) => t.id !== "plain").map(
+      (t): CarouselItem => ({
+        id: `tpl-${t.id}`,
+        art: templateUrl(t.id, 0.75, { stroke: 7, spacing: 2 }) ?? "",
+        paper: true,
+        title: t.label.replace("페이지", "노트"),
+        desc: `${t.short} 무늬 한 장에서 시작`,
+        onSelect: () => void run("새 노트", () => createBlankDoc("새 노트", t.id)),
+      }),
+    ),
     { id: "import", art: art("home-actions/file-import", theme), title: "파일 가져오기", desc: `다른 기기에서 내보낸 ${PROJECT_EXT}`, onSelect: () => projectRef.current?.click() },
     { id: "sample", art: art("home-actions/pen-practice", theme), title: "필기감 시험지", desc: "샘플 문서", onSelect: () => void run("샘플", createSampleDoc) },
   ];
@@ -324,10 +406,14 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     setSelecting(false);
     setBusy("삭제");
     try {
-      for (const id of docIds) await deleteDoc(id);
+      // 문서는 휴지통으로 (v0.60, 30일 뒤 영구 삭제)
+      await trashDocs(docIds);
       const inside = await deleteFolders(folderIds, mode);
       const n = docIds.length + inside;
-      showToast(n ? `문서 ${n}개${folderIds.length ? `와 폴더 ${folderIds.length}개` : ""}를 삭제했습니다` : "폴더를 삭제했습니다");
+      showToast(
+        n ? `문서 ${n}개를 휴지통으로 옮겼습니다${folderIds.length ? ` (폴더 ${folderIds.length}개 삭제)` : ""}` : "폴더를 삭제했습니다",
+        docIds.length ? { label: "되돌리기", run: () => void restoreDocs(docIds) } : undefined,
+      );
     } finally {
       setBusy(null);
     }
@@ -341,6 +427,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           { label: `${many.length}개 옮기기`, icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", ...split(many) }) },
           split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 표지`, icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: split(many).docIds }) },
           split(many).docIds.length > 1 && { label: `문서 ${split(many).docIds.length}개 합치기`, icon: <Layers size={18} />, onSelect: () => askMerge(many) },
+          split(many).docIds.length > 0 &&
+            (split(many).docIds.every((id) => isPinned(view.lib, id))
+              ? { label: `문서 ${split(many).docIds.length}개 고정 풀기`, icon: <StarOff size={18} />, onSelect: () => void setPinned(split(many).docIds, false) }
+              : { label: `문서 ${split(many).docIds.length}개 즐겨찾기 고정`, icon: <Star size={18} />, onSelect: () => void setPinned(split(many).docIds, true) }),
           { label: `${many.length}개 삭제`, icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete(many) },
         ],
       ];
@@ -376,6 +466,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           icon: <FolderOpen size={18} />,
           onSelect: () => go(docFolderOf.get(doc.id) ?? null),
         },
+        isPinned(view.lib, doc.id)
+          ? { label: "고정 풀기", icon: <StarOff size={18} />, onSelect: () => void setPinned([doc.id], false) }
+          : { label: "즐겨찾기 고정", icon: <Star size={18} />, onSelect: () => void setPinned([doc.id], true) },
         { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: () => setDialog({ type: "renameDoc", doc }) },
         { label: "표지", icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: [doc.id] }) },
         { label: "옮기기", icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", docIds: [doc.id], folderIds: [] }) },
@@ -406,7 +499,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
 
   const allSelected = visibleItems.length > 0 && visibleItems.every((i) => selected.has(itemKey(i)));
   const nSelected = selected.size;
-  const empty = docs && shownFolders.length === 0 && shownDocs.length === 0;
+  const empty = docs && shownFolders.length === 0 && shownDocs.length === 0 && !(searching && textHits.length);
 
   // ── 그리기 ──
   const cardClass = (base: string, item: CardItem) => {
@@ -467,6 +560,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
             setSettingsOpen(false);
             setThemeOpen(true);
           }}
+          onTimetable={() => {
+            setSettingsOpen(false);
+            setDialog({ type: "timetable" });
+          }}
         />
       )}
 
@@ -483,11 +580,11 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           ) : (
             <section className="home-actions" aria-label="새 문서">
               {newDocItems.map((it) => (
-                <ActionCard key={it.id} artUrl={it.art} title={it.title} desc={it.desc} onClick={it.onSelect} />
+                <ActionCard key={it.id} artUrl={it.art} paper={it.paper} title={it.title} desc={it.desc} onClick={it.onSelect} />
               ))}
             </section>
           )}
-          <RecentDocs docs={docs} covers={view.lib.covers} onOpen={onOpen} />
+          <RecentDocs docs={docs} view={view} onOpen={onOpen} onGo={go} badgeOf={badgeOf} onTimetable={(slot) => setDialog({ type: "timetable", slot })} />
         </div>
         {here && !searching && (
           <p className="home-target">
@@ -495,6 +592,17 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           </p>
         )}
 
+        {trashView ? (
+          <TrashSection
+            docs={trashedDocs}
+            view={view}
+            onBack={() => setTrashView(false)}
+            onRestore={(ids) => {
+              void restoreDocs(ids).then(() => showToast(ids.length > 1 ? `문서 ${ids.length}개를 되살렸습니다` : "문서를 되살렸습니다"));
+            }}
+            onPurge={(ids, all) => setDialog({ type: "purge", docIds: ids, all })}
+          />
+        ) : (
         <section className="home-docs" aria-label="내 문서">
           <div className="home-bar">
             {searching ? (
@@ -560,6 +668,18 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               <button className={`tool-btn${selecting ? " on" : ""}`} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
                 <Icon name="select" size={18} /> 선택
               </button>
+              <button
+                className="tool-btn"
+                aria-label={`휴지통${trashedDocs.length ? ` 문서 ${trashedDocs.length}개` : ""}`}
+                onClick={() => {
+                  setSelecting(false);
+                  setQuery("");
+                  setTrashView(true);
+                  mainRef.current?.scrollTo({ top: 0 });
+                }}
+              >
+                <Trash2 size={18} /> 휴지통{trashedDocs.length ? <span className="tool-count">{trashedDocs.length}</span> : null}
+              </button>
             </div>
           </div>
 
@@ -611,10 +731,16 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                 <article key={doc.id} className={cardClass("doc-card", item)} {...bind(item)}>
                   <button className="doc-open" onClick={() => activate(item)} aria-label={`${doc.title} ${selecting ? "선택" : "열기"}`}>
                     <DocCover doc={doc} choice={view.lib.covers[doc.id]} />
+                    {isPinned(view.lib, doc.id) && (
+                      <span className="pin-badge" title="즐겨찾기 고정">
+                        <Star size={13} fill="currentColor" />
+                      </span>
+                    )}
                     <span className="doc-info">
                       <strong>{doc.title}</strong>
                       <small>
                         {doc.pageCount}쪽 · {relativeTime(doc.updatedAt)}
+                        <SyncIcon badge={badgeOf(doc)} />
                       </small>
                       {searching && <small className="doc-path">{pathLabel(docFolderOf.get(doc.id) ?? null)}</small>}
                     </span>
@@ -624,7 +750,36 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               );
             })}
           </div>
+
+          {/* 문서 안 글자 (v0.60): 글상자·PDF 글자에서 찾은 쪽 */}
+          {searching && (textHits.length > 0 || textIndexState.pending > 0) && (
+            <section className="text-hits" aria-label="문서 안 글자">
+              <h3>
+                <TextSearch size={17} /> 문서 안 글자 <small>{textHits.length}곳</small>
+                {textIndexState.pending > 0 && <small className="text-pending">· PDF 글자를 읽는 중 (남은 문서 {textIndexState.pending}개)</small>}
+              </h3>
+              <ul>
+                {textHits.map((h, i) => (
+                  <li key={`${h.docId}:${h.pageId}:${i}`}>
+                    <button type="button" className="text-hit" onClick={() => openAt(h.docId, h.pageId)}>
+                      <span className="hit-head">
+                        <strong>{docById.get(h.docId)?.title ?? "문서"}</strong>
+                        <span className="hit-page">{h.page}</span>
+                        <small>{h.source === "pdf" ? "PDF" : "글상자"}</small>
+                      </span>
+                      <span className="hit-snip">
+                        {h.before}
+                        <mark>{h.match}</mark>
+                        {h.after}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </section>
+        )}
       </main>
 
       {selecting && (
@@ -782,6 +937,42 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           }}
         />
       )}
+      {dialog?.type === "purge" && (
+        <Dialog title={dialog.all ? "휴지통 비우기" : "영구 삭제"} icon={<Trash2 size={18} />} className="delete-dialog" onClose={() => setDialog(null)}>
+          <p className="dialog-text">
+            <strong>
+              {dialog.all
+                ? `휴지통의 문서 ${dialog.docIds.length}개를`
+                : dialog.docIds.length > 1
+                  ? `문서 ${dialog.docIds.length}개를`
+                  : josa(`‘${trashedDocs.find((d) => d.id === dialog.docIds[0])?.title ?? "문서"}’`, "을", "를")}
+            </strong>{" "}
+            영구 삭제할까요?
+            <br />
+            <small>되돌릴 수 없고, 드라이브에 백업한 사본도 다음 동기화 때 지웁니다.</small>
+          </p>
+          <footer className="dialog-actions">
+            <button type="button" className="btn" onClick={() => setDialog(null)}>
+              취소
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              onClick={() => {
+                const ids = dialog.docIds;
+                setDialog(null);
+                setBusy("영구 삭제");
+                void purgeDocs(ids)
+                  .then(() => showToast(`문서 ${ids.length}개를 영구 삭제했습니다`))
+                  .finally(() => setBusy(null));
+              }}
+            >
+              영구 삭제
+            </button>
+          </footer>
+        </Dialog>
+      )}
+      {dialog?.type === "timetable" && <TimetableDialog docs={docs ?? []} view={view} initialSlot={dialog.slot} onClose={() => setDialog(null)} />}
       {dialog?.type === "delete" &&
         (() => {
           const { docIds, folderIds } = dialog;
@@ -840,10 +1031,10 @@ function commonLocation(locations: (string | null)[]): string | null | undefined
   return set.size === 1 ? locations[0] : undefined;
 }
 
-function ActionCard({ artUrl, title, desc, onClick }: { artUrl: string; title: string; desc: string; onClick: () => void }) {
+function ActionCard({ artUrl, paper, title, desc, onClick }: { artUrl: string; paper?: boolean; title: string; desc: string; onClick: () => void }) {
   return (
     <button className="action-card" onClick={onClick}>
-      <img className="action-art" src={artUrl} alt="" draggable={false} />
+      <img className={`action-art${paper ? " paper" : ""}`} src={artUrl} alt="" draggable={false} />
       <span className="action-text">
         <strong>{title}</strong>
         <small>{desc}</small>
@@ -852,17 +1043,54 @@ function ActionCard({ artUrl, title, desc, onClick }: { artUrl: string; title: s
   );
 }
 
+/** 동기화 상태 (v0.60): 드라이브를 연결했을 때만 */
+function SyncIcon({ badge }: { badge: SyncBadge | null }) {
+  if (!badge) return null;
+  const Ico = badge === "ok" ? CloudCheck : badge === "failed" ? CloudAlert : badge === "never" ? CloudOff : CloudUpload;
+  return (
+    <span className={`sync-badge ${badge}`} title={SYNC_BADGE_LABEL[badge]} aria-label={SYNC_BADGE_LABEL[badge]} role="img">
+      <Ico size={13} />
+    </span>
+  );
+}
+
 /**
- * 최근 작업 (v0.59, SPEC 6장): 홈 위쪽 오른쪽 빈 곳. 고친 때와 이 기기에서 연 때 중 나중 순서로 5개,
- * 맨 위는 "이어서" — 누르면 마지막으로 본 페이지에서 열린다
+ * 최근 작업 (v0.59, SPEC 6장): 홈 위쪽 오른쪽 빈 곳. 맨 위는 가장 최근 작업한 문서 "이어서",
+ * 그다음 즐겨찾기로 고정한 문서(v0.60), 나머지는 최근 작업 순. 위에는 지금 수업(v0.60 시간표)
  */
-function RecentDocs({ docs, covers, onOpen }: { docs: DocRecord[] | null; covers: Record<string, CoverChoice>; onOpen: (id: string) => void }) {
+function RecentDocs({
+  docs,
+  view,
+  onOpen,
+  onGo,
+  badgeOf,
+  onTimetable,
+}: {
+  docs: DocRecord[] | null;
+  view: LibraryView;
+  onOpen: (id: string) => void;
+  onGo: (folderId: string | null) => void;
+  badgeOf: (d: DocRecord) => SyncBadge | null;
+  onTimetable: (slot?: string) => void;
+}) {
   const opened = useMemo(() => loadOpened(), [docs]);
-  const list = useMemo(() => recentDocs(docs ?? [], opened), [docs, opened]);
+  const list = useMemo(() => {
+    const sorted = recentDocs(docs ?? [], opened, Infinity);
+    if (!sorted.length) return [];
+    const [first, ...others] = sorted;
+    const pinned = others.filter((d) => isPinned(view.lib, d.id));
+    const rest = others.filter((d) => !isPinned(view.lib, d.id));
+    const top = [first, ...pinned].slice(0, 7);
+    return [...top, ...rest.slice(0, Math.max(0, RECENT_COUNT - top.length))];
+  }, [docs, opened, view]);
   return (
     <aside className="recent-panel" aria-label="최근 작업">
+      <LessonNow docs={docs ?? []} view={view} opened={opened} onOpen={onOpen} onGo={onGo} onTimetable={onTimetable} />
       <header className="recent-head">
         <Clock size={16} /> 최근 작업
+        <button type="button" className="recent-tt" onClick={() => onTimetable()}>
+          <CalendarDays size={15} /> 시간표
+        </button>
       </header>
       {docs && !list.length ? (
         <p className="recent-empty">문서를 열거나 고치면 여기서 바로 이어서 할 수 있습니다.</p>
@@ -870,16 +1098,21 @@ function RecentDocs({ docs, covers, onOpen }: { docs: DocRecord[] | null; covers
         <ol className="recent-list">
           {list.map((d, i) => {
             const page = lastPageLabel(d);
+            const pinned = isPinned(view.lib, d.id);
             return (
               <li key={d.id}>
-                <button type="button" className={`recent-item${i === 0 ? " first" : ""}`} onClick={() => onOpen(d.id)} aria-label={`${d.title} ${i === 0 ? "이어서 하기" : "열기"}`}>
+                <button type="button" className={`recent-item${i === 0 ? " first" : ""}`} onClick={() => onOpen(d.id)} aria-label={`${d.title} ${i === 0 ? "이어서 하기" : "열기"}${pinned ? " (고정)" : ""}`}>
                   <span className="recent-cover">
-                    <DocCover doc={d} choice={covers[d.id]} />
+                    <DocCover doc={d} choice={view.lib.covers[d.id]} />
                   </span>
                   <span className="recent-info">
-                    <strong>{d.title}</strong>
+                    <strong>
+                      {pinned && <Star size={12} fill="currentColor" className="recent-star" aria-hidden="true" />}
+                      {d.title}
+                    </strong>
                     <small>
                       {relativeTime(workedAt(d, opened))} · {page ? `${page}부터` : `${d.pageCount}쪽`}
+                      <SyncIcon badge={badgeOf(d)} />
                     </small>
                   </span>
                   {i === 0 && (
@@ -894,6 +1127,160 @@ function RecentDocs({ docs, covers, onOpen }: { docs: DocRecord[] | null; covers
         </ol>
       )}
     </aside>
+  );
+}
+
+/** 지금 수업 (v0.60): 시간표에서 지금 교시, 쉬는 시간엔 오늘 다음 수업. 30초마다 다시 본다 */
+function LessonNow({
+  docs,
+  view,
+  opened,
+  onOpen,
+  onGo,
+  onTimetable,
+}: {
+  docs: DocRecord[];
+  view: LibraryView;
+  opened: Record<string, number>;
+  onOpen: (id: string) => void;
+  onGo: (folderId: string | null) => void;
+  onTimetable: (slot?: string) => void;
+}) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const lesson = lessonAt(view.lib.timetable, now);
+  if (!lesson) return null;
+  const { slot } = lesson;
+  const key = `${lesson.day}-${lesson.period}`;
+  const doc = slot.target?.type === "doc" ? docs.find((d) => d.id === slot.target!.id) : undefined;
+  const folder = slot.target?.type === "folder" ? view.folders.get(slot.target.id) : undefined;
+  const folderDoc = folder
+    ? (() => {
+        const inside = view.subtree(folder.id);
+        return recentDocs(
+          docs.filter((d) => inside.has(view.folderOfDoc(d.id) ?? "")),
+          opened,
+          1,
+        )[0];
+      })()
+    : undefined;
+  const targetName = doc?.title ?? (folder ? folder.name : undefined);
+  const open = () => {
+    if (doc) onOpen(doc.id);
+    else if (folderDoc) onOpen(folderDoc.id);
+    else if (folder) onGo(folder.id);
+    else onTimetable(key);
+  };
+  return (
+    <div className={`lesson-now ${lesson.state}`}>
+      <span className="lesson-when">
+        <CalendarClock size={15} /> {lesson.state === "now" ? "지금" : "다음"} {lesson.period}교시 · {lesson.time.start}–{lesson.time.end}
+      </span>
+      <span className="lesson-body">
+        <span className="lesson-text">
+          <strong>{slot.label || targetName || "(없어진 문서)"}</strong>
+          {slot.label && (targetName || folderDoc) && <small>{folderDoc ? `${folder!.name} › ${folderDoc.title}` : targetName}</small>}
+        </span>
+        <button type="button" className="lesson-open" onClick={open}>
+          {doc || folderDoc ? "열기" : folder ? "폴더" : "연결하기"} <ChevronRight size={14} />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** 휴지통 (v0.60, SPEC 6장): 지운 문서 — 되살리기 · 영구 삭제 · 비우기, 30일 뒤 저절로 영구 삭제 */
+function TrashSection({
+  docs,
+  view,
+  onBack,
+  onRestore,
+  onPurge,
+}: {
+  docs: DocRecord[];
+  view: LibraryView;
+  onBack: () => void;
+  onRestore: (ids: string[]) => void;
+  onPurge: (ids: string[], all?: boolean) => void;
+}) {
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const now = Date.now();
+  const sorted = [...docs].sort((a, b) => (view.lib.trash[b.id]?.at ?? 0) - (view.lib.trash[a.id]?.at ?? 0));
+  useEffect(() => onBackPress(onBack), [onBack]);
+  return (
+    <section className="home-docs trash-view" aria-label="휴지통">
+      <div className="home-bar">
+        <nav className="crumbs" aria-label="폴더 경로">
+          <button className="crumb" onClick={onBack}>
+            <Icon name="home" size={20} /> 내 문서
+          </button>
+          <span className="crumb-step">
+            <ChevronRight size={16} className="crumb-sep" />
+            <span className="crumb" aria-current="page">
+              <Trash2 size={18} /> 휴지통
+            </span>
+          </span>
+          <small>문서 {docs.length}</small>
+        </nav>
+        <div className="home-tools">
+          <small className="trash-note">30일이 지나면 저절로 영구 삭제됩니다</small>
+          <button className="tool-btn" disabled={!docs.length} onClick={() => onRestore(docs.map((d) => d.id))}>
+            <RotateCcw size={18} /> 모두 되살리기
+          </button>
+          <button className="tool-btn danger" disabled={!docs.length} onClick={() => onPurge(docs.map((d) => d.id), true)}>
+            <Trash2 size={18} /> 휴지통 비우기
+          </button>
+        </div>
+      </div>
+      {!docs.length && (
+        <div className="home-empty">
+          <p>휴지통이 비어 있습니다. 지운 문서는 여기서 30일 동안 되살릴 수 있습니다.</p>
+        </div>
+      )}
+      <div className="doc-grid">
+        {sorted.map((doc) => {
+          const left = trashDaysLeft(view.lib.trash[doc.id]!, now);
+          return (
+            <article key={doc.id} className="doc-card trashed">
+              <button className="doc-open" aria-label={`${doc.title} (휴지통) 메뉴`} onClick={(e) => setMenu({ id: doc.id, x: e.clientX, y: e.clientY })}>
+                <DocCover doc={doc} choice={view.lib.covers[doc.id]} />
+                <span className="doc-info">
+                  <strong>{doc.title}</strong>
+                  <small>
+                    {doc.pageCount}쪽 · {left > 0 ? `${left}일 남음` : "곧 삭제"}
+                  </small>
+                </span>
+              </button>
+              <button
+                className="card-menu-btn"
+                aria-label={`${doc.title} 메뉴`}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMenu({ id: doc.id, x: r.left, y: r.bottom + 4 });
+                }}
+              >
+                <EllipsisVertical size={18} />
+              </button>
+            </article>
+          );
+        })}
+      </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          title={docs.find((d) => d.id === menu.id)?.title}
+          groups={[
+            [{ label: "되살리기", icon: <RotateCcw size={18} />, onSelect: () => onRestore([menu.id]) }],
+            [{ label: "영구 삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => onPurge([menu.id]) }],
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </section>
   );
 }
 

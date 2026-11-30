@@ -3,7 +3,7 @@ import type { Asset, DocState } from "../doc/types";
 import { emptyHistory, type InkBook } from "../ink/history";
 import type { Stroke } from "../ink/types";
 import { openPdf } from "../pdf/pdfjs";
-import { db, type AssetMeta, type DocRecord, type Manifest } from "./db";
+import { db, type AssetMeta, type DocRecord, type Manifest, type SyncRecord } from "./db";
 
 // 문서 저장·불러오기. 화면(App)은 DocState로 일하고, 여기서 Manifest·Blob·필기 레코드로 바꿔 저장한다.
 
@@ -25,6 +25,11 @@ export function emitDocChange(docId: string, kind: ChangeKind) {
 export async function listDocs(): Promise<DocRecord[]> {
   const all = await (await db()).getAll("docs");
   return all.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** 문서마다 드라이브 동기화 기록 (v0.60 동기화 상태 표시) */
+export async function listSyncRecords(): Promise<SyncRecord[]> {
+  return (await db()).getAll("sync");
 }
 
 export async function getDoc(id: string): Promise<DocRecord | undefined> {

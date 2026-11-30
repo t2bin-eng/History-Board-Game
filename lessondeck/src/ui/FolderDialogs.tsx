@@ -268,7 +268,7 @@ export function DeleteDialog({ docTitles, folderNames, inside, parentName, onCon
         {(docTitles.length > 0 || inside.docs > 0) && (
           <>
             <br />
-            <small>삭제한 문서는 드라이브에 백업한 사본도 함께 삭제됩니다.</small>
+            <small>문서는 휴지통으로 옮겨 30일 동안 되살릴 수 있습니다. 그 뒤에는 드라이브에 백업한 사본까지 영구 삭제됩니다.</small>
           </>
         )}
       </p>
@@ -279,7 +279,7 @@ export function DeleteDialog({ docTitles, folderNames, inside, parentName, onCon
               폴더만 지우기 <small>안의 것은 {parentTo} 꺼냄</small>
             </button>
             <button type="button" className="btn danger" onClick={() => onConfirm("all")}>
-              안의 문서까지 모두 삭제
+              안의 문서까지 모두 휴지통으로
             </button>
             <button type="button" className="btn" onClick={onClose}>
               취소

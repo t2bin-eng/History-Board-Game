@@ -10,6 +10,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 export interface CarouselItem {
   id: string;
   art: string;
+  /** 그림이 종이 무늬(템플릿 미리 보기, v0.60)면 종이처럼 */
+  paper?: boolean;
   title: string;
   desc: string;
   onSelect: () => void;
@@ -243,7 +245,7 @@ export function ActionCarousel({ items, label = "새 문서" }: { items: Carouse
             aria-current={i === front || undefined}
             onClick={() => (i === frontRef.current && Math.abs(pos.current - Math.round(pos.current)) < 0.15 ? it.onSelect() : bring(i))}
           >
-            <img className="car-art" src={it.art} alt="" draggable={false} decoding="async" />
+            <img className={`car-art${it.paper ? " paper" : ""}`} src={it.art} alt="" draggable={false} decoding="async" />
             <strong>{it.title}</strong>
             <small>{it.desc}</small>
           </button>

@@ -1,7 +1,7 @@
 import { readTools } from "../doc/docTools";
 import { loadPdfAsset, pagesForAsset } from "../doc/load";
 import { planMerge, type MergeSource } from "../doc/merge";
-import { A4_PORTRAIT, newId, newPageId } from "../doc/types";
+import { A4_PORTRAIT, newId, newPageId, type BlankBackground } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { assetMeta, getAsset, getDoc, loadInk, writeDoc } from "./docStore";
 
@@ -29,8 +29,8 @@ export async function createDocFromPdf(file: Blob, fileName: string): Promise<st
   }
 }
 
-/** 빈 노트 (A4 세로 백지 한 장) */
-export async function createBlankDoc(title = "새 노트"): Promise<string> {
+/** 빈 노트 (A4 세로 한 장). background: 백지 · 줄 · 모눈 · 점 · 코넬 (v0.60 템플릿으로 새 노트) */
+export async function createBlankDoc(title = "새 노트", background: BlankBackground = "plain"): Promise<string> {
   const id = newId("doc");
   await writeDoc({
     id,
@@ -38,7 +38,7 @@ export async function createBlankDoc(title = "새 노트"): Promise<string> {
       version: 1,
       title,
       assets: {},
-      pages: [{ id: newPageId(), kind: "blank", background: "plain", aspect: A4_PORTRAIT }],
+      pages: [{ id: newPageId(), kind: "blank", background, aspect: A4_PORTRAIT }],
       hidden: [],
     },
     assets: {},
