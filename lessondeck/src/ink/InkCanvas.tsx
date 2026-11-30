@@ -10,7 +10,8 @@ import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, nearlyStraight, type ShapeTool } from "./shapes";
 import { guessHoldShape } from "./holdShape";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
-import { capPrediction, keepPoint, SMOOTH_V2, stabilizeOf, trimHooks, trimSlips, type Dropped, type StabilizeLevel } from "./smoothing";
+import { keepPoint, SMOOTH_V2, stabilizeOf, type Dropped, type StabilizeLevel } from "./smoothing";
+import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
 import { LASSO_TAP_PX } from "./selection";
@@ -130,10 +131,6 @@ const SMALL_LINE_DEV = 0.14;
 const HOLD_SLOP_SMALL = 5;
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
 const SMALL_KEEP = 5;
-/** 펜 끝 예측을 그리는 최대 길이 (화면 px, v0.36) */
-const PREDICT_MAX_SCREEN_PX = 12;
-/** 형광펜 끝 예측 (v0.50.1): 굵고 반투명해 멀리 튀면 끝이 늘었다 줄어 보이므로 펜보다 짧게 */
-const PREDICT_MAX_HL_SCREEN_PX = 8;
 /** 레이저 펜: 뗀 뒤 이만큼 그대로 있다가 이만큼 동안 사라진다 */
 const LASER_HOLD_MS = 700;
 const LASER_FADE_MS = 500;
@@ -466,22 +463,17 @@ export function InkCanvas(props: Props) {
       liveBox = { x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m };
     };
 
-    const renderLive = (stroke: Stroke, predicted: InkPoint[]) => {
+    /** 저지연 층에 한 번에 바꿔 그릴 때 쓰는 작은 그림판 (v0.61) */
+    const scratch = document.createElement("canvas");
+    const renderLive = (stroke: Stroke, extra: InkPoint[]) => {
       const t0 = performance.now();
-      clearLive(true);
       const p = page();
       // 형광펜은 형광펜 층(펜 필기 아래, 곱하기)에서 그려 지금 획도 놓였을 때와 같게 보인다. 확대 중이면 선명한 창에 (v0.50)
       const hl = isHighlighter(stroke);
       const target = liveTarget(hl);
-      const ctx = ctxOf(target);
-      setT(ctx, target);
-      fillStroke(ctx, stroke, p, false, predicted);
-      liveOn = target;
-      if (hl) painted.add(target);
-      showHighlights(ls);
       const margin = unitsToPx(stroke.width, p) + 2;
       const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-      for (const pts of [stroke.points, predicted]) {
+      for (const pts of [stroke.points, extra]) {
         for (const [x, y] of pts) {
           const px = x * p.width;
           const py = y * p.height;
@@ -491,7 +483,48 @@ export function InkCanvas(props: Props) {
           if (py > box.y1) box.y1 = py;
         }
       }
-      liveBox = { x0: box.x0 - margin, y0: box.y0 - margin, x1: box.x1 + margin, y1: box.y1 + margin };
+      const nextBox = { x0: box.x0 - margin, y0: box.y0 - margin, x1: box.x1 + margin, y1: box.y1 + margin };
+      const desync = target === live || target === ls.sharp.live;
+      const g = geos.get(target);
+      if (desync && g && (!liveOn || liveOn === target)) {
+        // 깜빡임 없이 (v0.61): 저지연(desynchronized) 층은 지운 순간이 곧바로 화면에 나갈 수 있어, "지우고 다시 그리기"는
+        // 그 사이에 방금 쓴 잉크가 사라져 보였다. 작은 그림판에 다 그린 뒤 그 자리를 한 번에 바꿔 넣는다(copy)
+        const u = liveBox ? { x0: Math.min(liveBox.x0, nextBox.x0), y0: Math.min(liveBox.y0, nextBox.y0), x1: Math.max(liveBox.x1, nextBox.x1), y1: Math.max(liveBox.y1, nextBox.y1) } : nextBox;
+        clearStale();
+        const rx = Math.max(0, Math.floor((u.x0 - g.ox) * g.s) - 2);
+        const ry = Math.max(0, Math.floor((u.y0 - g.oy) * g.s) - 2);
+        const rw = Math.min(target.width - rx, Math.ceil((u.x1 - u.x0) * g.s) + 4);
+        const rh = Math.min(target.height - ry, Math.ceil((u.y1 - u.y0) * g.s) + 4);
+        if (rw > 0 && rh > 0) {
+          if (scratch.width < rw || scratch.height < rh) {
+            scratch.width = Math.max(scratch.width, rw);
+            scratch.height = Math.max(scratch.height, rh);
+          }
+          const sc = scratch.getContext("2d")!;
+          sc.setTransform(1, 0, 0, 1, 0, 0);
+          sc.clearRect(0, 0, rw, rh);
+          sc.setTransform(g.s, 0, 0, g.s, -g.ox * g.s - rx, -g.oy * g.s - ry);
+          fillStroke(sc, stroke, p, LIVE_LAST, extra);
+          const ctx = ctxOf(target);
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.beginPath();
+          ctx.rect(rx, ry, rw, rh);
+          ctx.clip();
+          ctx.globalCompositeOperation = "copy";
+          ctx.drawImage(scratch, 0, 0, rw, rh, rx, ry, rw, rh);
+          ctx.restore();
+        }
+      } else {
+        clearLive(true);
+        const ctx = ctxOf(target);
+        setT(ctx, target);
+        fillStroke(ctx, stroke, p, LIVE_LAST, extra);
+        if (hl) painted.add(target);
+        showHighlights(ls);
+      }
+      liveOn = target;
+      liveBox = nextBox;
       recordRender(performance.now() - t0);
     };
 
@@ -895,17 +928,8 @@ export function InkCanvas(props: Props) {
         } else if (Math.abs(pt[0] - last[0]) < 1e-4 && Math.abs(pt[1] - last[1]) < 1e-4) continue;
         stroke.points.push(pt);
       }
-      // 예측 좌표는 화면에만 잠깐 그리고 저장하지 않는다. 거른 마지막 점은 끝으로 그려 펜 끝과 떨어지지 않게
-      // 예측 (v0.36): 형광펜은 쓰지 않고(굵고 반투명해 끝이 늘었다 줄며 튀어 보였다), 펜은 화면 12px까지만
-      const lastPt = stroke.points[stroke.points.length - 1];
-      // 형광펜 (v0.50.1): 예측을 빼서(v0.36) 펜보다 늦게 따라오던 것 → 펜보다 짧게(화면 8px까지) 다시 그린다
-      const extra = capPrediction(
-        lastPt,
-        predicted.map((ev) => toPoint(ev, r, lastPt)),
-        page(),
-        (isHighlighter(stroke) ? PREDICT_MAX_HL_SCREEN_PX : PREDICT_MAX_SCREEN_PX) / (propsRef.current.zoom || 1),
-      );
-      renderLive(stroke, gesture.pending ? [gesture.pending, ...extra] : extra);
+      // 예측 좌표는 그리지 않는다 (v0.61 깜빡임): 거른 마지막 점만 끝으로 그려 펜 끝과 떨어지지 않게
+      renderLive(stroke, liveExtra(gesture.pending));
     };
 
     const finish = (e: PointerEvent, cancelled: boolean) => {
@@ -955,11 +979,8 @@ export function InkCanvas(props: Props) {
         pushLog(g.bounce.kind === "join" ? "펜이 잠깐 튄 획을 이음" : "펜이 닿을 때 튄 점을 버림");
       }
       const raw = stroke.points.slice();
-      const scr = (q: InkPoint): [number, number] => [q[0] * p0.width * z0, q[1] * p0.height * z0];
-      // 댈 때·뗄 때 갈고리 자르기 (v0.47.2): 실제 필압이 있는 펜 획만 (도형·곧게 긋기 제외)
-      if (freehand && !stroke.simulatePressure) stroke.points = trimHooks(stroke.points, scr);
-      // 댈 때·뗄 때 미끄러짐 혹 (v0.53): 필압과 상관없이
-      if (freehand) stroke.points = trimSlips(stroke.points, scr, unitsToPx(stroke.width, p0) * z0);
+      // 댈 때·뗄 때 갈고리 자르기 (v0.47.2, 실제 필압이 있는 펜 획만)·미끄러짐 혹 (v0.53): 도형·곧게 긋기 제외
+      if (freehand) stroke.points = settlePoints(stroke, p0, z0);
       if (g.drag) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로

@@ -102,6 +102,23 @@ function avg(a: number, b: number): string {
 /** 획 하나의 외곽선 path (CSS 픽셀 기준) */
 export function strokeToSvgPath(stroke: Stroke, page: PageSize, last = true, extra: InkPoint[] = []): string {
   if (hasShape(stroke)) return shapeStrokePath(stroke, page);
+  if (stroke.tool === "pen" && stroke.nib === "calligraphy") return calligraphyStrokePath(stroke, page, extra);
+  return outlineToSvgPath(strokeOutline(stroke, page, last, extra));
+}
+
+/** 캘리그래피 펜 (v0.41): 납작한 펜촉 — 긋는 방향에 따라 굵기가 바뀐다 */
+function calligraphyStrokePath(stroke: Stroke, page: PageSize, extra: InkPoint[]): string {
+  const smoothed = stroke.smooth === SMOOTH_V2;
+  let pts = toPagePx(extra.length ? stroke.points.concat(extra) : stroke.points, page);
+  if (smoothed) {
+    const r = strokeSmoothRadius(stroke.smoothR);
+    pts = smoothPoints(pts, r, Math.max(3, r));
+  }
+  return calligraphyPath(pts, unitsToPx(stroke.width, page) * CALLIGRAPHY_NIB, !!stroke.fixedWidth || !!stroke.simulatePressure);
+}
+
+/** 손글씨 획(도형·캘리그래피 아닌)의 외곽선 다각형 (페이지 px). 화면·썸네일·PDF·필기감 시험이 같은 것을 쓴다 */
+export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra: InkPoint[] = []): number[][] {
   const smoothed = stroke.smooth === SMOOTH_V2;
   let pts = toPagePx(extra.length ? stroke.points.concat(extra) : stroke.points, page);
   // v0.32 획: 앞뒤 점으로 다듬는다 (끝 점은 그대로 — 쓰는 동안 끝 몇 점만 다시 다듬어짐)
@@ -112,14 +129,12 @@ export function strokeToSvgPath(stroke: Stroke, page: PageSize, last = true, ext
   }
   const sizePx = unitsToPx(stroke.width, page);
   const nib = stroke.tool === "pen" ? stroke.nib : undefined;
-  // 캘리그래피 펜 (v0.41): 납작한 펜촉 — 긋는 방향에 따라 굵기가 바뀐다
-  if (nib === "calligraphy") return calligraphyPath(pts, sizePx * CALLIGRAPHY_NIB, !!stroke.fixedWidth || !!stroke.simulatePressure);
   let lengthPx = 0;
   if (nib === "fountain") for (let i = 1; i < pts.length; i++) lengthPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const opts = strokeOptions(stroke.tool, sizePx, !!stroke.simulatePressure, last, smoothed, !!stroke.fixedWidth, nib, lengthPx);
   // v0.32 획(떨림을 이미 거름)은 처음 굵기(size px)만큼의 점을 버리지 않는다 (v0.37): perfect-freehand는 획 처음 size px 안의 점을
   // 건너뛰어 펜을 댈 때의 떨림을 숨기는데, 작은 글씨에서는 ㅐ·ㅔ의 짧은 삐침이나 ㅇ의 시작이 깎여 사라졌다
-  return outlineToSvgPath(freehandOutline(pts, opts, smoothed));
+  return freehandOutline(pts, opts, smoothed);
 }
 
 /**
