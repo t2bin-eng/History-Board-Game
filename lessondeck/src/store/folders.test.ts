@@ -15,6 +15,8 @@ const lib = (folders: Folder[], placements: Record<string, [string | null, numbe
   folders: Object.fromEntries(folders.map((f) => [f.id, f])),
   placements: Object.fromEntries(Object.entries(placements).map(([d, [folderId, updatedAt]]) => [d, { folderId, updatedAt }])),
   covers: {},
+  pins: {},
+  trash: {},
 });
 
 describe("mergeLibrary", () => {

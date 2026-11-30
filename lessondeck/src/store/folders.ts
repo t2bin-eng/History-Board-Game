@@ -28,18 +28,67 @@ export interface CoverChoice {
   updatedAt: number;
 }
 
+/** 즐겨찾기 고정 (v0.60). 풀면 on: false로 남겨 합친다 */
+export interface Pin {
+  on: boolean;
+  updatedAt: number;
+}
+
+/** 휴지통 (v0.60): at = 지운 시각, null = 되살림 */
+export interface TrashMark {
+  at: number | null;
+  updatedAt: number;
+}
+
+/** 수업 시간표 한 칸 (v0.60): 키 "<요일 1~5>-<교시 1~>" */
+export interface TimetableSlot {
+  label?: string;
+  target?: { type: "doc" | "folder"; id: string };
+  updatedAt: number;
+}
+
+export interface Period {
+  /** "HH:MM" (24시간) */
+  start: string;
+  end: string;
+}
+
+export interface Timetable {
+  periods: { list: Period[]; updatedAt: number };
+  slots: Record<string, TimetableSlot>;
+}
+
 export interface Library {
   version: 1;
   folders: Record<string, Folder>;
   placements: Record<string, Placement>;
   covers: Record<string, CoverChoice>;
+  /** v0.60 */
+  pins: Record<string, Pin>;
+  trash: Record<string, TrashMark>;
+  timetable?: Timetable;
 }
+
+/** 시간표 기본 교시 (v0.60, SPEC 5장) */
+export const DEFAULT_PERIODS: Period[] = [
+  { start: "09:00", end: "09:50" },
+  { start: "10:00", end: "10:50" },
+  { start: "11:00", end: "11:50" },
+  { start: "12:00", end: "12:50" },
+  { start: "13:50", end: "14:40" },
+  { start: "14:50", end: "15:40" },
+  { start: "15:50", end: "16:40" },
+];
+export const MAX_PERIODS = 10;
+export const SLOT_LABEL_MAX = 40;
+/** 휴지통에 두는 기간 */
+export const TRASH_DAYS = 30;
 
 export const FOLDER_COLORS = ["#4dabf7", "#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#b197fc", "#f783ac"];
 export const DEFAULT_FOLDER_COLOR = "#8fa3b8";
 
 export function emptyLibrary(): Library {
-  return { version: 1, folders: {}, placements: {}, covers: {} };
+  return { version: 1, folders: {}, placements: {}, covers: {}, pins: {}, trash: {} };
 }
 
 /** 드라이브·저장소에서 읽은 값을 믿을 수 있는 모양으로 */
@@ -50,6 +99,9 @@ export function parseLibrary(raw: unknown): Library {
     folders?: Record<string, Partial<Folder>>;
     placements?: Record<string, Partial<Placement>>;
     covers?: Record<string, Partial<CoverChoice>>;
+    pins?: Record<string, Partial<Pin>>;
+    trash?: Record<string, Partial<TrashMark>>;
+    timetable?: unknown;
   };
   for (const [id, f] of Object.entries(r.folders ?? {})) {
     if (!f || typeof f.name !== "string") continue;
@@ -71,7 +123,44 @@ export function parseLibrary(raw: unknown): Library {
     if (!c || typeof c.cover !== "string" || !isCoverValue(c.cover)) continue;
     lib.covers[docId] = { cover: c.cover, ...(typeof c.page === "string" && c.page ? { page: c.page } : {}), updatedAt: Number(c.updatedAt) || 0 };
   }
+  for (const [docId, p] of Object.entries(r.pins ?? {})) {
+    if (!p || typeof p !== "object") continue;
+    lib.pins[docId] = { on: p.on === true, updatedAt: Number(p.updatedAt) || 0 };
+  }
+  for (const [docId, t] of Object.entries(r.trash ?? {})) {
+    if (!t || typeof t !== "object") continue;
+    const at = typeof t.at === "number" && Number.isFinite(t.at) ? t.at : null;
+    lib.trash[docId] = { at, updatedAt: Number(t.updatedAt) || 0 };
+  }
+  const tt = parseTimetable(r.timetable);
+  if (tt) lib.timetable = tt;
   return lib;
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const SLOT_KEY = /^[1-5]-([1-9]|10)$/;
+
+/** 시간표 읽기: 틀린 교시·칸은 버린다 (교시가 하나도 맞지 않으면 기본 교시) */
+export function parseTimetable(raw: unknown): Timetable | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as { periods?: { list?: unknown; updatedAt?: unknown }; slots?: Record<string, unknown> };
+  const list = Array.isArray(r.periods?.list)
+    ? (r.periods!.list as Partial<Period>[])
+        .filter((p) => p && typeof p.start === "string" && typeof p.end === "string" && HHMM.test(p.start) && HHMM.test(p.end) && p.start < p.end)
+        .slice(0, MAX_PERIODS)
+        .map((p) => ({ start: p.start!, end: p.end! }))
+    : [];
+  const out: Timetable = { periods: { list: list.length ? list : DEFAULT_PERIODS.map((p) => ({ ...p })), updatedAt: Number(r.periods?.updatedAt) || 0 }, slots: {} };
+  for (const [key, v] of Object.entries(r.slots ?? {})) {
+    if (!SLOT_KEY.test(key) || !v || typeof v !== "object") continue;
+    const s = v as Partial<TimetableSlot>;
+    const slot: TimetableSlot = { updatedAt: Number(s.updatedAt) || 0 };
+    if (typeof s.label === "string" && s.label.trim()) slot.label = s.label.trim().slice(0, SLOT_LABEL_MAX);
+    const t = s.target as { type?: unknown; id?: unknown } | undefined;
+    if (t && (t.type === "doc" || t.type === "folder") && typeof t.id === "string" && t.id) slot.target = { type: t.type, id: t.id };
+    out.slots[key] = slot;
+  }
+  return out;
 }
 
 const folderKey = (f: Folder) => JSON.stringify([f.id, f.name, f.parentId, f.color ?? null, f.createdAt, f.updatedAt, !!f.deleted]);
@@ -90,7 +179,27 @@ export function libraryKey(lib: Library): string {
       const c = lib.covers[id];
       return c.page ? [id, c.cover, c.updatedAt, c.page] : [id, c.cover, c.updatedAt];
     });
-  // 표지가 없으면 0.20까지와 같은 키 (괜히 다시 올리지 않게)
+  const pins = Object.keys(lib.pins)
+    .sort()
+    .map((id) => [id, lib.pins[id].on, lib.pins[id].updatedAt]);
+  const trash = Object.keys(lib.trash)
+    .sort()
+    .map((id) => [id, lib.trash[id].at, lib.trash[id].updatedAt]);
+  const tt = lib.timetable;
+  const timetable = tt
+    ? [
+        tt.periods.list.map((p) => [p.start, p.end]),
+        tt.periods.updatedAt,
+        Object.keys(tt.slots)
+          .sort()
+          .map((k) => {
+            const s = tt.slots[k];
+            return [k, s.label ?? null, s.target ? [s.target.type, s.target.id] : null, s.updatedAt];
+          }),
+      ]
+    : null;
+  // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
+  if (pins.length || trash.length || timetable) return JSON.stringify([folders, placements, covers, pins, trash, timetable]);
   return JSON.stringify(covers.length ? [folders, placements, covers] : [folders, placements]);
 }
 
@@ -123,6 +232,21 @@ function pickPlacement(a: Placement | undefined, b: Placement | undefined): Plac
   return String(a.folderId) >= String(b.folderId) ? a : b;
 }
 
+/** updatedAt이 큰 쪽, 같으면 내용 글자 순 (어느 기기에서 합쳐도 같은 결과) */
+function pickLatest<T extends { updatedAt: number }>(a: T | undefined, b: T | undefined): T {
+  if (!a) return b!;
+  if (!b) return a;
+  if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b;
+  return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
+}
+
+function mergeTimetable(a: Timetable | undefined, b: Timetable | undefined): Timetable | undefined {
+  if (!a || !b) return a ?? b;
+  const out: Timetable = { periods: pickLatest(a.periods, b.periods), slots: {} };
+  for (const k of new Set([...Object.keys(a.slots), ...Object.keys(b.slots)])) out.slots[k] = pickLatest(a.slots[k], b.slots[k]);
+  return out;
+}
+
 /** 두 기기의 정리를 합친다 (순서와 무관하게 같은 결과) */
 export function mergeLibrary(a: Library, b: Library): Library {
   const out = emptyLibrary();
@@ -130,12 +254,35 @@ export function mergeLibrary(a: Library, b: Library): Library {
   for (const id of new Set([...Object.keys(a.placements), ...Object.keys(b.placements)]))
     out.placements[id] = pickPlacement(a.placements[id], b.placements[id]);
   for (const id of new Set([...Object.keys(a.covers), ...Object.keys(b.covers)])) out.covers[id] = pickCover(a.covers[id], b.covers[id]);
+  for (const id of new Set([...Object.keys(a.pins), ...Object.keys(b.pins)])) out.pins[id] = pickLatest(a.pins[id], b.pins[id]);
+  for (const id of new Set([...Object.keys(a.trash), ...Object.keys(b.trash)])) out.trash[id] = pickLatest(a.trash[id], b.trash[id]);
+  const tt = mergeTimetable(a.timetable, b.timetable);
+  if (tt) out.timetable = tt;
   return out;
 }
 
 /** 드라이브에 올릴 정리가 있나 (폴더를 만들었거나 표지를 고친 적이 있음) */
 export function hasOrganization(lib: Library): boolean {
-  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0;
+  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable;
+}
+
+/** 휴지통에 있는 문서인가 (v0.60) */
+export const isTrashed = (lib: Library, docId: string) => lib.trash[docId]?.at != null;
+/** 즐겨찾기로 고정했나 (v0.60) */
+export const isPinned = (lib: Library, docId: string) => lib.pins[docId]?.on === true;
+
+/** 휴지통에서 지울 날이 지난 문서 (v0.60) */
+export function expiredTrash(lib: Library, now: number): string[] {
+  const limit = now - TRASH_DAYS * 24 * 60 * 60 * 1000;
+  return Object.entries(lib.trash)
+    .filter(([, t]) => t.at != null && t.at <= limit)
+    .map(([id]) => id);
+}
+
+/** 휴지통에서 남은 날 (올림, 0 이상) */
+export function trashDaysLeft(mark: TrashMark, now: number): number {
+  if (mark.at == null) return TRASH_DAYS;
+  return Math.max(0, Math.ceil((mark.at + TRASH_DAYS * 86_400_000 - now) / 86_400_000));
 }
 
 // ── 화면에 보일 모양 ───────────────────────────────────────

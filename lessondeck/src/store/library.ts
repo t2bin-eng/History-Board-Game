@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { newId } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { deleteDoc, listDocs } from "./docStore";
-import { libraryKey, mergeLibrary, parseLibrary, viewLibrary, type Library, type LibraryView } from "./folders";
+import { expiredTrash, libraryKey, mergeLibrary, parseLibrary, viewLibrary, type Library, type LibraryView, type Period, type TimetableSlot, DEFAULT_PERIODS } from "./folders";
 
 // 홈의 폴더 정리 저장 (meta "library" 한 건). 문서 내용과 따로 두어 문서 updatedAt·동기화 충돌과 무관하다.
 
@@ -158,9 +158,72 @@ export async function deleteFolders(ids: string[], mode: "keep" | "all"): Promis
   const docIds = mode === "all" ? (await listDocs()).map((d) => d.id).filter((docId) => doomed.has(v.folderOfDoc(docId) ?? "")) : [];
   await change((lib, _v, now) => {
     for (const id of doomed) lib.folders[id] = { ...lib.folders[id], deleted: true, updatedAt: now };
+    // 안의 문서는 휴지통으로 (v0.60)
+    for (const docId of docIds) if (lib.trash[docId]?.at == null) lib.trash[docId] = { at: now, updatedAt: now };
   });
-  for (const docId of docIds) await deleteDoc(docId);
   return docIds.length;
+}
+
+// ── 즐겨찾기 고정 · 휴지통 (v0.60, SPEC 5장 pins · trash) ──
+
+export async function setPinned(docIds: string[], on: boolean) {
+  await change((lib, _v, now) => {
+    for (const id of docIds) if ((lib.pins[id]?.on === true) !== on) lib.pins[id] = { on, updatedAt: now };
+  });
+}
+
+/** 문서를 휴지통으로 (내용·원본·드라이브 사본은 그대로) */
+export async function trashDocs(docIds: string[]) {
+  await change((lib, _v, now) => {
+    for (const id of docIds) if (lib.trash[id]?.at == null) lib.trash[id] = { at: now, updatedAt: now };
+  });
+}
+
+/** 휴지통에서 되살리기 (원래 폴더로) */
+export async function restoreDocs(docIds: string[]) {
+  await change((lib, _v, now) => {
+    for (const id of docIds) if (lib.trash[id]?.at != null) lib.trash[id] = { at: null, updatedAt: now };
+  });
+}
+
+/** 영구 삭제: 기기에서 지우고(드라이브 사본은 다음 동기화 때) 휴지통 표시도 지운다 */
+export async function purgeDocs(docIds: string[]) {
+  for (const id of docIds) await deleteDoc(id);
+  await change((lib) => {
+    for (const id of docIds) {
+      delete lib.trash[id];
+      delete lib.pins[id];
+    }
+  });
+}
+
+/** 30일이 지난 휴지통 문서를 영구 삭제. 지운 수 */
+export async function purgeExpiredTrash(now = Date.now()): Promise<number> {
+  const lib = await loadLibrary();
+  const ids = expiredTrash(lib, now);
+  if (!ids.length) return 0;
+  const present = new Set((await listDocs()).map((d) => d.id));
+  // 이 기기에 없는 문서는 표시만 지운다
+  await purgeDocs(ids);
+  return ids.filter((id) => present.has(id)).length;
+}
+
+// ── 수업 시간표 (v0.60, SPEC 5장 timetable) ──
+
+export async function setPeriods(list: Period[]) {
+  await change((lib, _v, now) => {
+    const slots = lib.timetable?.slots ?? {};
+    lib.timetable = { periods: { list: list.map((p) => ({ start: p.start, end: p.end })), updatedAt: now }, slots };
+  });
+}
+
+/** 시간표 한 칸 (null = 비우기) */
+export async function setSlot(key: string, slot: Omit<TimetableSlot, "updatedAt"> | null) {
+  await change((lib, _v, now) => {
+    const tt = lib.timetable ?? { periods: { list: DEFAULT_PERIODS.map((p) => ({ ...p })), updatedAt: now }, slots: {} };
+    tt.slots[key] = { ...(slot?.label ? { label: slot.label } : {}), ...(slot?.target ? { target: slot.target } : {}), updatedAt: now };
+    lib.timetable = tt;
+  });
 }
 
 /** 드라이브에서 받은 정리를 합친다. 바뀐 것이 있으면 true */

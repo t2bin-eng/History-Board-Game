@@ -147,8 +147,10 @@ export async function setThumb(docId: string, thumb: string | undefined, pageId?
 /** 문서 삭제. 드라이브에 올라간 적이 있으면 다음 동기화 때 드라이브에서도 지우도록 표시한다 */
 export async function deleteDoc(docId: string, kind: ChangeKind = "deleted"): Promise<void> {
   const d = await db();
-  const tx = d.transaction(["docs", "assets", "ink", "sync", "tombstones"], "readwrite");
+  const tx = d.transaction(["docs", "assets", "ink", "sync", "tombstones", "meta"], "readwrite");
   for (const key of await tx.objectStore("assets").index("byDoc").getAllKeys(docId)) await tx.objectStore("assets").delete(key);
+  // 문서 글자 색인 (v0.60)
+  await tx.objectStore("meta").delete(IDBKeyRange.bound(`text:${docId}:`, `text:${docId}:\uffff`));
   for (const key of await tx.objectStore("ink").index("byDoc").getAllKeys(docId)) await tx.objectStore("ink").delete(key);
   const sync = await tx.objectStore("sync").get(docId);
   if (sync?.docFileId && kind === "deleted") {
