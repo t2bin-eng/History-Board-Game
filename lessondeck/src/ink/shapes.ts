@@ -107,17 +107,20 @@ function regular(n: number, startDeg: number, radii: number[] = [1]): P[] {
   return fitUnit(out);
 }
 
+/** 하트 테두리 (상자 -0.5~0.5, 위 가운데 오목·아래 뾰족) — 그리기·손그림 하트 알아보기가 같이 쓴다 */
+export const HEART_UNIT: P[] = fitUnit(
+  Array.from({ length: 64 }, (_, i): P => {
+    const t = (i / 64) * Math.PI * 2;
+    return [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
+  }),
+);
+
 const UNIT: Partial<Record<ShapeKind, P[]>> = {
   pentagon: regular(5, -90),
   hexagon: regular(6, 0),
   // 정오각별: 안쪽 반지름 = 바깥 × 0.382
   star: regular(10, -90, [1, 0.382]),
-  heart: fitUnit(
-    Array.from({ length: 64 }, (_, i): P => {
-      const t = (i / 64) * Math.PI * 2;
-      return [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
-    }),
-  ),
+  heart: HEART_UNIT,
 };
 
 const close = (pts: P[]): P[] => [...pts, pts[0]];

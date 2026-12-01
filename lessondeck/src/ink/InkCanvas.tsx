@@ -9,6 +9,7 @@ import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
 import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, nearlyStraight, type ShapeTool } from "./shapes";
 import { guessHoldShape } from "./holdShape";
+import { pairArrow } from "./arrowPair";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
 import { keepPoint, SMOOTH_V2, stabilizeOf, type Dropped, type StabilizeLevel } from "./smoothing";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
@@ -110,6 +111,8 @@ interface Gesture {
   samples: { x: number; y: number; t: number }[];
   /** 바로 앞 펜 획과의 관계 (펜을 댈 때 정함, v0.53) */
   bounce: { kind: "join" | "dropDot"; prev: PenLift } | null;
+  /** 두 획 화살표 (v0.62): 바로 앞 획(prevId)과 합쳐 화살표가 됨. drawn은 합치기 전 쓴 그대로의 이 획 (실행 취소로 돌아갈 모양) */
+  pair: { prevId: string; drawn: Stroke } | null;
 }
 
 /** 레이저 펜 자국: 페이지 px 점들, 뗀 시각 (그리는 중이면 0) */
@@ -146,6 +149,8 @@ interface Box {
 const MAX_INK_PIXELS = 8_000_000;
 /** 도형 보정: 이만큼 멈추면 도형·직선 (떨림은 HOLD_SLOP px까지 멈춘 것으로, v0.32에서 4 → 8: 삼성노트와 같은 8dp) */
 const HOLD_MS = 500;
+/** 두 획 화살표 (v0.62): 바로 앞 획을 뗀 뒤 이 시간(ms) 안에 그은 촉만 */
+const PAIR_MS = 8000;
 const HOLD_SLOP = 8;
 /** 직선이 된 뒤 이만큼(px) 안의 떨림은 끝점을 움직이지 않는다 (멈춤 판정 뒤에는 두 배까지 봐줌) */
 const HOLD_KEEP = 16;
@@ -286,6 +291,8 @@ export function InkCanvas(props: Props) {
     let gesture: Gesture | null = null;
     /** 바로 앞에 뗀 펜 획 (v0.53 펜이 잠깐 튄 획 잇기) */
     let lastLift: PenLift | null = null;
+    /** 바로 앞에 남긴 획과 그 시각 (v0.62 두 획 화살표) */
+    let lastDone: { id: string; at: number } | null = null;
     let liveBox: Box | null = null;
     /** 진행 중인 획이 그려진 캔버스 (형광펜이면 hlLive, null이면 live) */
     let liveOn: HTMLCanvasElement | null = null;
@@ -645,6 +652,7 @@ export function InkCanvas(props: Props) {
         jitterTol: stabilizeOf(props0.stabilize).tol,
         samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
         bounce: null,
+        pair: null,
       };
       if (mode === "erase") {
         eraseAt([e], gesture);
@@ -734,6 +742,18 @@ export function InkCanvas(props: Props) {
       let cut = all.length;
       while (cut > 2 && Math.hypot(all[cut - 2][0] - last[0], all[cut - 2][1] - last[1]) <= slopPage) cut--;
       const px = cut < all.length ? [...all.slice(0, cut - 1), last] : all;
+      // 두 획 화살표 (v0.62): 바로 앞 획(줄기·화살표)에 촉을 그었으면 둘을 합친 화살표. 촉은 작아도 된다
+      const paired = pairWithPrev(g, px);
+      if (paired) {
+        g.shaped = true;
+        g.pair = { prevId: paired.prevId, drawn: { ...stroke, points: stroke.points.slice() } };
+        g.stroke = makeShapeStroke(stroke.id, paired.spec, stroke, p);
+        // 앞 획은 바로 감춘다 (뗄 때 화살표로 바꿔 저장)
+        redraw(ls, renderedRef.current.filter((x) => x.id !== paired.prevId), p);
+        navigator.vibrate?.(10);
+        renderLive(g.stroke, []);
+        return;
+      }
       // 길이는 화면 px로 (v0.55: 0.54까지 큰 획은 페이지 px로 재어 확대하면 화면에서 꽤 긴 줄도 짧다고 걸렀다 — 2배 확대 35px 줄 0/6)
       const lenScr = pathLengthPx(stroke.points, p) * zoom;
       const widthScr = unitsToPx(stroke.width, p) * zoom;
@@ -763,6 +783,22 @@ export function InkCanvas(props: Props) {
       }
       navigator.vibrate?.(10);
       renderLive(g.stroke, []);
+    };
+
+    /**
+     * 두 획 화살표 (v0.62): 바로 앞에 남긴 획(PAIR_MS 안, 같은 도구·색·굵기, 손글씨·선·화살표)과 지금 획(px, 페이지 px)을
+     * 이어 화살표면 그 도형과 앞 획 id. 튄 획 잇기(bounce)가 걸린 획은 보지 않는다
+     */
+    const pairWithPrev = (g: Gesture, px: [number, number][]) => {
+      const stroke = g.stroke;
+      const list = renderedRef.current;
+      const prev = list[list.length - 1];
+      if (!stroke || !prev || g.bounce || !lastDone || lastDone.id !== prev.id || performance.now() - lastDone.at > PAIR_MS) return null;
+      if (prev.tool !== stroke.tool || prev.color !== stroke.color || prev.width !== stroke.width) return null;
+      const p = page();
+      const pts = prev.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]);
+      const spec = pairArrow({ pts, shape: prev.shape }, px, p, unitsToPx(stroke.width, p));
+      return spec ? { spec, prevId: prev.id } : null;
     };
 
     /** 직선: 시작점에서 end(페이지 px)까지, 가로·세로·45° 근처는 딱 맞춤 */
@@ -962,7 +998,11 @@ export function InkCanvas(props: Props) {
         propsRef.current.onLasso?.(pts, len * (propsRef.current.zoom || 1) < LASSO_TAP_PX);
         return;
       }
-      if (cancelled && g.pointerType === "touch") return clearStale();
+      if (cancelled && g.pointerType === "touch") {
+        // 두 획 화살표로 감춘 앞 획은 다시 보이게
+        if (g.pair) redraw(ls, renderedRef.current, page());
+        return clearStale();
+      }
       let stroke = g.stroke!;
       // 곧게 긋는 형광펜: 움직이지 않았거나(톡) 너무 짧으면 남기지 않는다
       if (g.autoStraight && (!stroke.shape || stroke.shape.w * page().width < 3)) return clearStale();
@@ -991,6 +1031,14 @@ export function InkCanvas(props: Props) {
         // 쓴 획과 서로 가까울 때만 (v0.51, 멈춤 도형 보정과 같음). 곧은 획은 예전처럼 쓴 그대로
         const auto = guessHoldShape(px, p0, unitsToPx(stroke.width, p0), false);
         if (auto && auto.type !== "line") stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
+        else {
+          // 두 획 화살표 (v0.62): 바로 앞 획에 촉을 그었으면 둘을 합친 화살표
+          const paired = pairWithPrev(g, px);
+          if (paired) {
+            g.pair = { prevId: paired.prevId, drawn: { ...stroke, points: stroke.points.slice() } };
+            stroke = makeShapeStroke(stroke.id, paired.spec, stroke, p0);
+          }
+        }
       }
       // 필기 보정: 펜 획(형광펜·도형 제외)을 반듯하게. 작은 글씨(화면 SMALL_WRITING_PX 안)는 그대로 (v0.37)
       if (propsRef.current.beautify && !stroke.shape && stroke.tool === "pen") {
@@ -1009,6 +1057,14 @@ export function InkCanvas(props: Props) {
         for (let i = 1; i < raw.length; i++) len += Math.hypot((raw[i][0] - raw[i - 1][0]) * p0.width * z0, (raw[i][1] - raw[i - 1][1]) * p0.height * z0);
         const last = g.samples[g.samples.length - 1];
         lastLift = { id: stroke.id, raw, t: performance.now(), end: [last.x, last.y], vel: endVelocity(g.samples), len, style: penStyleKey(stroke) };
+      }
+      // 두 획 화살표 (v0.62): 먼저 쓴 그대로(앞 획 + 이 획)를 남기고 그다음 화살표로 — 실행 취소 한 번이면 쓴 그대로
+      if (g.pair && renderedRef.current.some((x) => x.id === g.pair!.prevId)) {
+        const drawn = g.pair.drawn;
+        if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0);
+        propsRef.current.onCommit([...renderedRef.current, drawn]);
+        replaced = g.pair.prevId;
+        pushLog("두 획을 화살표로 바꿈");
       }
       const kept = replaced ? renderedRef.current.filter((x) => x.id !== replaced) : renderedRef.current;
       if (replaced) {
@@ -1029,6 +1085,7 @@ export function InkCanvas(props: Props) {
       const next = [...kept, stroke];
       renderedRef.current = next;
       propsRef.current.onCommit(next);
+      lastDone = { id: stroke.id, at: performance.now() };
       // 멈춰서 된 도형·직선은 바로 골라 고칠 수 있게 (곧게 긋는 형광펜의 밑줄은 고르지 않음)
       // 작은 직선(v0.54)은 고르지 않는다 — 손글씨 중에 고치기 막대가 뜨지 않게 (눌러서 고칠 수 있음)
       if (stroke.shape && !g.autoStraight && !g.smallLine) propsRef.current.onShapeDrawn?.(stroke.id);

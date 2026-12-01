@@ -16,6 +16,8 @@ export interface CurveGuess {
   c2: Pt;
   /** 거의 곧음 (직선·곧은 화살표로) */
   straight: boolean;
+  /** 화살표의 줄기 점 (다듬은 것, 촉 날개 앞까지) — 쓴 획과 가까운지는 줄기로만 본다 (v0.62) */
+  stem?: Pt[];
 }
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -208,7 +210,8 @@ export function recognizeCurve(input: Pt[]): CurveGuess | null {
   if (shaftLen > 2.6 * chord) return null;
   const dev = Math.max(...shaft.map((p) => Math.abs(side(p, a, b))));
   const third = (k: number): Pt => [a[0] + ((b[0] - a[0]) * k) / 3, a[1] + ((b[1] - a[1]) * k) / 3];
-  if (dev < 0.06 * chord) return { kind, a, b, c1: third(1), c2: third(2), straight: true };
+  const stem = kind === "arrow" ? { stem: shaft } : {};
+  if (dev < 0.06 * chord) return { kind, a, b, c1: third(1), c2: third(2), straight: true, ...stem };
   const fit = fitCubic(shaft);
   // 다듬기 전 점들도 곡선 가까이 있어야 (지그재그를 다듬어 곡선처럼 만든 것 막기)
   const rawShaft = raw.slice(0, shaft.length);
@@ -218,6 +221,6 @@ export function recognizeCurve(input: Pt[]): CurveGuess | null {
   // 맞춘 곡선이 곧은 선에서 거의 벗어나지 않으면(물결·손떨림이 평균으로 사라짐) 곧은 선으로
   let bulge = 0;
   for (let i = 1; i < 32; i++) bulge = Math.max(bulge, Math.abs(side(bezier(a, fit.c1, fit.c2, b, i / 32), a, b)));
-  if (bulge < 0.08 * chord) return { kind, a, b, c1: third(1), c2: third(2), straight: true };
-  return { kind, a, b, c1: fit.c1, c2: fit.c2, straight: false };
+  if (bulge < 0.08 * chord) return { kind, a, b, c1: third(1), c2: third(2), straight: true, ...stem };
+  return { kind, a, b, c1: fit.c1, c2: fit.c2, straight: false, ...stem };
 }
