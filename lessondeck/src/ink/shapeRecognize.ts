@@ -109,7 +109,8 @@ export function recognizeShape(input: Pt[]): ShapeGuess | null {
   const pts = smooth(smooth(raw));
   const box = bounds(pts);
   const D = box.diag;
-  if (D < 16) return null;
+  // 아주 작은 것만 빼고 (v0.65: 16px → 8px — 필기하듯 작게 그린 도형도)
+  if (D < SHAPE_MIN_DIAG) return null;
   const L = pathLength(pts);
 
   // 끝이 시작 근처로 돌아왔는지 (시작점을 조금 지나쳐 그린 것도: 그은 길이의 뒤쪽 20%에서 시작점에 가장 가까운 곳까지).
@@ -128,7 +129,7 @@ export function recognizeShape(input: Pt[]): ShapeGuess | null {
   }
   // 덜 닫은 것(둘레의 몇 %)도 닫힌 모양으로
   // (U·C·ㄱ처럼 열린 모양은 틈이 그은 길이의 30% 넘게)
-  const closed = gap < Math.max(0.22 * D, 0.12 * L, 12) && L > 1.6 * D;
+  const closed = gap < Math.max(0.22 * D, 0.12 * L, CLOSE_GAP_PX) && L > 1.6 * D;
   if (!closed) return recognizeArrow(pts, L);
   return recognizeClosed(pts.slice(0, end + 1));
 }
@@ -136,22 +137,26 @@ export function recognizeShape(input: Pt[]): ShapeGuess | null {
 /** 화살표 줄기가 곧은지: 줄기 점이 꼬리 → 촉 줄에서 이만큼(줄기 길이 대비, px 하한) 안 */
 const ARROW_SHAFT_DEV = 0.07;
 const ARROW_SHAFT_DEV_PX = 4;
+/** 알아볼 가장 작은 모양 (테두리 상자 대각선 px, v0.65: 16 → 8) · 닫힘으로 보는 틈의 하한 (px, v0.65: 12 → 4 — 작은 c·ㄷ이 닫힌 모양이 되지 않게) */
+const SHAPE_MIN_DIAG = 8;
+const CLOSE_GAP_PX = 4;
 /** 촉은 이만큼(px, 줄기 대비) 넘게 커야 (끝의 떨림을 촉으로 보지 않게), 날개는 양쪽으로 촉 크기의 이만큼(px 하한) 넘게 벌어져야 */
-const ARROW_HEAD_MIN_PX = 5;
+const ARROW_HEAD_MIN_PX = 3;
 const ARROW_HEAD_MIN = 0.03;
 const ARROW_WING = 0.15;
-const ARROW_WING_MIN_PX = 2.5;
+const ARROW_WING_MIN_PX = 1.5;
 /**
  * 촉은 줄기의 이만큼까지, 줄기는 그은 길이의 이만큼 넘게 (v0.64: 0.63까지 50%·45% — 짧은 줄기에 ㄴ자로 크게 그린 촉(날개가 줄기의 40~55%)은
  * 되짚어 그으면 그은 길이가 줄기의 두 배를 넘어 화살표가 되지 않았다)
  */
 const ARROW_HEAD_MAX = 0.85;
+const ARROW_WING_BACK = 0.6;
 const ARROW_SHAFT_OF_PATH = 0.33;
 /**
  * 화살표 줄기의 가장 짧은 길이 (px, v0.64.2: 0.64.1까지 30) — 태블릿에서 필기하듯 작게 그린 화살표(줄기 5~8mm ≈ 25~35px)가
  * 30px에 걸려 하나도 화살표가 되지 않았다
  */
-export const ARROW_SHAFT_MIN_PX = 14;
+export const ARROW_SHAFT_MIN_PX = 8;
 
 /**
  * 한 번에 그린 화살표: 긴 줄기 끝에서 꺾여 돌아오는 짧은 날개 (양쪽으로).
@@ -194,7 +199,7 @@ function recognizeArrow(pts: Pt[], L: number): ShapeGuess | null {
   // 따로 그은 V 촉은 꼭짓점이 줄기 끝을 조금 넘기도 한다 (v0.63.1: 3% → 5%)
   let far = 0;
   for (const p of pts) far = Math.max(far, dist(tail, p));
-  const tipTol = Math.max(4, 0.05 * far);
+  const tipTol = Math.max(2, 0.05 * far);
   let tipIndex = pts.findIndex((p) => dist(tail, p) >= far - tipTol);
   // 거기서 줄기를 따라 더 나아가다 처음 되돌아서는 곳 (v0.63.1: 0.63까지는 촉 끝 근처의 가까운 점을 이어 따라가,
   // 작은 날개를 갔다 돌아온 두 번째 촉 끝을 잡아 날개 하나를 줄기로 봤다)
@@ -209,6 +214,10 @@ function recognizeArrow(pts: Pt[], L: number): ShapeGuess | null {
   if (shaft < ARROW_SHAFT_OF_PATH * L || shaft < ARROW_SHAFT_MIN_PX) return null;
   const head = pts.slice(tipIndex + 1);
   if (head.length < 2 || head.some((p) => dist(p, tip) > ARROW_HEAD_MAX * shaft)) return null;
+  // 날개는 촉 끝에서 줄기를 따라 줄기의 60%보다 뒤로 내려오지 않는다 (v0.65: 작은 "4"처럼 가로줄이 줄기 아래쪽에 걸친 글씨)
+  const bx = (tail[0] - tip[0]) / shaft;
+  const by = (tail[1] - tip[1]) / shaft;
+  if (head.some((p) => (p[0] - tip[0]) * bx + (p[1] - tip[1]) * by > ARROW_WING_BACK * shaft)) return null;
   // 줄기가 곧아야
   const dev = Math.max(ARROW_SHAFT_DEV_PX, ARROW_SHAFT_DEV * shaft);
   for (let i = 1; i < tipIndex; i++) if (lineDist(pts[i], tail, tip) > dev) return null;

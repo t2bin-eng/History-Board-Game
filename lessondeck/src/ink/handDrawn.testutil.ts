@@ -169,3 +169,27 @@ export const blockArrow = (shaft = 0.3, headLen = 0.4, headW = 0.75): Pt[] => [
   [0.5 - headLen, shaft / 2],
   [-0.5, shaft / 2],
 ];
+
+/** 열린 곡선 f(t) (t 0..1)을 손으로 (v0.65 곡선 다듬기 시험): 긴 쪽 size px, 기울기(도), 떨림(px), 출렁임(크기 대비), 종 모양 속도, 점 간격 step px (기본 3) */
+export function handPath(f: (t: number) => Pt, o: { size: number; tilt: number; jitter: number; wobble: number; seed: number; step?: number }): Pt[] {
+  const r = rng(o.seed * 31 + 7);
+  const raw: Pt[] = Array.from({ length: 400 }, (_, i) => f(i / 399));
+  let L = 0;
+  for (let i = 1; i < raw.length; i++) L += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+  const xs = raw.map((p) => p[0]), ys = raw.map((p) => p[1]);
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
+  const k = o.size / span;
+  const n = Math.max(12, Math.round((L * k) / (o.step ?? 3)));
+  const t0 = (o.tilt * Math.PI) / 180;
+  const ph = r() * 6, ph2 = r() * 6;
+  const out: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1);
+    const s = u - Math.sin(2 * Math.PI * u) / (2 * Math.PI); // 종 모양 속도
+    const [x, y] = f(s);
+    const wx = o.wobble * o.size * Math.sin(s * 9 + ph), wy = o.wobble * o.size * Math.cos(s * 7 + ph2);
+    const X = x * k + wx, Y = y * k + wy;
+    out.push([500 + X * Math.cos(t0) - Y * Math.sin(t0) + r() * o.jitter * 2, 500 + X * Math.sin(t0) + Y * Math.cos(t0) + r() * o.jitter * 2]);
+  }
+  return out;
+}

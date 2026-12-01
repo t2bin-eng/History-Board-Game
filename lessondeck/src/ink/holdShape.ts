@@ -1,5 +1,5 @@
 import { snapLineEnd } from "./beautify";
-import { recognizeCurve } from "./curveFit";
+import { clearlyCurved, recognizeCurve, smoothCurve } from "./curveFit";
 import { recognizeShape } from "./shapeRecognize";
 import { curveSpec, guessToSpec, lineEnds, lineSpec, nearlyStraight, shapeFits } from "./shapes";
 import type { ShapeSpec } from "./types";
@@ -37,4 +37,21 @@ export function guessHoldShape(px: P[], page: { width: number; height: number },
   }
   if (line && nearlyStraight(px)) return { type: "line" };
   return null;
+}
+
+/** 멈춘 획을 바꿀 것 (v0.65): 도형·곡선 하나·곧은 선, 또는 쓴 모양 그대로 매끈하게 다듬은 곡선(페이지 px 점) */
+export type HoldResult = Exclude<HoldGuess, null> | { type: "smooth"; pts: P[] } | null;
+
+/**
+ * 멈춤 도형 보정 (v0.65, SPEC 6장 "도형 보정 — 작은 것도·1초"): 알아본 도형·곡선 하나 → 다듬은 곡선이 줄에서 뚜렷이 벗어나면 그 곡선 →
+ * 거의 곧으면 곧은 선(small: 작은 획은 줄 길이의 14%·smallDevPx 안) → 다듬을 수 있는 곡선 → 그대로.
+ * 0.64까지는 작은 획(화면 28px 미만)은 곧은 선만, 다듬은 곡선은 없었다
+ */
+export function holdResult(px: P[], page: { width: number; height: number }, lineW: number, small: boolean, smallDevPx = 2): HoldResult {
+  const g = guessHoldShape(px, page, lineW, false);
+  if (g) return g;
+  const smoothed = smoothCurve(px);
+  if (smoothed && clearlyCurved(smoothed)) return { type: "smooth", pts: smoothed };
+  if (small ? nearlyStraight(px, (len) => Math.max(smallDevPx, len * 0.14)) : nearlyStraight(px)) return { type: "line" };
+  return smoothed ? { type: "smooth", pts: smoothed } : null;
 }

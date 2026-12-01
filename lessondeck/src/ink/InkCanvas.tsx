@@ -7,8 +7,8 @@ import { activeTouchCount, isSideButtonDown, onPalm, onSideButtonChange, palmAct
 import { beautifyStroke, pathLengthPx, snapLineEnd } from "./beautify";
 import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
 import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
-import { defaultShape, dragShape, lineSpec, makeShapeStroke, nearlyStraight, type ShapeTool } from "./shapes";
-import { guessHoldShape } from "./holdShape";
+import { defaultShape, dragShape, lineSpec, makeShapeStroke, type ShapeTool } from "./shapes";
+import { guessHoldShape, holdResult } from "./holdShape";
 import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
@@ -97,6 +97,8 @@ interface Gesture {
   lockR: number;
   /** 작은 획이 멈춰서 직선이 됨 (v0.54): 뗀 뒤 고치기 막대를 띄우지 않는다 (글씨 쓰는 중에 막대가 뜨지 않게) */
   smallLine: boolean;
+  /** 멈춰서 곡선을 다듬음 (v0.65): 뗄 때 갈고리 자르기·필기 보정·튄 획 잇기를 하지 않는다 */
+  smoothed?: boolean;
   /** 지금까지 그은 자리 (화면 px) — 작은 획인지 (v0.54) */
   ext: { x0: number; y0: number; x1: number; y1: number };
   /** 떨림으로 거른 마지막 점 (v0.32): 화면에는 끝으로 그리고, 뗄 때 남긴다 */
@@ -125,15 +127,15 @@ interface Laser {
 
 /** 이보다 작은 펜 획(가로·세로 중 긴 쪽, 화면 px)은 필기 보정으로 펴지 않는다 — 작은 글씨 (v0.37, 약 4~5mm) */
 const SMALL_WRITING_PX = 24;
-/** 이보다 작은 획은 멈춰도 도형·곡선으로 바꾸지 않는다 (화면 px, v0.37, 약 5mm). v0.54부터 직선은 아래까지 */
+/**
+ * 작은 획 (화면 px, 약 5mm): 멈추면 바뀌되 고치기 막대를 띄우지 않고, 곧은 선은 더 곧아야 하고, 자동 도형(뗄 때)은 그대로.
+ * 0.64까지는 이보다 작으면 멈춰도 도형·곡선으로 바꾸지 않았다(v0.37 — 작은 ㅇ이 원이 되던 문제, 멈춤이 0.5초일 때)
+ */
 const SHAPE_MIN_PX = 28;
-/** 작은 한 획 화살표는 이만큼(화면 px, 가로·세로 중 긴 쪽, 약 3mm)부터 멈추면 화살표 (v0.64.2 — 필기하듯 작게 그린 화살표) */
-const SMALL_ARROW_PX = 14;
-/** 작은 획도 거의 곧으면 이만큼(화면 px, 가로·세로 중 긴 쪽, 약 2mm)부터 멈추면 직선 (v0.54) */
-const LINE_MIN_PX = 10;
-/** 작은 획의 "거의 곧음": 시작 → 끝 줄에서 가장 먼 점이 이만큼(화면 px) 또는 줄 길이의 14% 안 (v0.55, 0.54는 1.5px·12%) */
+/** 멈춰도 그대로 두는 아주 작은 획 (화면 px, 가로·세로 중 긴 쪽·그은 길이, 약 1.5mm — 점·톡, v0.65) */
+const TINY_PX = 7;
+/** 작은 획의 "거의 곧음": 시작 → 끝 줄에서 가장 먼 점이 이만큼(화면 px) 또는 줄 길이의 14% 안 (v0.55, 0.54는 1.5px·12%; 14%는 holdResult) */
 const SMALL_LINE_DEV_PX = 2;
-const SMALL_LINE_DEV = 0.14;
 /** 작은 획은 이만큼(화면 px) 안에 머물러야 멈춘 것 (보통 HOLD_SLOP 8px — 작은 획을 천천히 그으면 다 긋기 전에 멈춘 것으로 보였다. v0.55: 3 → 5, 펜을 멈춘 동안의 떨림) */
 const HOLD_SLOP_SMALL = 5;
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
@@ -151,8 +153,11 @@ interface Box {
 
 /** 필기 캔버스 한 장의 픽셀 수 상한 (확대 시 메모리 보호) */
 const MAX_INK_PIXELS = 8_000_000;
-/** 도형 보정: 이만큼 멈추면 도형·직선 (떨림은 HOLD_SLOP px까지 멈춘 것으로, v0.32에서 4 → 8: 삼성노트와 같은 8dp) */
-const HOLD_MS = 500;
+/**
+ * 도형 보정: 이만큼 멈추면 도형·직선 (떨림은 HOLD_SLOP px까지 멈춘 것으로, v0.32에서 4 → 8: 삼성노트와 같은 8dp).
+ * v0.65: 0.5초 → 1초 — 작은 도형도 바꾸게 되어, 글씨를 쓰다 잠깐 멈춘 것과 확실히 가리려고
+ */
+const HOLD_MS = 1000;
 /** 필기 눌러 듣기 (v0.63): 누른 자리에서 이만큼(화면 px) 안의 획 */
 const LISTEN_TAP_PX = 14;
 /** 녹음 재생 중 아직 쓰지 않은 필기의 진하기 */
@@ -783,36 +788,40 @@ export function InkCanvas(props: Props) {
       // 길이는 화면 px로 (v0.55: 0.54까지 큰 획은 페이지 px로 재어 확대하면 화면에서 꽤 긴 줄도 짧다고 걸렀다 — 2배 확대 35px 줄 0/6)
       const lenScr = pathLengthPx(stroke.points, p) * zoom;
       const widthScr = unitsToPx(stroke.width, p) * zoom;
-      let hold: ReturnType<typeof guessHoldShape> = null;
-      // 작은 한 획 화살표 (v0.64.2): 필기하듯 작게(화면 SMALL_ARROW_PX부터) 그린 화살표는 화살표로만 — 원·사각형 등은 여전히 그대로
-      if (small && longSide >= SMALL_ARROW_PX) {
-        const a = guessHoldShape(px, p, unitsToPx(stroke.width, p), false);
-        if (a && a.type === "shape" && a.spec.kind === "arrow") hold = a;
+      // 아주 작은 획(점·톡)만 그대로 (v0.65: 멈춰야 바뀌고 1초 멈춰 쓰는 글씨는 없으니, 작은 도형·화살표·곡선도 모두 — 0.64까지
+      // 화면 28px보다 작은 획은 직선만, 24px보다 짧은 획은 아무것도 되지 않아 필기하듯 작게 그린 도형이 바뀌지 않았다)
+      if (longSide < TINY_PX || lenScr < Math.max(TINY_PX, widthScr * 2)) return;
+      const lineW = unitsToPx(stroke.width, p);
+      // 도형 → 곡선 하나 → (뚜렷한 물결) 다듬은 곡선 → 곧은 선 → 다듬은 곡선 → 그대로 (holdResult, v0.65)
+      const result = holdResult(px, p, lineW, small, SMALL_LINE_DEV_PX / zoom);
+      // 작은 것은 바뀐 뒤 고치기 막대를 띄우지 않는다 (v0.54 작은 직선과 같게 — 눌러서 고칠 수 있음)
+      if (small) g.smallLine = true;
+      if (result?.type === "line" && small) g.lockR = SMALL_KEEP;
+      if (result?.type === "smooth") {
+        // 곡선 다듬기 (v0.65): 꺾인 글씨·낙서는 그대로
+        const curve = result.pts;
+        g.shaped = true;
+        g.smoothed = true;
+        const pressures = stroke.points.map((q) => q[2]).sort((a, b) => a - b);
+        const mid = pressures[Math.floor(pressures.length / 2)] ?? 0.5;
+        // 펜은 고른 굵기(멈춰서 된 직선·곡선처럼). 도형이 아니라 손글씨 획
+        g.stroke = {
+          ...stroke,
+          points: curve.map(([x, y]): InkPoint => [Math.round((x / p.width) * 1e5) / 1e5, Math.round((y / p.height) * 1e5) / 1e5, mid]),
+          ...(stroke.tool === "pen" ? { fixedWidth: true as const } : {}),
+        };
+        navigator.vibrate?.(10);
+        renderLive(g.stroke, []);
+        return;
       }
-      if (hold) {
-        // 작은 화살표: 아래에서 도형으로
-      } else if (small) {
-        // 작은 획 (v0.54): 도형·곡선으로는 바꾸지 않고(v0.37: 작은 ㅇ이 원이 되던 문제), 거의 곧은 획만 직선으로.
-        // 0.53까지는 작은 획은 멈춰도 직선이 되지 않았다
-        if (longSide < LINE_MIN_PX || lenScr < Math.max(LINE_MIN_PX, widthScr * 3)) return;
-        if (!nearlyStraight(px, (len) => Math.max(SMALL_LINE_DEV_PX / zoom, len * SMALL_LINE_DEV))) return;
-        hold = { type: "line" };
-        g.lockR = SMALL_KEEP;
-        g.smallLine = true;
-      } else {
-        // 짧은 획(점, 짧은 삐침)은 그대로
-        if (lenScr < Math.max(24, widthScr * 4)) return;
-        // 알아본 도형·곡선이 쓴 획과 서로 가까울 때만, 곧은 선은 거의 곧을 때만 (v0.51: 흘려 쓴 글자가 멈추면 네모·화살표·직선이 되던 것)
-        hold = guessHoldShape(px, p, unitsToPx(stroke.width, p), true);
-      }
-      if (!hold) return;
-      if (hold.type === "line") {
+      if (!result) return;
+      if (result.type === "line") {
         g.straight = { start: px[0] };
         g.lineLock = { x: g.holdAt.x, y: g.holdAt.y };
         g.stroke = lineStroke(g, last);
       } else {
         g.shaped = true;
-        g.stroke = makeShapeStroke(stroke.id, hold.spec, stroke, p);
+        g.stroke = makeShapeStroke(stroke.id, result.spec, stroke, p);
       }
       navigator.vibrate?.(10);
       renderLive(g.stroke, []);
@@ -1062,7 +1071,7 @@ export function InkCanvas(props: Props) {
       const z0 = propsRef.current.zoom || 1;
       // 펜이 잠깐 튄 획 (v0.53): 앞 획에 이어 하나로(사이는 곧게), 닿는 순간 튄 점은 버린다
       let replaced: string[] = [];
-      const freehand = !stroke.shape && !g.autoStraight && !g.drag;
+      const freehand = !stroke.shape && !g.autoStraight && !g.drag && !g.smoothed;
       if (g.bounce && freehand && !cancelled && renderedRef.current[renderedRef.current.length - 1]?.id === g.bounce.prev.id) {
         replaced = [g.bounce.prev.id];
         if (g.bounce.kind === "join") stroke.points = [...g.bounce.prev.raw, ...stroke.points];
@@ -1079,7 +1088,11 @@ export function InkCanvas(props: Props) {
         // 자동 도형: 뗄 때 알아본 도형으로 (모르면 쓴 그대로)
         const px = stroke.points.map(([x, y]): [number, number] => [x * p0.width, y * p0.height]);
         // 쓴 획과 서로 가까울 때만 (v0.51, 멈춤 도형 보정과 같음). 곧은 획은 예전처럼 쓴 그대로
-        const auto = guessHoldShape(px, p0, unitsToPx(stroke.width, p0), false);
+        // 작은 획은 예전처럼 쓴 그대로 (자동은 멈추지 않고 뗄 때마다라, 글씨처럼 작은 획까지 도형으로 보면 안 된다)
+        const xs0 = px.map((q) => q[0]);
+        const ys0 = px.map((q) => q[1]);
+        const autoSmall = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0)) * z0 < SHAPE_MIN_PX;
+        const auto = autoSmall ? null : guessHoldShape(px, p0, unitsToPx(stroke.width, p0), false);
         if (auto && auto.type !== "line") stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
         else {
           // 두 획 화살표 (v0.62): 바로 앞 획에 촉을 그었으면 둘을 합친 화살표
@@ -1091,7 +1104,7 @@ export function InkCanvas(props: Props) {
         }
       }
       // 필기 보정: 펜 획(형광펜·도형 제외)을 반듯하게. 작은 글씨(화면 SMALL_WRITING_PX 안)는 그대로 (v0.37)
-      if (propsRef.current.beautify && !stroke.shape && stroke.tool === "pen") {
+      if (propsRef.current.beautify && !stroke.shape && !g.smoothed && stroke.tool === "pen") {
         const zoom = propsRef.current.zoom || 1;
         const tidy = beautifyStroke(stroke.points, page(), unitsToPx(stroke.width, page()), { minSizePx: SMALL_WRITING_PX / zoom });
         if (tidy !== stroke.points) {
