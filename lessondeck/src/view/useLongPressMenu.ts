@@ -18,6 +18,8 @@ export const LONG_PRESS = {
   touch: { wait: 150, fill: 350 },
 } as const;
 export const LONG_PRESS_SLOP = 10;
+/** 길게 눌러도 메뉴를 띄우지 않는 곳: 상자·스티커·도형·고른 필기 막대, 다이얼·슬라이더, 크게 본 그림의 단추 (v0.65.2) */
+export const LONG_PRESS_EXCLUDE = ".box-toolbar, .sticker-toolbar, .se-toolbar, [role='slider'], input, .popup-tools";
 
 interface Options {
   /** 펜·손가락으로 길게 누르기, 마우스 오른쪽 클릭 → 메뉴 */
@@ -53,7 +55,10 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
     // 팔레트·넘기기 바 같은 떠 있는 도구 위는 빼고, 페이지와 글상자 위만
     // 팝업 그림 아이콘도 (v0.52): 끌어 옮기려고 data-no-gesture가 된 뒤(v0.50.1) 길게 눌러도 메뉴가 뜨지 않았다.
     // 텍스트 모드의 이미지 잡는 자리도 (v0.52): 글상자 층이 이미지를 덮어 텍스트 모드에서는 메뉴가 뜨지 않았다
-    const eligible = (t: Element) => !!t.closest(".text-box, .popup-icon, .sticker-grab") || !t.closest("[data-no-gesture]");
+    // 막대·다이얼 위는 아니다 (v0.65.2): 상자 막대(글자 크기 다이얼 등)는 글상자 안에 있어 위 예외에 걸려, 다이얼을 천천히 돌리거나
+    // 누르고 있으면 원이 차오르고 상자 메뉴가 떴다
+    const eligible = (t: Element) =>
+      !t.closest(LONG_PRESS_EXCLUDE) && (!!t.closest(".text-box, .popup-icon, .sticker-grab") || !t.closest("[data-no-gesture]"));
     const cancel = () => {
       if (!press) return;
       clearTimeout(press.timer);
