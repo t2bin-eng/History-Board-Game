@@ -127,6 +127,8 @@ interface Laser {
 const SMALL_WRITING_PX = 24;
 /** 이보다 작은 획은 멈춰도 도형·곡선으로 바꾸지 않는다 (화면 px, v0.37, 약 5mm). v0.54부터 직선은 아래까지 */
 const SHAPE_MIN_PX = 28;
+/** 작은 한 획 화살표는 이만큼(화면 px, 가로·세로 중 긴 쪽, 약 3mm)부터 멈추면 화살표 (v0.64.2 — 필기하듯 작게 그린 화살표) */
+const SMALL_ARROW_PX = 14;
 /** 작은 획도 거의 곧으면 이만큼(화면 px, 가로·세로 중 긴 쪽, 약 2mm)부터 멈추면 직선 (v0.54) */
 const LINE_MIN_PX = 10;
 /** 작은 획의 "거의 곧음": 시작 → 끝 줄에서 가장 먼 점이 이만큼(화면 px) 또는 줄 길이의 14% 안 (v0.55, 0.54는 1.5px·12%) */
@@ -781,8 +783,15 @@ export function InkCanvas(props: Props) {
       // 길이는 화면 px로 (v0.55: 0.54까지 큰 획은 페이지 px로 재어 확대하면 화면에서 꽤 긴 줄도 짧다고 걸렀다 — 2배 확대 35px 줄 0/6)
       const lenScr = pathLengthPx(stroke.points, p) * zoom;
       const widthScr = unitsToPx(stroke.width, p) * zoom;
-      let hold: ReturnType<typeof guessHoldShape>;
-      if (small) {
+      let hold: ReturnType<typeof guessHoldShape> = null;
+      // 작은 한 획 화살표 (v0.64.2): 필기하듯 작게(화면 SMALL_ARROW_PX부터) 그린 화살표는 화살표로만 — 원·사각형 등은 여전히 그대로
+      if (small && longSide >= SMALL_ARROW_PX) {
+        const a = guessHoldShape(px, p, unitsToPx(stroke.width, p), false);
+        if (a && a.type === "shape" && a.spec.kind === "arrow") hold = a;
+      }
+      if (hold) {
+        // 작은 화살표: 아래에서 도형으로
+      } else if (small) {
         // 작은 획 (v0.54): 도형·곡선으로는 바꾸지 않고(v0.37: 작은 ㅇ이 원이 되던 문제), 거의 곧은 획만 직선으로.
         // 0.53까지는 작은 획은 멈춰도 직선이 되지 않았다
         if (longSide < LINE_MIN_PX || lenScr < Math.max(LINE_MIN_PX, widthScr * 3)) return;
@@ -822,15 +831,24 @@ export function InkCanvas(props: Props) {
         !!s && !!rec && rec.id === s.id && now - rec.at <= PAIR_MS && s.tool === stroke.tool && s.color === stroke.color && s.width === stroke.width;
       const p1 = list[list.length - 1];
       const p2 = list[list.length - 2];
-      if (!fits(p1, recentDone[recentDone.length - 1])) return null;
+      // 왜 화살표로 잇지 않았는지 입력 디버그 기록에 (v0.64.2 — 기기에서 안 될 때 알 수 있게)
+      const last = recentDone[recentDone.length - 1];
+      const lastId: string | undefined = list.length ? list[list.length - 1].id : undefined;
+      if (!fits(p1, last)) {
+        if (lastId && last?.id === lastId) pushLog(now - last.at > PAIR_MS ? `화살표로 잇지 않음: 앞 획을 ${Math.round((now - last.at) / 1000)}초 전에 씀 (8초 안에)` : "화살표로 잇지 않음: 앞 획과 펜·색·굵기가 다름");
+        return null;
+      }
       const p = page();
       const lineW = unitsToPx(stroke.width, p);
       const asPrev = (s: Stroke) => ({ pts: s.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]), shape: s.shape });
-      const one = pairArrow([asPrev(p1)], px, p, lineW);
+      let why1 = "";
+      const one = pairArrow([asPrev(p1)], px, p, lineW, (r) => (why1 = r));
       if (one) return { spec: one, prevIds: [p1.id] };
-      if (!fits(p2, recentDone[recentDone.length - 2])) return null;
-      const twoPrev = pairArrow([asPrev(p2), asPrev(p1)], px, p, lineW);
-      return twoPrev ? { spec: twoPrev, prevIds: [p2.id, p1.id] } : null;
+      let why2 = "";
+      const twoPrev = fits(p2, recentDone[recentDone.length - 2]) ? pairArrow([asPrev(p2), asPrev(p1)], px, p, lineW, (r) => (why2 = r)) : null;
+      if (twoPrev) return { spec: twoPrev, prevIds: [p2.id, p1.id] };
+      pushLog(`화살표로 잇지 않음: ${why1}${why2 ? ` / 세 획: ${why2}` : ""}`);
+      return null;
     };
 
     /** 직선: 시작점에서 end(페이지 px)까지, 가로·세로·45° 근처는 딱 맞춤 */

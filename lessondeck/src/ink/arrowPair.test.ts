@@ -239,3 +239,86 @@ describe("크게 그린 ㄴ자 촉 (v0.64.1)", () => {
     for (const name of Object.keys(glyphs)) expect(got(`글씨 한 획: ${name}`, "arrow"), name).toBe(0);
   });
 });
+
+// ── 작게 그린 화살표 (v0.64.2, 사용자 사진 "하나도 안 됨"): 태블릿에 필기하듯 그린 화살표는 줄기 5~8mm(약 20~40px). 0.64.1까지는 줄기가
+// 30px보다 짧으면 화살표가 아니었고(사진의 화살표 대부분), 한 획은 28px보다 작으면 도형으로 보지 않았다. 넓게 벌린 V 촉(꼭짓점이 줄기 끝 옆)·
+// 양쪽 화살표를 세 획(줄기 + 양 끝 촉)으로 그린 것도
+describe("작게 그린 화살표 (v0.64.2)", () => {
+  const M = 60;
+  const small: Record<string, Record<string, number>> = {};
+  const put = (k: string, v: string) => {
+    small[k] ??= {};
+    small[k][v] = (small[k][v] ?? 0) + 1;
+  };
+  // 두 번째 사진 (이미지 px — 화면 배율 2라 실제는 절반쯤): 줄기 S → T, 촉 W1 → 꼭짓점 → W2
+  const PHOTO2: [Pt, Pt, Pt, Pt, Pt][] = [
+    [[265, 150], [333, 112], [310, 113], [333, 112], [325, 133]],
+    [[420, 113], [495, 82], [470, 82], [495, 82], [490, 105]],
+    [[443, 163], [490, 147], [472, 146], [490, 147], [484, 161]],
+    [[440, 195], [440, 250], [428, 232], [440, 250], [456, 233]],
+    [[550, 100], [608, 42], [582, 46], [608, 42], [598, 72]],
+    [[560, 168], [632, 137], [606, 138], [632, 137], [622, 157]],
+    [[302, 158], [302, 275], [262, 243], [322, 265], [362, 215]],
+  ];
+  const rs = rng(37);
+  for (let i = 0; i < M; i++) {
+    const k = 0.45 + (rs() + 0.5) * 0.55;
+    const [S, T, W1, A, W2] = PHOTO2[i % PHOTO2.length].map(([x, y]): Pt => [100 + x * k, 100 + y * k]);
+    const o = { jitter: 0.4 + (rs() + 0.5) * 0.6, bow: (rs() + 0.5) * 0.02, seed: i + 61, tilt: 0 };
+    const o2 = { ...o, seed: i + 661, bow: 0.02 };
+    const g1 = (pts: Pt[]) => {
+      const g = guessHoldShape(pts, page, 2.9, false);
+      return !g || g.type === "line" ? "null" : g.spec.kind;
+    };
+    const pair = (prev: Pt[][], cur: Pt[]) => pairArrow(prev.map((pts) => ({ pts })), cur, page, 2.9)?.kind ?? "null";
+    put("두 획: 줄기 + 촉", pair([handOpen([S, T], o)], handOpen([W1, A, W2], o2)));
+    put("한 획: 줄기 → 촉", g1(handOpen([S, T, W1, A, W2], o)));
+    // 양쪽 화살표 세 획: 줄기 + 끝 촉 + 꼬리 촉 (사진의 ↕)
+    const L = 30 + (rs() + 0.5) * 40;
+    const hs = L * 0.3;
+    const x0 = 400;
+    const y0 = 300;
+    put(
+      "세 획: 줄기 + 양 끝 촉 (↕)",
+      pair(
+        [handOpen([[x0, y0], [x0, y0 + L]], o), handOpen([[x0 - hs * 0.6, y0 + hs * 0.8], [x0, y0], [x0 + hs * 0.6, y0 + hs * 0.8]], o2)],
+        handOpen([[x0 - hs * 0.6, y0 + L - hs * 0.8], [x0, y0 + L], [x0 + hs * 0.6, y0 + L - hs * 0.8]], { ...o2, seed: i + 761 }),
+      ),
+    );
+  }
+  // 작은 글씨 한 획 (15~30px): 화살표가 되면 안 된다
+  const tiny: Record<string, Pt[]> = {
+    ㄱ: [[0, 0], [10, 0], [10, 12]],
+    ㄴ: [[0, 0], [0, 10], [12, 10]],
+    "ㅅ(한 획)": [[5, 0], [0, 10], [5, 0], [10, 10]],
+    Z: [[0, 0], [10, 0], [0, 10], [10, 10]],
+    "4": [[7, 10], [7, 0], [0, 7], [10, 7]],
+    v: [[0, 0], [4, 9], [8, 0]],
+    "ㄹ": [[0, 0], [10, 0], [10, 5], [0, 5], [0, 10], [10, 10]],
+    "7": [[0, 0], [10, 0], [3, 12]],
+  };
+  const rt = rng(43);
+  for (const [name, pts] of Object.entries(tiny))
+    for (let i = 0; i < 40; i++) {
+      const k = 1.5 + (rt() + 0.5) * 1.5;
+      const t = rt() * 0.8;
+      const P = pts.map(([x, y]): Pt => [300 + k * (x * Math.cos(t) - y * Math.sin(t)), 300 + k * (x * Math.sin(t) + y * Math.cos(t))]);
+      const g = guessHoldShape(handOpen(P, { jitter: 0.4 + (rt() + 0.5) * 0.6, bow: 0.02, seed: i + 17, tilt: 0 }), page, 2.9, false);
+      put(`작은 글씨 한 획: ${name}`, g && g.type !== "line" && g.spec.kind === "arrow" ? "arrow" : "not");
+    }
+  const got = (k: string, v: string) => small[k]?.[v] ?? 0;
+
+  it("결과표", () => {
+    console.log(Object.entries(small).map(([k, v]) => `${k.padEnd(22)} ${Object.entries(v).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${a}:${b}`).join(" ")}`).join("\n"));
+  });
+
+  it("사진 크기의 0.45~1배(줄기 약 20~110px)로 두 획·한 획 95% 넘게, 세 획 양쪽 화살표 90% 넘게", () => {
+    expect(got("두 획: 줄기 + 촉", "arrow")).toBeGreaterThanOrEqual(0.95 * M);
+    expect(got("한 획: 줄기 → 촉", "arrow")).toBeGreaterThanOrEqual(0.95 * M);
+    expect(got("세 획: 줄기 + 양 끝 촉 (↕)", "arrow2")).toBeGreaterThanOrEqual(0.9 * M);
+  });
+
+  it("작은 글씨 한 획(ㄱ·ㄴ·ㅅ·Z·4·v·ㄹ·7, 15~45px)은 화살표가 아니다", () => {
+    for (const name of Object.keys(tiny)) expect(got(`작은 글씨 한 획: ${name}`, "arrow"), name).toBe(0);
+  });
+});
