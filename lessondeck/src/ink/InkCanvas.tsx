@@ -113,8 +113,8 @@ interface Gesture {
   samples: { x: number; y: number; t: number }[];
   /** 바로 앞 펜 획과의 관계 (펜을 댈 때 정함, v0.53) */
   bounce: { kind: "join" | "dropDot"; prev: PenLift } | null;
-  /** 두 획 화살표 (v0.62): 바로 앞 획(prevId)과 합쳐 화살표가 됨. drawn은 합치기 전 쓴 그대로의 이 획 (실행 취소로 돌아갈 모양) */
-  pair: { prevId: string; drawn: Stroke } | null;
+  /** 두·세 획 화살표 (v0.62, v0.63.1 세 획): 바로 앞 획(들, prevIds)과 합쳐 화살표가 됨. drawn은 합치기 전 쓴 그대로의 이 획 (실행 취소로 돌아갈 모양) */
+  pair: { prevIds: string[]; drawn: Stroke } | null;
 }
 
 /** 레이저 펜 자국: 페이지 px 점들, 뗀 시각 (그리는 중이면 0) */
@@ -298,7 +298,7 @@ export function InkCanvas(props: Props) {
     /** 바로 앞에 뗀 펜 획 (v0.53 펜이 잠깐 튄 획 잇기) */
     let lastLift: PenLift | null = null;
     /** 바로 앞에 남긴 획과 그 시각 (v0.62 두 획 화살표) */
-    let lastDone: { id: string; at: number } | null = null;
+    let recentDone: { id: string; at: number }[] = [];
     let liveBox: Box | null = null;
     /** 진행 중인 획이 그려진 캔버스 (형광펜이면 hlLive, null이면 live) */
     let liveOn: HTMLCanvasElement | null = null;
@@ -768,10 +768,10 @@ export function InkCanvas(props: Props) {
       const paired = pairWithPrev(g, px);
       if (paired) {
         g.shaped = true;
-        g.pair = { prevId: paired.prevId, drawn: { ...stroke, points: stroke.points.slice() } };
+        g.pair = { prevIds: paired.prevIds, drawn: { ...stroke, points: stroke.points.slice() } };
         g.stroke = makeShapeStroke(stroke.id, paired.spec, stroke, p);
         // 앞 획은 바로 감춘다 (뗄 때 화살표로 바꿔 저장)
-        redraw(ls, renderedRef.current.filter((x) => x.id !== paired.prevId), p);
+        redraw(ls, renderedRef.current.filter((x) => !paired.prevIds.includes(x.id)), p);
         navigator.vibrate?.(10);
         renderLive(g.stroke, []);
         return;
@@ -808,19 +808,27 @@ export function InkCanvas(props: Props) {
     };
 
     /**
-     * 두 획 화살표 (v0.62): 바로 앞에 남긴 획(PAIR_MS 안, 같은 도구·색·굵기, 손글씨·선·화살표)과 지금 획(px, 페이지 px)을
-     * 이어 화살표면 그 도형과 앞 획 id. 튄 획 잇기(bounce)가 걸린 획은 보지 않는다
+     * 두·세 획 화살표 (v0.62, v0.63.1 세 획): 바로 앞에 남긴 획(PAIR_MS 안, 같은 도구·색·굵기, 손글씨·선·화살표)과 지금 획(px, 페이지 px)을
+     * 이어 화살표면 그 도형과 앞 획 id들 — 앞 한 획(줄기 + 촉), 안 되면 앞 두 획(줄기 + 날개 + 날개). 튄 획 잇기(bounce)가 걸린 획은 보지 않는다
      */
     const pairWithPrev = (g: Gesture, px: [number, number][]) => {
       const stroke = g.stroke;
       const list = renderedRef.current;
-      const prev = list[list.length - 1];
-      if (!stroke || !prev || g.bounce || !lastDone || lastDone.id !== prev.id || performance.now() - lastDone.at > PAIR_MS) return null;
-      if (prev.tool !== stroke.tool || prev.color !== stroke.color || prev.width !== stroke.width) return null;
+      if (!stroke || g.bounce) return null;
+      const now = performance.now();
+      const fits = (s: Stroke | undefined, rec: { id: string; at: number } | undefined): s is Stroke =>
+        !!s && !!rec && rec.id === s.id && now - rec.at <= PAIR_MS && s.tool === stroke.tool && s.color === stroke.color && s.width === stroke.width;
+      const p1 = list[list.length - 1];
+      const p2 = list[list.length - 2];
+      if (!fits(p1, recentDone[recentDone.length - 1])) return null;
       const p = page();
-      const pts = prev.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]);
-      const spec = pairArrow({ pts, shape: prev.shape }, px, p, unitsToPx(stroke.width, p));
-      return spec ? { spec, prevId: prev.id } : null;
+      const lineW = unitsToPx(stroke.width, p);
+      const asPrev = (s: Stroke) => ({ pts: s.points.map(([x, y]): [number, number] => [x * p.width, y * p.height]), shape: s.shape });
+      const one = pairArrow([asPrev(p1)], px, p, lineW);
+      if (one) return { spec: one, prevIds: [p1.id] };
+      if (!fits(p2, recentDone[recentDone.length - 2])) return null;
+      const twoPrev = pairArrow([asPrev(p2), asPrev(p1)], px, p, lineW);
+      return twoPrev ? { spec: twoPrev, prevIds: [p2.id, p1.id] } : null;
     };
 
     /** 직선: 시작점에서 end(페이지 px)까지, 가로·세로·45° 근처는 딱 맞춤 */
@@ -1033,10 +1041,10 @@ export function InkCanvas(props: Props) {
       const p0 = page();
       const z0 = propsRef.current.zoom || 1;
       // 펜이 잠깐 튄 획 (v0.53): 앞 획에 이어 하나로(사이는 곧게), 닿는 순간 튄 점은 버린다
-      let replaced: string | null = null;
+      let replaced: string[] = [];
       const freehand = !stroke.shape && !g.autoStraight && !g.drag;
       if (g.bounce && freehand && !cancelled && renderedRef.current[renderedRef.current.length - 1]?.id === g.bounce.prev.id) {
-        replaced = g.bounce.prev.id;
+        replaced = [g.bounce.prev.id];
         if (g.bounce.kind === "join") stroke.points = [...g.bounce.prev.raw, ...stroke.points];
         pushLog(g.bounce.kind === "join" ? "펜이 잠깐 튄 획을 이음" : "펜이 닿을 때 튄 점을 버림");
       }
@@ -1057,7 +1065,7 @@ export function InkCanvas(props: Props) {
           // 두 획 화살표 (v0.62): 바로 앞 획에 촉을 그었으면 둘을 합친 화살표
           const paired = pairWithPrev(g, px);
           if (paired) {
-            g.pair = { prevId: paired.prevId, drawn: { ...stroke, points: stroke.points.slice() } };
+            g.pair = { prevIds: paired.prevIds, drawn: { ...stroke, points: stroke.points.slice() } };
             stroke = makeShapeStroke(stroke.id, paired.spec, stroke, p0);
           }
         }
@@ -1081,15 +1089,15 @@ export function InkCanvas(props: Props) {
         lastLift = { id: stroke.id, raw, t: performance.now(), end: [last.x, last.y], vel: endVelocity(g.samples), len, style: penStyleKey(stroke) };
       }
       // 두 획 화살표 (v0.62): 먼저 쓴 그대로(앞 획 + 이 획)를 남기고 그다음 화살표로 — 실행 취소 한 번이면 쓴 그대로
-      if (g.pair && renderedRef.current.some((x) => x.id === g.pair!.prevId)) {
+      if (g.pair && g.pair.prevIds.every((id) => renderedRef.current.some((x) => x.id === id))) {
         const drawn = g.pair.drawn;
         if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0);
         propsRef.current.onCommit([...renderedRef.current, drawn]);
-        replaced = g.pair.prevId;
+        replaced = g.pair.prevIds;
         pushLog("두 획을 화살표로 바꿈");
       }
-      const kept = replaced ? renderedRef.current.filter((x) => x.id !== replaced) : renderedRef.current;
-      if (replaced) {
+      const kept = replaced.length ? renderedRef.current.filter((x) => !replaced.includes(x.id)) : renderedRef.current;
+      if (replaced.length) {
         // 앞 획을 바꾸므로 층을 다시 그린다
         redraw(ls, [...kept, stroke], page());
       } else {
@@ -1107,7 +1115,7 @@ export function InkCanvas(props: Props) {
       const next = [...kept, stroke];
       renderedRef.current = next;
       propsRef.current.onCommit(next);
-      lastDone = { id: stroke.id, at: performance.now() };
+      recentDone = [...recentDone.slice(-1), { id: stroke.id, at: performance.now() }];
       // 멈춰서 된 도형·직선은 바로 골라 고칠 수 있게 (곧게 긋는 형광펜의 밑줄은 고르지 않음)
       // 작은 직선(v0.54)은 고르지 않는다 — 손글씨 중에 고치기 막대가 뜨지 않게 (눌러서 고칠 수 있음)
       if (stroke.shape && !g.autoStraight && !g.smallLine) propsRef.current.onShapeDrawn?.(stroke.id);

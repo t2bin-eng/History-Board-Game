@@ -136,21 +136,63 @@ export function recognizeShape(input: Pt[]): ShapeGuess | null {
 /** 화살표 줄기가 곧은지: 줄기 점이 꼬리 → 촉 줄에서 이만큼(줄기 길이 대비, px 하한) 안 */
 const ARROW_SHAFT_DEV = 0.07;
 const ARROW_SHAFT_DEV_PX = 4;
+/** 촉은 이만큼(px, 줄기 대비) 넘게 커야 (끝의 떨림을 촉으로 보지 않게), 날개는 양쪽으로 촉 크기의 이만큼(px 하한) 넘게 벌어져야 */
+const ARROW_HEAD_MIN_PX = 5;
+const ARROW_HEAD_MIN = 0.03;
+const ARROW_WING = 0.15;
+const ARROW_WING_MIN_PX = 2.5;
 
 /**
  * 한 번에 그린 화살표: 긴 줄기 끝에서 꺾여 돌아오는 짧은 날개 (양쪽으로).
  * v0.62: 촉 끝 = 시작점에서 가장 먼 점(날개는 촉 끝보다 줄기 쪽), 줄기가 곧은지는 여기서 확인하고(checked) 촉 크기는 묻지 않는다 —
  * 0.61까지는 그린 촉이 도형의 표준 촉보다 크거나 넓으면 쓴 획과 멀다고 걸렀다(크게 그린 화살표의 20%)
  */
+/**
+ * 촉 끝에서 본 두 날개 (v0.63.1): 가장 멀리 간 날개와, 그것과 가장 크게 벌어진(촉 크기의 wing2배 넘게 간) 날개가 25° 넘게 벌어지고
+ * 둘 다 줄기 쪽(뒤, 줄기 반대 방향에서 80° 안)이면 V 촉 — 촉이 줄기 선에서 옆으로 밀려 한쪽 날개가 줄기 선을 넘지 않아도
+ */
+/** 두 번째 날개는 촉 크기의 이만큼 넘게 (한 획 화살표). 여러 획을 합칠 때는 더 길게(0.5) — 촉 꼭짓점이 줄기 끝에서 조금 어긋난 것을 날개로 보지 않게 */
+const V_WING2 = 0.3;
+
+export function isVHead(head: Pt[], tip: Pt, tail: Pt, reach: number, wing2 = V_WING2): boolean {
+  const back: Pt = [tail[0] - tip[0], tail[1] - tip[1]];
+  const ang = (v: Pt, w: Pt) => deg(Math.acos(Math.max(-1, Math.min(1, (v[0] * w[0] + v[1] * w[1]) / ((Math.hypot(v[0], v[1]) * Math.hypot(w[0], w[1])) || 1)))));
+  let a: Pt | null = null;
+  let best = 0;
+  for (const p of head) {
+    const d = dist(p, tip);
+    if (d > best) {
+      best = d;
+      a = [p[0] - tip[0], p[1] - tip[1]];
+    }
+  }
+  if (!a || ang(a, back) > 80) return false;
+  let spread = 0;
+  for (const p of head) {
+    if (dist(p, tip) < wing2 * reach) continue;
+    const v: Pt = [p[0] - tip[0], p[1] - tip[1]];
+    if (ang(v, back) > 80) continue;
+    spread = Math.max(spread, ang(a, v));
+  }
+  return spread >= 25;
+}
+
 function recognizeArrow(pts: Pt[], L: number): ShapeGuess | null {
   const tail = pts[0];
-  // 촉 끝: 시작점에서 가장 먼 거리에 거의(3%·3px 안) 닿은 첫 점 — 되짚어 그린 촉은 끝을 두 번 지난다
+  // 촉 끝: 시작점에서 가장 먼 거리에 거의(5%·4px 안) 닿은 첫 점 — 되짚어 그린 촉은 끝을 두 번 지나고,
+  // 따로 그은 V 촉은 꼭짓점이 줄기 끝을 조금 넘기도 한다 (v0.63.1: 3% → 5%)
   let far = 0;
   for (const p of pts) far = Math.max(far, dist(tail, p));
-  const reach = far - Math.max(3, 0.03 * far);
-  let tipIndex = pts.findIndex((p) => dist(tail, p) >= reach);
-  // 그 근처(3%·3px 안)에서 가장 먼 점
-  for (let i = tipIndex + 1; i < pts.length && dist(pts[i], pts[tipIndex]) <= Math.max(3, 0.03 * far); i++) if (dist(tail, pts[i]) > dist(tail, pts[tipIndex])) tipIndex = i;
+  const tipTol = Math.max(4, 0.05 * far);
+  let tipIndex = pts.findIndex((p) => dist(tail, p) >= far - tipTol);
+  // 거기서 줄기를 따라 더 나아가다 처음 되돌아서는 곳 (v0.63.1: 0.63까지는 촉 끝 근처의 가까운 점을 이어 따라가,
+  // 작은 날개를 갔다 돌아온 두 번째 촉 끝을 잡아 날개 하나를 줄기로 봤다)
+  for (let i = tipIndex + 1; i < pts.length; i++) {
+    const d = dist(tail, pts[i]);
+    const best = dist(tail, pts[tipIndex]);
+    if (d >= best) tipIndex = i;
+    else if (best - d > Math.max(1, 0.01 * far)) break;
+  }
   const tip = pts[tipIndex];
   const shaft = dist(tail, tip);
   if (shaft < 0.45 * L || shaft < 30) return null;
@@ -159,10 +201,15 @@ function recognizeArrow(pts: Pt[], L: number): ShapeGuess | null {
   // 줄기가 곧아야
   const dev = Math.max(ARROW_SHAFT_DEV_PX, ARROW_SHAFT_DEV * shaft);
   for (let i = 1; i < tipIndex; i++) if (lineDist(pts[i], tail, tip) > dev) return null;
+  // 촉 크기: 촉 끝에서 가장 멀리 간 날개. 날개는 양쪽으로 촉 크기의 15% 넘게 (v0.63.1: 0.63까지 줄기의 6% — 긴 화살표에 작은 촉을
+  // 그리면 날개가 모자라다고 걸렀다, 현실적인 손그림의 40%)
+  const headReach = Math.max(...head.map((p) => dist(p, tip)));
+  if (headReach < Math.max(ARROW_HEAD_MIN_PX, ARROW_HEAD_MIN * shaft)) return null;
   const sides = head.map((p) => side(p, tail, tip));
   const behind = head.filter((p) => (p[0] - tip[0]) * (tail[0] - tip[0]) + (p[1] - tip[1]) * (tail[1] - tip[1]) > 0);
-  const wingMin = 0.06 * shaft;
-  if (Math.max(...sides) < wingMin || Math.min(...sides) > -wingMin || behind.length < head.length * 0.5) return null;
+  const wingMin = Math.max(ARROW_WING_MIN_PX, ARROW_WING * headReach);
+  const bothSides = Math.max(...sides) >= wingMin && Math.min(...sides) <= -wingMin;
+  if ((!bothSides && !isVHead(head, tip, tail, headReach)) || behind.length < head.length * 0.5) return null;
   return {
     kind: "arrow",
     cx: (tail[0] + tip[0]) / 2,

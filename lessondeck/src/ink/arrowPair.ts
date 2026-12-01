@@ -1,4 +1,5 @@
 import { guessHoldShape } from "./holdShape";
+import { isVHead } from "./shapeRecognize";
 import { lineEnds, shapePathsPx } from "./shapes";
 import type { ShapeSpec } from "./types";
 
@@ -48,44 +49,77 @@ function prevPoints(prev: PairPrev, page: Size): P[] {
 }
 
 /**
- * 앞 획 prev와 지금 획 cur(페이지 px)가 함께 화살표면 그 도형 (아니면 null). lineW: 펜 굵기 px.
- * 짧은 쪽이 촉: 긴 쪽(줄기) 길이의 70% 안, 줄기 끝 가까이(줄기 길이의 25% 안)에 있어야.
+ * 실제로 그은 점만으로 날개가 둘인지 (v0.63.1): 이어 붙인 사이 선(펜이 지나가지 않은 곳)과 촉 꼭짓점이 줄기 끝에서 조금 어긋난 것을
+ * 날개로 보지 않게. stem은 줄기 획(촉 끝에서 꺾여 날개 하나를 더 그었으면 그것까지), heads는 촉 조각들
  */
-export function pairArrow(prev: PairPrev, cur: P[], page: Size, lineW: number): ShapeSpec | null {
-  if (cur.length < 2) return null;
-  const kind = prev.shape?.kind;
-  if (kind && kind !== "line" && kind !== "arrow") return null;
-  const a = prevPoints(prev, page);
-  if (a.length < 2) return null;
-  const la = len(a);
-  const lc = len(cur);
-  // 앞 획이 화살표: 지금 획이 꼬리 쪽 촉이면 양쪽 화살표
-  if (kind === "arrow" && prev.shape) {
-    const [tail, tip] = lineEnds(prev.shape, page);
-    if (lc > 0.7 * la || minTo(tail, cur) > 0.25 * la || minTo(tail, cur) > minTo(tip, cur)) return null;
-    // 꼬리 → 촉 방향을 거꾸로 이어 붙여(촉 → 꼬리 + 지금 획) 꼬리 쪽을 가리키는 화살표인지
-    const g = guessHoldShape(joined(a.slice().reverse(), cur), page, lineW, false);
+function hasTwoWings(stem: P[], heads: P[][], tip: P): boolean {
+  let k = 0;
+  for (let i = 1; i < stem.length; i++) if (near(stem[0], stem[i]) > near(stem[0], stem[k])) k = i;
+  const pts = [...stem.slice(k + 1), ...heads.flat()];
+  if (pts.length < 2) return false;
+  const reach = Math.max(...pts.map((p) => near(p, tip)));
+  // 줄기 쪽 기준점: 촉 끝에서 촉 크기의 두 배 넘게 들어간 줄기 위 점 (휜 줄기는 끝 방향으로)
+  let b = k;
+  while (b > 0 && near(stem[b], stem[k]) < Math.max(2 * reach, 10)) b--;
+  return isVHead(pts, tip, stem[b], reach, 0.5);
+}
+
+/** 여러 획을 펜이 지나간 것처럼 차례로 이어 붙인다 */
+const joinAll = (parts: P[][]): P[] => parts.slice(1).reduce((acc, p) => joined(acc, p), parts[0]);
+
+/**
+ * 앞 획(들) prev와 지금 획 cur(페이지 px)가 함께 화살표면 그 도형 (아니면 null). lineW: 펜 굵기 px.
+ * prev는 하나 또는 둘(오래된 것부터, v0.63.1 세 획: 줄기 + 날개 + 날개). 가장 긴 획이 줄기, 나머지는 촉 조각 —
+ * 조각마다 줄기 길이의 70% 안, 줄기 끝 가까이(줄기 길이의 25% 안)에 있어야.
+ */
+export function pairArrow(prevIn: PairPrev | PairPrev[], cur: P[], page: Size, lineW: number): ShapeSpec | null {
+  const prevs = Array.isArray(prevIn) ? prevIn : [prevIn];
+  if (cur.length < 2 || !prevs.length || prevs.length > 2) return null;
+  for (const p of prevs) {
+    const k = p.shape?.kind;
+    if (k && k !== "line" && k !== "arrow") return null;
+  }
+  // 앞 획(맨 앞)이 화살표: 나머지가 꼬리 쪽 촉이면 양쪽 화살표
+  const first = prevs[0];
+  if (first.shape?.kind === "arrow") {
+    const a = prevPoints(first, page);
+    const la = len(a);
+    const head = [...prevs.slice(1).map((p) => prevPoints(p, page)), cur];
+    if (head.some((h) => h.length < 2)) return null;
+    const [tail, tip] = lineEnds(first.shape, page);
+    for (const h of head) if (len(h) > 0.7 * la || minTo(tail, h) > 0.25 * la || minTo(tail, h) > minTo(tip, h)) return null;
+    // 꼬리 → 촉 방향을 거꾸로 이어 붙여(촉 → 꼬리 + 촉 조각) 꼬리 쪽을 가리키는 화살표인지
+    const g = guessHoldShape(joinAll([a.slice().reverse(), ...head]), page, lineW, false);
     if (!g || g.type === "line" || g.spec.kind !== "arrow") return null;
     const [, newTip] = lineEnds(g.spec, page);
     if (near(newTip, tail) > 0.2 * la) return null;
-    return { ...prev.shape, kind: "arrow2" };
+    if (!hasTwoWings(a.slice().reverse(), head, tail)) return null;
+    return { ...first.shape, kind: "arrow2" };
   }
-  // 줄기·촉 나누기: 짧은 쪽이 촉
-  const [shaft, head] = la >= lc ? [a, cur] : [cur, a];
-  const ls = Math.max(la, lc);
-  if (Math.min(la, lc) > 0.7 * ls) return null;
-  // 줄기의 촉 쪽 끝 (촉에 더 가까운 끝)
+  if (prevs.some((p) => p.shape?.kind === "arrow")) return null;
+  // 줄기·촉 나누기: 가장 긴 획이 줄기, 나머지(그린 차례대로)가 촉 조각
+  const strokes = [...prevs.map((p) => prevPoints(p, page)), cur];
+  if (strokes.some((x) => x.length < 2)) return null;
+  const lens = strokes.map(len);
+  const si = lens.indexOf(Math.max(...lens));
+  const shaft = strokes[si];
+  const ls = lens[si];
+  const heads = strokes.filter((_, i) => i !== si);
+  if (heads.some((h) => len(h) > 0.7 * ls)) return null;
+  // 줄기의 촉 쪽 끝 (촉 조각들에 더 가까운 끝), 조각마다 그 끝 가까이
   const s0 = shaft[0];
   const s1 = shaft[shaft.length - 1];
-  const toStart = minTo(s0, head);
-  const toEnd = minTo(s1, head);
+  const toStart = Math.max(...heads.map((h) => minTo(s0, h)));
+  const toEnd = Math.max(...heads.map((h) => minTo(s1, h)));
   if (Math.min(toStart, toEnd) > 0.25 * ls) return null;
   const stem = toEnd <= toStart ? shaft : shaft.slice().reverse();
-  const end = stem[stem.length - 1];
-  const g = guessHoldShape(joined(stem, head), page, lineW, false);
+  const g = guessHoldShape(joinAll([stem, ...heads]), page, lineW, false);
   if (!g || g.type === "line" || g.spec.kind !== "arrow") return null;
-  // 알아본 촉 끝이 줄기 끝 가까이
+  // 알아본 촉 끝이 줄기의 촉 끝(줄기 획에서 시작점에서 가장 먼 점 — 날개 하나를 이어 그었으면 그 꺾인 곳) 가까이, 실제로 그은 날개가 둘
+  let k = 0;
+  for (let i = 1; i < stem.length; i++) if (near(stem[0], stem[i]) > near(stem[0], stem[k])) k = i;
   const [, tip] = lineEnds(g.spec, page);
-  if (near(tip, end) > Math.max(0.2 * ls, 3 * lineW)) return null;
+  if (near(tip, stem[k]) > Math.max(0.2 * ls, 3 * lineW)) return null;
+  if (!hasTwoWings(stem, heads, stem[k])) return null;
   return g.spec;
 }

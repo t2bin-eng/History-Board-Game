@@ -88,3 +88,64 @@ describe("화살표 보정 (v0.62)", () => {
     for (const k of Object.keys(res).filter((k) => k.startsWith("글씨"))) expect(count(k, "null"), k).toBe(N);
   });
 });
+
+// ── 현실적인 화살표 (v0.63.1): 긴 줄기에 작은 촉(줄기의 4~18%), 짝짝이 날개(길이 ×0.7~1.3, 각 20~60°), 촉 꼭짓점이
+// 줄기 끝에서 어긋남(±3%·2%), 휜 줄기, 세 획(줄기 + 날개 + 날개, 날개를 안쪽·바깥쪽 어느 쪽부터 긋든). 0.63까지는 날개가
+// 줄기 길이의 6% 넘게 벌어져야 해 작은 촉의 40%가 그대로였다
+describe("현실적인 화살표 (v0.63.1)", () => {
+  const M = 80;
+  const real: Record<string, Record<string, number>> = {};
+  const put = (k: string, v: string) => {
+    real[k] ??= {};
+    real[k][v] = (real[k][v] ?? 0) + 1;
+  };
+  const rr = rng(11);
+  for (let i = 0; i < M; i++) {
+    const L = 60 + (rr() + 0.5) * 340;
+    const hs = Math.max(9, L * (0.04 + (rr() + 0.5) * 0.14));
+    const a1 = ((20 + (rr() + 0.5) * 40) * Math.PI) / 180;
+    const a2 = a1 + (rr() * 20 * Math.PI) / 180;
+    const l1 = hs * (0.7 + (rr() + 0.5) * 0.6);
+    const l2 = hs * (0.7 + (rr() + 0.5) * 0.6);
+    const apex: Pt = [L / 2 + rr() * 0.06 * L, rr() * 0.04 * L];
+    const rot = (rr() + 0.5) * 360;
+    const o = { jitter: 0.6 + (rr() + 0.5) * 1.4, bow: (rr() + 0.5) * 0.04, seed: i + 1, tilt: rot };
+    const o2 = { ...o, seed: i + 701, bow: 0.02 };
+    const tip: Pt = [L / 2, 0];
+    const tail: Pt = [-L / 2, 0];
+    const w1: Pt = [apex[0] - l1 * Math.cos(a1), apex[1] - l1 * Math.sin(a1)];
+    const w2: Pt = [apex[0] - l2 * Math.cos(a2), apex[1] + l2 * Math.sin(a2)];
+    const g1 = (pts: Pt[]) => {
+      const g = guessHoldShape(pts, page, 2.5, false);
+      return !g || g.type === "line" ? "null" : g.spec.kind;
+    };
+    const pair = (prev: Pt[][], cur: Pt[]) => pairArrow(prev.map((pts) => ({ pts })), cur, page, 2.5)?.kind ?? "null";
+    put("한 획: 되짚은 촉", g1(handOpen([tail, tip, w1, tip, w2], o)));
+    put("한 획: 삼각 촉", g1(handOpen([tail, tip, w1, w2, tip], o)));
+    put("두 획: 줄기 + V", pair([handOpen([tail, tip], o)], handOpen([w1, apex, w2], o2)));
+    put("두 획: V 먼저", pair([handOpen([w1, apex, w2], o2)], handOpen([tip, tail], o)));
+    const wing1 = handOpen(rr() > 0 ? [apex, w1] : [w1, apex], { ...o2, seed: i + 901 });
+    const wing2 = handOpen(rr() > 0 ? [apex, w2] : [w2, apex], { ...o2, seed: i + 1301 });
+    put("세 획: 줄기 + 날개 + 날개", pair([handOpen([tail, tip], o), wing1], wing2));
+    put("세 획: 날개 하나까지는 아님", pair([handOpen([tail, tip], o)], wing1));
+    const q = L / 3;
+    put("글씨 세 획: ㅈ + ㅡ", pair([handOpen([[-q, -q], [q, -q]], o), handOpen([[0, -q], [-q * 0.8, q * 0.3]], o2)], handOpen([[0, -q * 0.2], [q * 0.8, q * 0.3]], o2)));
+    put("글씨 세 획: ㅑ", pair([handOpen([[0, -q], [0, q]], o), handOpen([[0, -q * 0.3], [q * 0.4, -q * 0.3]], o2)], handOpen([[0, q * 0.3], [q * 0.4, q * 0.3]], o2)));
+  }
+  const got = (k: string, v: string) => real[k]?.[v] ?? 0;
+
+  it("결과표", () => {
+    console.log(Object.entries(real).map(([k, v]) => `${k.padEnd(20)} ${Object.entries(v).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${a}:${b}`).join(" ")}`).join("\n"));
+  });
+
+  it("작은 촉·짝짝이 날개도 한 획·두 획·세 획 모두 88% 넘게 화살표 (0.63까지 한 획·두 획 약 57%, 세 획은 없음)", () => {
+    for (const k of ["한 획: 되짚은 촉", "한 획: 삼각 촉", "두 획: 줄기 + V", "두 획: V 먼저", "세 획: 줄기 + 날개 + 날개"]) expect(got(k, "arrow"), k).toBeGreaterThanOrEqual(0.88 * M);
+  });
+
+  it("날개 하나만 그은 때와 글씨 세 획은 화살표가 아니다", () => {
+    // 촉 꼭짓점이 줄기 끝에서 반대쪽으로 크게 어긋난 한두 가지는 남는다 (2% 안)
+    expect(got("세 획: 날개 하나까지는 아님", "arrow")).toBeLessThanOrEqual(Math.ceil(0.02 * M));
+    expect(got("글씨 세 획: ㅈ + ㅡ", "null")).toBe(M);
+    expect(got("글씨 세 획: ㅑ", "null")).toBe(M);
+  });
+});
