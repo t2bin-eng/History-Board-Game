@@ -39,7 +39,28 @@ export interface MediaAsset {
   url: string;
 }
 
-export type Asset = PdfAsset | HtmlAsset | MediaAsset;
+/** 녹음 (v0.63): 기기 안 Blob을 object URL로 재생한다. duration은 밀리초 */
+export interface AudioAsset {
+  kind: "audio";
+  id: string;
+  name: string;
+  mime: string;
+  duration: number;
+  url: string;
+}
+
+export type Asset = PdfAsset | HtmlAsset | MediaAsset | AudioAsset;
+
+/**
+ * 필기와 함께 녹음 (v0.63, SPEC 5장 "녹음"): 문서에 붙는 녹음 하나. parts는 녹음한 구간들(일시정지로 나뉨) —
+ * [시작 시각(에포크 ms), 길이(ms)]. 녹음 파일은 구간을 이어 붙인 것
+ */
+export interface Recording {
+  id: string;
+  asset: string;
+  title: string;
+  parts: [number, number][];
+}
 
 /** 빈 페이지 바탕 (v0.45 템플릿: 줄·점·코넬 노트, SPEC 5장) */
 export type BlankBackground = "plain" | "grid" | "lined" | "dot" | "cornell";
@@ -211,6 +232,8 @@ export interface DocState {
   pages: Page[];
   /** 숨긴 페이지 id (SPEC F3) */
   hidden: string[];
+  /** 필기와 함께 녹음 (v0.63) */
+  recordings?: Recording[];
 }
 
 export const A4_PORTRAIT = 210 / 297;

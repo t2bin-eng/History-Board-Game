@@ -11,11 +11,13 @@ import { getAsset, getDoc, loadInk, writeDoc } from "./docStore";
 export const PROJECT_EXT = ".lessondeck";
 export const PROJECT_ACCEPT = ".lessondeck,application/zip,application/octet-stream";
 
-const EXT_BY_TYPE: Record<AssetMeta["type"], string> = { pdf: "pdf", html: "html", image: "img", video: "video" };
+const EXT_BY_TYPE: Record<AssetMeta["type"], string> = { pdf: "pdf", html: "html", image: "img", video: "video", audio: "audio" };
 
 function assetExt(meta: AssetMeta): string {
-  if (meta.type === "image" || meta.type === "video") {
-    const sub = meta.mime.split("/")[1]?.split("+")[0];
+  if (meta.type === "image" || meta.type === "video" || meta.type === "audio") {
+    // "audio/webm;codecs=opus" → webm, "audio/mp4" → m4a
+    const sub = meta.mime.split("/")[1]?.split(/[+;]/)[0];
+    if (meta.type === "audio" && sub === "mp4") return "m4a";
     if (sub) return sub === "jpeg" ? "jpg" : sub;
   }
   return EXT_BY_TYPE[meta.type];

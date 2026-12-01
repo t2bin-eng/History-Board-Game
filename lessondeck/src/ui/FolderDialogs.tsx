@@ -128,52 +128,53 @@ interface MoveDialogProps {
   onClose: () => void;
 }
 
-/** 옮길 폴더 고르기 (폴더 나무). 창 안에서 새 폴더도 만든다 */
-export function MoveDialog({ docIds, folderIds, from, onMove, onClose }: MoveDialogProps) {
+/**
+ * 폴더 나무에서 하나 고르기 (내 문서 = null, 아직 안 고름 = undefined). 새 폴더 만들기 칸을 열면 고른 폴더 안에 만들고 그것을 고른다.
+ * 옮기기·불러오기(v0.63) 창이 같이 쓴다
+ */
+export function FolderTreePicker({
+  value,
+  onChange,
+  current,
+  blocked,
+  naming,
+  setNaming,
+  label = "폴더",
+}: {
+  value: string | null | undefined;
+  onChange: (id: string | null) => void;
+  /** "지금 위치"로 표시할 폴더 */
+  current?: string | null;
+  /** 고를 수 없는 폴더 */
+  blocked?: Set<string>;
+  naming: string | null;
+  setNaming: (v: string | null) => void;
+  label?: string;
+}) {
   const view = useLibraryView();
-  const [target, setTarget] = useState<string | null | undefined>(undefined);
-  const [naming, setNaming] = useState<string | null>(null);
-
-  const blocked = useMemo(() => {
-    const out = new Set<string>();
-    if (view) for (const id of folderIds) for (const sub of view.subtree(id)) out.add(sub);
-    return out;
-  }, [view, folderIds]);
-
   const rows = useMemo(() => (view ? flatten(view, null, 0) : []), [view]);
-  const count = docIds.length + folderIds.length;
-  const sameAsFrom = target !== undefined && target === from;
-
   const makeFolder = async () => {
     const name = naming?.trim();
     if (!name || !view) return;
-    const parent = target ?? null;
+    const parent = value ?? null;
     const id = await createFolder(uniqueName(view, parent, name), parent);
     setNaming(null);
-    setTarget(id);
+    onChange(id);
   };
-
   return (
-    <Dialog title={`${count}개 옮기기`} icon={<FolderInput size={18} />} className="move-dialog" onClose={onClose}>
-      <div className="folder-tree" role="listbox" aria-label="옮길 폴더">
-        <TreeRow
-          label="내 문서"
-          icon={<House size={18} />}
-          depth={0}
-          selected={target === null}
-          current={from === null}
-          onPick={() => setTarget(null)}
-        />
+    <>
+      <div className="folder-tree" role="listbox" aria-label={label}>
+        <TreeRow label="내 문서" icon={<House size={18} />} depth={0} selected={value === null} current={current === null} onPick={() => onChange(null)} />
         {rows.map(({ folder, depth }) => (
           <TreeRow
             key={folder.id}
             label={folder.name}
             icon={<FolderIcon color={folder.color} size={18} />}
             depth={depth + 1}
-            selected={target === folder.id}
-            current={from === folder.id}
-            disabled={blocked.has(folder.id)}
-            onPick={() => setTarget(folder.id)}
+            selected={value === folder.id}
+            current={current === folder.id}
+            disabled={blocked?.has(folder.id)}
+            onPick={() => onChange(folder.id)}
           />
         ))}
       </div>
@@ -193,6 +194,28 @@ export function MoveDialog({ docIds, folderIds, from, onMove, onClose }: MoveDia
           </button>
         </form>
       )}
+    </>
+  );
+}
+
+/** 옮길 폴더 고르기 (폴더 나무). 창 안에서 새 폴더도 만든다 */
+export function MoveDialog({ docIds, folderIds, from, onMove, onClose }: MoveDialogProps) {
+  const view = useLibraryView();
+  const [target, setTarget] = useState<string | null | undefined>(undefined);
+  const [naming, setNaming] = useState<string | null>(null);
+
+  const blocked = useMemo(() => {
+    const out = new Set<string>();
+    if (view) for (const id of folderIds) for (const sub of view.subtree(id)) out.add(sub);
+    return out;
+  }, [view, folderIds]);
+
+  const count = docIds.length + folderIds.length;
+  const sameAsFrom = target !== undefined && target === from;
+
+  return (
+    <Dialog title={`${count}개 옮기기`} icon={<FolderInput size={18} />} className="move-dialog" onClose={onClose}>
+      <FolderTreePicker value={target} onChange={setTarget} current={from} blocked={blocked} naming={naming} setNaming={setNaming} label="옮길 폴더" />
       <footer className="dialog-actions">
         <button type="button" className="btn ghost left" onClick={() => setNaming(naming == null ? "새 폴더" : null)}>
           <FolderPlus size={18} /> {target ? "고른 폴더 안에 새 폴더" : "새 폴더"}

@@ -66,6 +66,12 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
       const strokes = src.ink[p.id];
       if (strokes?.length) ink[page.id] = strokes;
     }
+    // 녹음 (v0.63): 원본 id만 바꿔 그대로 (획의 시각 t는 그대로라 합친 문서에서도 맞는다)
+    for (const r of src.manifest.recordings ?? []) {
+      const asset = assetIds.get(r.asset);
+      if (!asset) continue;
+      (manifest.recordings ??= []).push({ ...r, asset });
+    }
   }
   return { manifest, ink, assets, pages };
 }

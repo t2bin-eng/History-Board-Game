@@ -56,6 +56,6 @@ export function releaseAiScratch(doc: DocState, from: DocState) {
   for (const [id, a] of Object.entries(doc.assets)) {
     if (from.assets[id] === a) continue;
     if (a.kind === "pdf") a.doc.loadingTask.destroy();
-    else if (a.kind === "image" || a.kind === "video") URL.revokeObjectURL(a.url);
+    else if (a.kind === "image" || a.kind === "video" || a.kind === "audio") URL.revokeObjectURL(a.url);
   }
 }

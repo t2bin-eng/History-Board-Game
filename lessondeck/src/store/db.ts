@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { DocTools } from "../doc/docTools";
-import type { Page } from "../doc/types";
+import type { Page, Recording } from "../doc/types";
 import type { Stroke } from "../ink/types";
 
 // 기기 안 저장소 (SPEC 5장 · F8). 문서 = 원본 파일들 + 페이지 순서표(manifest) + 페이지별 필기.
@@ -10,7 +10,9 @@ export type AssetMeta =
   | { type: "pdf"; name: string; pageCount: number; aspects: number[] }
   | { type: "html"; name: string; warnings: string[] }
   | { type: "image"; name: string; mime: string; width: number; height: number }
-  | { type: "video"; name: string; mime: string; width: number; height: number; duration?: number; poster?: string };
+  | { type: "video"; name: string; mime: string; width: number; height: number; duration?: number; poster?: string }
+  /** 녹음 (v0.63): duration은 밀리초 */
+  | { type: "audio"; name: string; mime: string; duration: number };
 
 /** SPEC 5장 manifest.json */
 export interface Manifest {
@@ -19,6 +21,8 @@ export interface Manifest {
   assets: Record<string, AssetMeta>;
   pages: Page[];
   hidden: string[];
+  /** 필기와 함께 녹음 (v0.63, SPEC 5장 "녹음") */
+  recordings?: Recording[];
 }
 
 export interface DocRecord {
@@ -98,6 +102,10 @@ export function db(): Promise<LessonDeckDB> {
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
   return (await (await db()).get("meta", key)) as T | undefined;
+}
+
+export async function deleteMeta(key: string): Promise<void> {
+  await (await db()).delete("meta", key);
 }
 
 export async function setMeta(key: string, value: unknown): Promise<void> {

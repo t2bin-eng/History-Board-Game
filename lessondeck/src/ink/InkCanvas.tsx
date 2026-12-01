@@ -10,6 +10,8 @@ import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, nearlyStraight, type ShapeTool } from "./shapes";
 import { guessHoldShape } from "./holdShape";
 import { pairArrow } from "./arrowPair";
+import { recordingNow } from "../lib/recorder";
+import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
 import { keepPoint, SMOOTH_V2, stabilizeOf, type Dropped, type StabilizeLevel } from "./smoothing";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
@@ -149,6 +151,10 @@ interface Box {
 const MAX_INK_PIXELS = 8_000_000;
 /** 도형 보정: 이만큼 멈추면 도형·직선 (떨림은 HOLD_SLOP px까지 멈춘 것으로, v0.32에서 4 → 8: 삼성노트와 같은 8dp) */
 const HOLD_MS = 500;
+/** 필기 눌러 듣기 (v0.63): 누른 자리에서 이만큼(화면 px) 안의 획 */
+const LISTEN_TAP_PX = 14;
+/** 녹음 재생 중 아직 쓰지 않은 필기의 진하기 */
+const REPLAY_FADE = 0.16;
 /** 두 획 화살표 (v0.62): 바로 앞 획을 뗀 뒤 이 시간(ms) 안에 그은 촉만 */
 const PAIR_MS = 8000;
 const HOLD_SLOP = 8;
@@ -601,6 +607,20 @@ export function InkCanvas(props: Props) {
         // 이미 끝난 포인터면 캡처할 수 없다
       }
       const rect = live.getBoundingClientRect();
+      // 필기 눌러 듣기 (v0.63): 녹음 중에 쓴 필기를 누르면 그 자리부터 재생 — 그리지 않는다
+      if (replayState().listen) {
+        const { x, y } = toPagePx(e, rect);
+        const tol = LISTEN_TAP_PX / (props0.zoom || 1);
+        const list = renderedRef.current;
+        let hit: number | null = null;
+        for (let i = list.length - 1; i >= 0 && hit === null; i--) {
+          const s = list[i];
+          if (typeof s.t === "number" && strokeHitsCircle(s, x, y, tol, page())) hit = s.t;
+        }
+        ignored = e.pointerId;
+        replayTap(hit);
+        return;
+      }
       // 사이드 버튼을 누르고 있으면 도구와 상관없이 버튼 동작(기본 지우개, v0.33부터 레이저 펜·형광펜도)
       // (안드로이드 앱: 펜이 닿는 순간 버튼이 눌려 있었는지 앱에 물어 획 전체를 정한다. 중간에 버튼을 떼도 그대로)
       const button = penStrokeErasing(e) ? (props0.penButton ?? "eraser") : null;
@@ -692,6 +712,8 @@ export function InkCanvas(props: Props) {
         // v0.41: 펜 종류·불투명도
         ...(style.nib ? { nib: style.nib } : {}),
         ...(style.opacity !== undefined ? { opacity: style.opacity } : {}),
+        // v0.63: 녹음하는 동안 쓴 획은 펜을 댄 시각 (필기 눌러 듣기·재생할 때 흐리게)
+        ...(recordingNow() ? { t: Date.now() } : {}),
       };
       // 바로 앞 펜 획과 이어 쓴 것인지 (v0.53): 펜이 아주 잠깐 떨어졌다 다시 닿은 것이면 뗄 때 하나로 잇는다
       const prevLift = lastLift;
@@ -1169,7 +1191,16 @@ export function InkCanvas(props: Props) {
     live.addEventListener("contextmenu", onContextMenu);
     window.addEventListener("pointerdown", onAnyDown, true);
     window.addEventListener("lessondeck:longpress", onLongPress);
+    // 녹음 재생 (v0.63): 그 자리보다 나중에 쓴 필기를 흐리게 — 흐린 획 수가 바뀔 때만 다시 그린다
+    let fadeKey = -1;
+    const offReplay = subscribeReplay(() => {
+      const key = replayState().fadeAfter === null ? -1 : renderedRef.current.reduce((n, st) => n + (fadedStroke(st.t) ? 1 : 0), 0);
+      if (key === fadeKey) return;
+      fadeKey = key;
+      redraw(ls, renderedRef.current, page());
+    });
     return () => {
+      offReplay();
       window.removeEventListener("pointerdown", onAnyDown, true);
       window.removeEventListener("lessondeck:longpress", onLongPress);
       offSide();
@@ -1325,7 +1356,13 @@ function paintLayer(canvas: HTMLCanvasElement, strokes: Stroke[], page: PageSize
   for (const s of strokes) {
     // 선명한 창: 창에 닿지 않는 획은 건너뛴다
     if (clip && !strokeTouches(s, clip, page)) continue;
-    fillStroke(ctx, s, page, true);
+    // 녹음 재생 중 그 자리보다 나중에 쓴 획은 흐리게 (v0.63)
+    if (fadedStroke(s.t)) {
+      ctx.save();
+      ctx.globalAlpha = REPLAY_FADE;
+      fillStroke(ctx, s, page, true);
+      ctx.restore();
+    } else fillStroke(ctx, s, page, true);
     any = true;
   }
   if (any || (strokes.length && !clip)) painted.add(canvas);

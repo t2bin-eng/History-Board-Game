@@ -29,6 +29,26 @@ export async function createDocFromPdf(file: Blob, fileName: string): Promise<st
   }
 }
 
+/** PDF 여러 개를 하나로 (v0.63 불러오기 "하나로 합치기"): 고른 순서대로 페이지를 이어 붙인 문서 하나 */
+export async function createDocFromPdfs(files: { file: Blob; name: string }[], title: string): Promise<string> {
+  const assets: Record<string, Blob> = {};
+  const meta: Record<string, ReturnType<typeof assetMeta>> = {};
+  const pages: ReturnType<typeof pagesForAsset> = [];
+  for (const { file, name } of files) {
+    const asset = await loadPdfAsset(await file.arrayBuffer(), name);
+    try {
+      meta[asset.id] = assetMeta(asset);
+      pages.push(...pagesForAsset(asset));
+      assets[asset.id] = file.type ? file : new Blob([file], { type: "application/pdf" });
+    } finally {
+      asset.doc.loadingTask.destroy();
+    }
+  }
+  const id = newId("doc");
+  await writeDoc({ id, manifest: { version: 1, title, assets: meta, pages, hidden: [] }, assets });
+  return id;
+}
+
 /** 빈 노트 (A4 세로 한 장). background: 백지 · 줄 · 모눈 · 점 · 코넬 (v0.60 템플릿으로 새 노트) */
 export async function createBlankDoc(title = "새 노트", background: BlankBackground = "plain"): Promise<string> {
   const id = newId("doc");

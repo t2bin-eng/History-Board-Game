@@ -48,4 +48,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 앱 안 업데이트 (v0.34): 받은 새 버전으로 안드로이드 설치 화면을 연다 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 필기와 함께 녹음 (v0.63): 웹뷰의 마이크 (Capacitor가 처음 녹음할 때 권한을 묻는다) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 </manifest>

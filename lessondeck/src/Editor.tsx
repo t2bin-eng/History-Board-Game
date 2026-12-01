@@ -1,4 +1,6 @@
 import {
+  Headphones,
+  Mic,
   Activity,
   Blinds,
   BookImage,
@@ -164,7 +166,10 @@ import { AI_SHOT_ID, type AiRequest } from "./doc/aiScratch";
 import { AiBar, AiIcon } from "./ui/AiBar";
 import { usePersistentFlag } from "./lib/usePersistentFlag";
 import { collectAssets, importAssets } from "./store/assetTransfer";
-import { putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { appendRecording, deleteAsset, putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { clearPending, pauseRecording, pendingRecording, recorderState, resumeRecording, startRecording, stopRecording, useRecorder, type RecResult } from "./lib/recorder";
+import { clock, recordingTitle } from "./lib/recordings";
+import { RecordBar, RecordingsPanel } from "./ui/RecordingPanel";
 import { defaultTools, makeTools, saveLastTools, sameTools } from "./doc/docTools";
 import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
 import { PdfExportDialog, type PdfChoice } from "./ui/DocDialogs";
@@ -571,7 +576,102 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     };
   }, [flushManifest]);
 
+  // ── 필기와 함께 녹음 (v0.63, SPEC 6장 "녹음") ──
+  const recState = useRecorder();
+  const recordingHere = recState.docId === doc.id && recState.phase !== "idle";
+  const [recPanel, setRecPanel] = useState(false);
+  /** 마친 녹음을 이 문서에 넣는다 (원본 파일 + 녹음 목록), 기기에 적어 둔 것은 지운다 */
+  const addRecording = useCallback(
+    async (r: RecResult, recovered = false) => {
+      const duration = r.parts.reduce((s, [, l]) => s + l, 0);
+      if (!r.blob.size || duration < 300) {
+        await clearPending(docRef.current.id);
+        return;
+      }
+      const assetId = newId("rec");
+      const title = recordingTitle(r.parts[0][0]);
+      const rec = { id: newId("rec"), asset: assetId, title, parts: r.parts };
+      const docId = docRef.current.id;
+      await storeAsset(docId, assetId, r.blob);
+      const next: DocState = {
+        ...docRef.current,
+        assets: { ...docRef.current.assets, [assetId]: { kind: "audio", id: assetId, name: title, mime: r.mime, duration, url: URL.createObjectURL(r.blob) } },
+        recordings: [...(docRef.current.recordings ?? []), rec],
+      };
+      docRef.current = next;
+      setDoc(next);
+      await flushManifest();
+      await clearPending(docId);
+      showToast(recovered ? `중단된 녹음을 되살렸습니다 (${clock(duration)})` : `녹음을 저장했습니다 (${clock(duration)})`);
+    },
+    [flushManifest],
+  );
+  const finishRecording = useCallback(async () => {
+    if (recorderState().docId !== docRef.current.id) return;
+    const r = await stopRecording();
+    if (r) await addRecording(r);
+  }, [addRecording]);
+  const toggleRecord = () => {
+    if (recordingHere) {
+      void finishRecording();
+      return;
+    }
+    if (recState.phase !== "idle") return;
+    setRecPanel(false);
+    startRecording(doc.id)
+      .then(() => showToast("녹음을 시작합니다. 이제 쓰는 필기는 녹음과 함께 남습니다"))
+      .catch((err) => showToast(err instanceof Error ? err.message : "녹음을 시작하지 못했습니다"));
+  };
+  // 앱이 꺼져 남은 녹음은 문서를 열 때 되살린다
+  useEffect(() => {
+    if (aiMode) return;
+    let live = true;
+    void pendingRecording(doc.id).then((r) => {
+      if (live && r && !(recorderState().docId === doc.id && recorderState().phase !== "idle")) void addRecording(r, true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [doc.id, addRecording]);
+  // 홈으로 가지 않고 닫혀도(다른 문서로 등) 녹음을 마쳐 저장된 문서에 넣는다
+  useEffect(() => {
+    const docId = doc.id;
+    return () => {
+      const st = recorderState();
+      if (st.docId !== docId || st.phase === "idle") return;
+      void stopRecording().then(async (r) => {
+        if (!r) return;
+        const duration = r.parts.reduce((s, [, l]) => s + l, 0);
+        const assetId = newId("rec");
+        const title = recordingTitle(r.parts[0][0]);
+        await appendRecording(docId, assetId, r.blob, { type: "audio", name: title, mime: r.mime, duration }, { id: newId("rec"), asset: assetId, title, parts: r.parts });
+        await clearPending(docId);
+      });
+    };
+  }, [doc.id]);
+  const recordingItems = (doc.recordings ?? []).map((rec) => {
+    const a = doc.assets[rec.asset];
+    return { rec, url: a?.kind === "audio" ? a.url : null };
+  });
+  const renameRecording = (id: string, title: string) =>
+    setDoc((d) => ({ ...d, recordings: (d.recordings ?? []).map((r) => (r.id === id ? { ...r, title } : r)) }));
+  const deleteRecording = (id: string) => {
+    const rec = docRef.current.recordings?.find((r) => r.id === id);
+    if (!rec) return;
+    setDoc((d) => {
+      const { [rec.asset]: gone, ...assets } = d.assets;
+      if (gone?.kind === "audio") URL.revokeObjectURL(gone.url);
+      const recordings = (d.recordings ?? []).filter((r) => r.id !== id);
+      return { ...d, assets, ...(recordings.length ? { recordings } : { recordings: undefined }) };
+    });
+    if (!aiMode) void deleteAsset(doc.id, rec.asset);
+    if ((docRef.current.recordings?.length ?? 0) <= 1) setRecPanel(false);
+    showToast("녹음을 지웠습니다");
+  };
+
   const goHome = async () => {
+    // 녹음하던 중이면 마쳐 이 문서에 넣고 간다 (v0.63)
+    await finishRecording();
     await flushManifest();
     await refreshThumb();
     onHome();
@@ -3229,6 +3329,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <IconButton label={paletteOpen ? "펜 바 감추기" : "펜 바 보이기"} active={paletteOpen} onClick={() => setPaletteOpen((v) => !v)}>
           <Icon name="palette" />
         </IconButton>
+        {!aiMode && (
+          <IconButton label={recordingHere ? "녹음 마치기" : "녹음 (필기와 함께)"} active={recordingHere} disabled={!recordingHere && recState.phase !== "idle"} onClick={toggleRecord}>
+            <Mic size={22} className={recordingHere ? "rec-on" : undefined} />
+          </IconButton>
+        )}
+        {!aiMode && recordingItems.length > 0 && (
+          <IconButton label={`녹음 ${recordingItems.length}개 듣기`} active={recPanel} disabled={recordingHere} onClick={() => setRecPanel((v) => !v)}>
+            <Headphones size={22} />
+            <span className="rec-count" aria-hidden="true">
+              {recordingItems.length}
+            </span>
+          </IconButton>
+        )}
         {onAi && (
           <IconButton label="AI로 보내기" disabled={!currentPage || aiBusy} onClick={() => void startAi()}>
             {aiBusy ? <span className="spinner" aria-hidden="true" /> : <Icon name="ai" />}
@@ -3255,6 +3368,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         )}
       </nav>
 
+      {recordingHere && <RecordBar state={recState} onPause={pauseRecording} onResume={resumeRecording} onStop={() => void finishRecording()} />}
+      {recPanel && !recordingHere && recordingItems.length > 0 && (
+        <RecordingsPanel items={recordingItems} onRename={renameRecording} onDelete={deleteRecording} onClose={() => setRecPanel(false)} notify={showToast} />
+      )}
       <div
         className="workspace"
         onDragOver={(e) => {

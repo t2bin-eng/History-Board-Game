@@ -33,6 +33,7 @@ const PREFIX: Record<AssetMeta["type"], string> = {
   html: "html",
   image: "img",
   video: "video",
+  audio: "rec",
 };
 
 /**

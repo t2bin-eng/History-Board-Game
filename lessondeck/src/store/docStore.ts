@@ -84,6 +84,23 @@ export async function putAsset(docId: string, assetId: string, data: Blob): Prom
   await (await db()).put("assets", { docId, assetId, data });
 }
 
+/** 원본 파일 하나 지우기 (v0.63 녹음 지우기) */
+export async function deleteAsset(docId: string, assetId: string): Promise<void> {
+  await (await db()).delete("assets", [docId, assetId]);
+}
+
+/**
+ * 녹음 하나를 저장된 문서에 넣는다 (v0.63): 편집 화면이 닫힌 뒤 마친 녹음·되살린 녹음.
+ * 원본 파일을 쓰고, 저장된 manifest에 원본·녹음을 더한다
+ */
+export async function appendRecording(docId: string, assetId: string, blob: Blob, meta: AssetMeta, rec: NonNullable<Manifest["recordings"]>[number]): Promise<void> {
+  await putAsset(docId, assetId, blob);
+  const doc = await getDoc(docId);
+  if (!doc) return;
+  if (doc.manifest.recordings?.some((r) => r.id === rec.id)) return;
+  await saveManifest(docId, { ...doc.manifest, assets: { ...doc.manifest.assets, [assetId]: meta }, recordings: [...(doc.manifest.recordings ?? []), rec] });
+}
+
 export async function getAsset(docId: string, assetId: string): Promise<Blob | undefined> {
   return (await (await db()).get("assets", [docId, assetId]))?.data;
 }
@@ -191,6 +208,8 @@ export function assetMeta(asset: Asset): AssetMeta {
         duration: asset.duration,
         poster: asset.poster,
       };
+    case "audio":
+      return { type: "audio", name: asset.name, mime: asset.mime, duration: asset.duration };
   }
 }
 
@@ -201,6 +220,7 @@ export function toManifest(doc: DocState): Manifest {
     assets: Object.fromEntries(Object.entries(doc.assets).map(([id, a]) => [id, assetMeta(a)])),
     pages: doc.pages,
     hidden: doc.hidden,
+    ...(doc.recordings?.length ? { recordings: doc.recordings } : {}),
   };
 }
 
@@ -235,7 +255,14 @@ export async function openDoc(docId: string): Promise<OpenedDoc | null> {
   const inkRows = await loadInk(docId);
   const ink: InkBook = Object.fromEntries(Object.entries(inkRows).map(([pageId, strokes]) => [pageId, { ...emptyHistory, present: strokes }]));
   return {
-    doc: { id: docId, title: rec.title, assets, pages: rec.manifest.pages, hidden: rec.manifest.hidden ?? [] },
+    doc: {
+      id: docId,
+      title: rec.title,
+      assets,
+      pages: rec.manifest.pages,
+      hidden: rec.manifest.hidden ?? [],
+      ...(rec.manifest.recordings?.length ? { recordings: rec.manifest.recordings } : {}),
+    },
     ink,
     missingAssets,
     tools: readTools(rec.tools),
@@ -264,6 +291,8 @@ export async function toRuntimeAsset(id: string, meta: AssetMeta, blob: Blob): P
         poster: meta.type === "video" ? meta.poster : undefined,
         url: URL.createObjectURL(blob),
       };
+    case "audio":
+      return { kind: "audio", id, name: meta.name, mime: meta.mime, duration: meta.duration, url: URL.createObjectURL(blob) };
   }
 }
 
@@ -271,6 +300,6 @@ export async function toRuntimeAsset(id: string, meta: AssetMeta, blob: Blob): P
 export function releaseDoc(doc: DocState) {
   for (const a of Object.values(doc.assets)) {
     if (a.kind === "pdf") a.doc.loadingTask.destroy();
-    else if (a.kind === "image" || a.kind === "video") URL.revokeObjectURL(a.url);
+    else if (a.kind === "image" || a.kind === "video" || a.kind === "audio") URL.revokeObjectURL(a.url);
   }
 }

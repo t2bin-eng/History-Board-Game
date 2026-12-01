@@ -377,7 +377,7 @@ export function shapePoints(spec: ShapeSpec, page: Size, widthUnits: number): In
 export function makeShapeStroke(
   id: string,
   spec: ShapeSpec,
-  style: { tool: InkTool; color: string; width: number; opacity?: number },
+  style: { tool: InkTool; color: string; width: number; opacity?: number; t?: number },
   page: Size,
 ): Stroke {
   const shape: ShapeSpec = { ...spec, cx: round(spec.cx), cy: round(spec.cy), w: round(spec.w), h: round(spec.h), rot: round(spec.rot, 100) };
@@ -386,6 +386,8 @@ export function makeShapeStroke(
   const stroke: Stroke = { id, tool: style.tool, color: style.color, width: style.width, points: shapePoints(shape, page, style.width), shape };
   // 펜 불투명도 (v0.41)는 도형에도. 펜 종류는 도형에 쓰지 않는다 (고른 굵기 선)
   if (style.tool === "pen" && typeof style.opacity === "number" && style.opacity < 1) stroke.opacity = style.opacity;
+  // 녹음 중에 쓴 획의 시각 (v0.63): 도형으로 바뀌어도 그대로
+  if (typeof style.t === "number") stroke.t = style.t;
   return stroke;
 }
 

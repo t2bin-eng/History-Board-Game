@@ -7470,3 +7470,206 @@ button.version-btn {
 .tt-pick li button.on small {
   color: inherit;
 }
+
+/* PDF 불러오기 (v0.63): 고른 파일 목록·폴더 나무가 함께 들어가게 낮게 */
+.import-dialog .import-list {
+  max-height: min(24vh, 200px);
+  margin-bottom: 10px;
+}
+
+.import-dialog .folder-tree {
+  max-height: min(30vh, 260px);
+  margin-top: 8px;
+}
+
+.import-dialog .choice-group + .choice-group {
+  margin-top: 8px;
+}
+
+/* ── 필기와 함께 녹음 (v0.63) ── */
+.record-bar {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--float-shadow);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.record-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+.record-bar.paused .record-dot {
+  background: var(--text-muted);
+  animation: none;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-dot {
+    animation: none;
+  }
+}
+
+.record-time,
+.rec-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.record-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rec-on {
+  color: var(--danger);
+}
+
+.rec-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.rec-panel {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px 12px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--float-shadow);
+  color: var(--text);
+}
+
+.rec-panel header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rec-panel header select,
+.rec-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rec-panel header select {
+  min-height: 36px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.rec-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rec-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.rec-play:disabled {
+  opacity: 0.4;
+}
+
+.rec-seek {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+
+.rec-rate {
+  min-width: 48px;
+  min-height: 36px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-time {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.rec-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+}
+
+.rec-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.rec-options small,
+.rec-missing {
+  color: var(--text-muted);
+  font-size: 12px;
+}

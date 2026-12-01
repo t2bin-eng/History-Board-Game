@@ -39,9 +39,9 @@ import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
 import type { DocRecord, SyncRecord } from "../store/db";
 import { listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
-import { createBlankDoc, createDocFromPdf, createSampleDoc, mergeDocs } from "../store/create";
+import { createBlankDoc, createDocFromPdf, createDocFromPdfs, createSampleDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
-import { HomeSettingsDialog, MergeDialog, PdfExportDialog } from "./DocDialogs";
+import { HomeSettingsDialog, ImportDialog, MergeDialog, PdfExportDialog, type ImportChoice } from "./DocDialogs";
 import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
 import { lastPageLabel, loadOpened, RECENT_COUNT, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
 import { byName, emptyLibrary, isPinned, isTrashed, trashDaysLeft, uniqueName, viewLibrary, type Folder, type LibraryView } from "../store/folders";
@@ -79,7 +79,8 @@ type DialogState =
   | { type: "pdf"; doc: DocRecord }
   | { type: "merge"; docIds: string[] }
   | { type: "purge"; docIds: string[]; all?: boolean }
-  | { type: "timetable"; slot?: string };
+  | { type: "timetable"; slot?: string }
+  | { type: "import"; files: File[] };
 
 /** 문서를 열었다 돌아오면 보던 폴더 (앱을 켜 둔 동안) */
 let rememberedFolder: string | null = null;
@@ -288,6 +289,47 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     } finally {
       setBusy(null);
     }
+  };
+
+  /**
+   * PDF 불러오기 (v0.63): 고른 파일들을 따로 문서 여러 개로, 또는 하나로 합쳐 넣을 폴더에. 하나면 그 문서를 열고,
+   * 여러 개면 넣은 폴더를 보여 준다
+   */
+  const importPdfs = (files: File[], c: ImportChoice) => {
+    setDialog(null);
+    const byKey = new Map(files.map((f, i) => [String(i), f]));
+    const ordered = c.order.map((k) => byKey.get(k)).filter((f): f is File => !!f);
+    void (async () => {
+      try {
+        if (c.merge && ordered.length > 1) {
+          setBusy(`PDF ${ordered.length}개 합치기`);
+          const id = await createDocFromPdfs(
+            ordered.map((f) => ({ file: f, name: f.name })),
+            c.title,
+          );
+          if (c.target) await placeDoc(id, c.target);
+          onOpen(id);
+          return;
+        }
+        const ids: string[] = [];
+        for (const [i, f] of ordered.entries()) {
+          setBusy(ordered.length > 1 ? `PDF 불러오기 ${i + 1}/${ordered.length}` : "PDF 열기");
+          const id = await createDocFromPdf(f, f.name);
+          if (c.target) await placeDoc(id, c.target);
+          ids.push(id);
+        }
+        if (ids.length === 1) onOpen(ids[0]);
+        else {
+          go(c.target);
+          showToast(`PDF ${ids.length}개를 ‘${folderName(c.target)}’에 불러왔습니다`);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(err instanceof Error ? err.message : "PDF를 불러오지 못했습니다");
+      } finally {
+        setBusy(null);
+      }
+    })();
   };
 
   const docById = useMemo(() => new Map((docs ?? []).map((d) => [d.id, d])), [docs]);
@@ -937,6 +979,15 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           }}
         />
       )}
+      {dialog?.type === "import" && (
+        <ImportDialog
+          files={dialog.files.map((f, i) => ({ key: String(i), name: f.name, size: f.size }))}
+          hereId={folderId}
+          hereName={folderName(folderId)}
+          onClose={() => setDialog(null)}
+          onImport={(c) => importPdfs(dialog.files, c)}
+        />
+      )}
       {dialog?.type === "purge" && (
         <Dialog title={dialog.all ? "휴지통 비우기" : "영구 삭제"} icon={<Trash2 size={18} />} className="delete-dialog" onClose={() => setDialog(null)}>
           <p className="dialog-text">
@@ -1003,11 +1054,13 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         ref={pdfRef}
         type="file"
         accept="application/pdf,.pdf"
+        multiple
         hidden
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          // 여러 개 고르기 (v0.63): 드라이브·기기에서 고른 PDF → 불러오기 창 (따로·합치기, 넣을 곳)
+          const files = [...(e.target.files ?? [])];
           e.target.value = "";
-          if (file) run("PDF 열기", () => createDocFromPdf(file, file.name));
+          if (files.length) setDialog({ type: "import", files });
         }}
       />
       <input

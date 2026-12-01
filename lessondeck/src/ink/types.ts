@@ -29,6 +29,8 @@ export interface Stroke {
   nib?: PenNib;
   /** 불투명도 (v0.41, 펜만): 0.2~1. 없으면 1 */
   opacity?: number;
+  /** 녹음 중에 쓴 획 (v0.63): 펜을 댄 시각 (에포크 ms) — 그 녹음 자리 찾기 (SPEC 5장 "녹음") */
+  t?: number;
 }
 
 /** 펜 종류 (v0.41, SPEC 5장 "펜 종류·불투명도") */
