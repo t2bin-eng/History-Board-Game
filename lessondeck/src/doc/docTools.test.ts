@@ -68,6 +68,12 @@ describe("문서 기본 서식 (v0.58)", () => {
       box: { color: "#111111", size: 24, bg: undefined, border: undefined, format: { bold: false, font: undefined } },
     });
     expect(t.box).toEqual({ color: "#111111", size: 24 });
+    // 왼쪽을 고른 것(v0.66)·기본 맞춤도 문서 서식에 남고 다시 읽힌다
+    for (const align of ["left", "justify"] as const) {
+      const u = makeTools({ ...base, box: { color: "#111111", size: 24, format: { align } } });
+      expect(u.box.format).toEqual({ align });
+      expect(readTools(JSON.parse(JSON.stringify(u)))!.box.format).toEqual({ align });
+    }
     expect(JSON.parse(JSON.stringify(t))).toEqual(t);
     expect(sameTools(t, readTools(JSON.parse(JSON.stringify(t))))).toBe(true);
     expect(sameTools(t, { ...t, active: "p2" })).toBe(false);

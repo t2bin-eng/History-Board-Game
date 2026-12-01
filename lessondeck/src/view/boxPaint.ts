@@ -1,6 +1,6 @@
 import { arrowsOf, shapeOfArrow, type Rect } from "../doc/arrows";
 import { boxBackground, boxBorder, boxLabel, boxesOf, isDangling } from "../doc/boxes";
-import { chromeWidth, layoutBox, LINE_HEIGHT, valignRatio } from "../doc/textLayout";
+import { chromeWidth, justifyShift, justifySpacing, layoutBox, LINE_HEIGHT, valignRatio } from "../doc/textLayout";
 import type { Page } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
 import { boxRectPx } from "./boxGeometry";
@@ -175,6 +175,22 @@ export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Pag
     layout.lines.forEach((line, i) => {
       const lx = textLeft + Math.max(0, room - lineWidths[i]) * k;
       const ly = y + oy + fs * padY + i * lh + (lh - fs) / 2;
+      // 기본 맞춤 (v0.66): 화면과 같이 띄어쓰기(없으면 글자 사이)를 늘려 양쪽을 맞춘다 — 띄어쓰기·글자 단위로 나눠 그 자리에
+      const sp = layout.justifyWidth != null && line ? justifySpacing(line, measure(line, layout.size), layout.justifyWidth, layout.ends[i]) : null;
+      if (sp && (sp.word > 0 || sp.letter > 0)) {
+        let off = 0;
+        for (const g of segs ? segs[i] : [{ text: line, color: undefined }]) {
+          ctx.fillStyle = g.color ?? b.color;
+          const parts = sp.letter > 0 ? [...g.text] : g.text.split(/([ \u00a0]+)/);
+          for (const part of parts) {
+            if (part.trim()) ctx.fillText(part, lx + (measure(line.slice(0, off), layout.size) + justifyShift(line, off, sp)) * scale, ly);
+            off += part.length;
+          }
+        }
+        ctx.fillStyle = b.color;
+        if (b.underline) ctx.fillRect(lx, ly + fs * 1.02, layout.justifyWidth! * scale, Math.max(0.5, fs * 0.07));
+        return;
+      }
       if (segs) {
         let before = "";
         for (const g of segs[i]) {

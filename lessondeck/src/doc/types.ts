@@ -103,8 +103,8 @@ export interface TextBox {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
-  /** 줄 맞춤 (v0.25): 없으면 왼쪽 */
-  align?: "center" | "right";
+  /** 줄 맞춤 (v0.25): 없으면 왼쪽. justify (v0.66): 기본 맞춤 — 한글은 줄 끝에서 글자 단위로 이어 쓰고 양쪽 끝을 맞춤 */
+  align?: "center" | "right" | "justify";
   /** 세로 맞춤 (v0.29): 크기가 정해진 상자에서 없으면 가운데, 위 · 아래 */
   valign?: "top" | "bottom";
   /** 애니메이션 (v0.26, 쪽지·강조 v0.28): 강의 모드에서 어떻게 나타나고 강조되는지. 없으면 늘 보임 */

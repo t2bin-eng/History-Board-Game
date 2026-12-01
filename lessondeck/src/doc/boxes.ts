@@ -42,7 +42,10 @@ export function patchBox(pages: Page[], pageId: string, boxId: string, patch: Pa
 
 /** 서식 바꾸기 (v0.25): 끈 것·기본값은 빼 둔다 */
 export function formatBox(pages: Page[], pageId: string, boxId: string, patch: BoxFormat): Page[] {
-  return mapBoxes(pages, pageId, (boxes) => boxes.map((b) => (b.id === boxId ? cleanFormat({ ...b, ...patch }) : b)));
+  // 왼쪽("left", v0.66)은 상자에서는 뺀다 (없으면 왼쪽)
+  const { align, ...rest } = patch;
+  const p = "align" in patch ? { ...rest, align: align === "left" ? undefined : align } : rest;
+  return mapBoxes(pages, pageId, (boxes) => boxes.map((b) => (b.id === boxId ? cleanFormat({ ...b, ...p }) : b)));
 }
 
 /** 애니메이션 바꾸기 (v0.26 · v0.28): 다듬어서(기본값·꺼진 것은 뺌), 아무것도 없으면 anim을 뺀다 */

@@ -2,7 +2,7 @@ import { loadEraserMode, loadEraserTarget, type EraserMode, type EraserTarget } 
 import { DEFAULT_PRESETS, ERASER_LEVELS } from "../ink/palette";
 import { loadPresets, parsePresets } from "../ink/presets";
 import type { InkTool, PenPreset } from "../ink/types";
-import { cleanFormat, type BoxFormat } from "./boxFonts";
+import { cleanToolFormat, type BoxFormat } from "./boxFonts";
 import { BOX_COLORS, DEFAULT_BOX_SIZE } from "./boxes";
 import type { BoxBorder } from "./types";
 
@@ -71,7 +71,7 @@ function cleanBox(v: unknown): BoxDefaults {
   const border = cleanBorder(v.border);
   if (border) out.border = border;
   if (isObj(v.format)) {
-    const f = cleanFormat(v.format as BoxFormat);
+    const f = cleanToolFormat(v.format as BoxFormat);
     if (Object.keys(f).length) out.format = f;
   }
   return out;
@@ -139,7 +139,7 @@ export function makeTools(input: {
   const box: BoxDefaults = { color: input.box.color, size: input.box.size };
   if (input.box.bg) box.bg = input.box.bg;
   if (input.box.border) box.border = { color: input.box.border.color, w: input.box.border.w };
-  const format = input.box.format ? cleanFormat(input.box.format) : {};
+  const format = input.box.format ? cleanToolFormat(input.box.format) : {};
   if (Object.keys(format).length) box.format = format;
   return { version: 1, presets: input.presets, active: input.active, last: { ...input.last }, eraser: { ...input.eraser }, box };
 }

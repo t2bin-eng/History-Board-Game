@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxChrome, fitSize, heightForSize, layoutBox, LINE_HEIGHT, textBlockHeight, valignRatio, wrapLines, type Measure } from "./textLayout";
+import { boxChrome, fitSize, heightForSize, justifyShift, justifySpacing, layoutBox, LINE_HEIGHT, textBlockHeight, valignRatio, wrapLines, wrapParagraphs, type Measure } from "./textLayout";
 import type { TextBox } from "./types";
 
 // 고정폭: 글자 하나 = 글자 크기만큼
@@ -81,5 +81,55 @@ describe("상자 배치", () => {
     const l = layoutBox({ ...box, h }, "가나다라마바사", 1.4, mono);
     expect(l.size).toBe(24);
     expect(textBlockHeight(l)).toBeCloseTo(2 * 24 * LINE_HEIGHT, 6);
+  });
+});
+
+describe("기본 맞춤 (v0.66): 이어 쓰기 + 양쪽 맞춤", () => {
+  it("한글 낱말은 줄 끝에서 글자 단위로 나눠 남은 자리를 채운다 (영어 낱말은 그대로 다음 줄로)", () => {
+    // 한 줄 = 7글자
+    expect(wrapLines("조선 후기 사회 변동", 70, 10, mono, true)).toEqual(["조선 후기 사", "회 변동"]);
+    expect(wrapLines("조선 후기 사회 변동", 70, 10, mono)).toEqual(["조선 후기", "사회 변동"]);
+    expect(wrapLines("ab cd efgh", 60, 10, mono, true)).toEqual(["ab cd", "efgh"]);
+  });
+
+  it("남은 자리가 없으면 다음 줄에서 잇고, 긴 낱말은 줄마다 채운다", () => {
+    expect(wrapLines("가나다라마 바사아자차카타파하", 60, 10, mono, true)).toEqual(["가나다라마", "바사아자차카", "타파하"]);
+  });
+
+  it("줄마다 문단의 마지막 줄인지 알려 준다", () => {
+    expect(wrapParagraphs("조선 후기 사회 변동\n끝", 70, 10, mono, true)).toEqual({ lines: ["조선 후기 사", "회 변동", "끝"], ends: [false, true, true] });
+  });
+
+  it("양쪽 맞춤 간격: 띄어쓰기마다 나누고, 없으면 글자 사이에. 마지막 줄·들여쓰기는 늘이지 않는다", () => {
+    expect(justifySpacing("조선 후기 사", 60, 80, false)).toEqual({ word: 10, letter: 0 });
+    expect(justifySpacing("가나다", 30, 50, false)).toEqual({ word: 0, letter: 10 });
+    expect(justifySpacing("조선 후기", 50, 80, true)).toEqual({ word: 0, letter: 0 });
+    expect(justifySpacing("  가나 다", 60, 70, false)).toEqual({ word: 10, letter: 0 });
+    expect(justifySpacing("가나다", 30, 20, false)).toEqual({ word: 0, letter: 0 });
+  });
+
+  it("그리는 자리(justifyShift)는 들여쓰기 뒤 띄어쓰기·글자 수만큼 밀린다", () => {
+    const sp = { word: 5, letter: 0 };
+    expect(justifyShift("  가 나 다", 2, sp)).toBe(0);
+    expect(justifyShift("  가 나 다", 4, sp)).toBe(5);
+    expect(justifyShift("  가 나 다", 6, sp)).toBe(10);
+    expect(justifyShift("가나다", 2, { word: 0, letter: 3 })).toBe(6);
+  });
+
+  it("기본 맞춤 상자: 크기가 정해진 상자는 글자 자리 폭, 아니면 가장 긴 줄 폭으로 맞춘다", () => {
+    const fixed = layoutBox({ id: "b", x: 0, y: 0, text: "조선 후기 사회 변동", size: 10, color: "#000", w: 0.0722, h: 0.2, align: "justify" }, "조선 후기 사회 변동", 1, mono);
+    expect(fixed.lines).toEqual(["조선 후기 사", "회 변동"]);
+    expect(fixed.ends).toEqual([false, true]);
+    expect(fixed.justifyWidth).toBeCloseTo(0.0722 * 1000 * 0.97);
+    const auto = layoutBox({ id: "b", x: 0.94, y: 0, text: "조선 후기 사회 변동", size: 10, color: "#000", align: "justify" }, "조선 후기 사회 변동", 1, mono);
+    expect(auto.justifyWidth).toBe(Math.max(...auto.lines.map((l) => mono(l, 10))));
+    // 다른 맞춤은 양쪽 맞춤 폭이 없다
+    expect(layoutBox({ id: "b", x: 0, y: 0, text: "가", size: 10, color: "#000" }, "가", 1, mono).justifyWidth).toBeUndefined();
+  });
+
+  it("글자 크기에 맞춘 상자 높이도 이어 쓰기로 잰다", () => {
+    const box: TextBox = { id: "b", x: 0, y: 0, text: "", size: 10, color: "#000", w: 0.0722, h: 0.01, align: "justify" };
+    const h = heightForSize(box, "조선 후기 사회 변동", 10, 1, mono);
+    expect(h * 1000 * 0.97).toBeCloseTo(2 * 10 * LINE_HEIGHT, 0);
   });
 });

@@ -9,6 +9,7 @@ import type { ArrowHead } from "../ink/types";
 import { HeadIcon } from "../ui/HeadIcon";
 import {
   AlignCenter,
+  AlignJustify,
   AlignLeft,
   AlignRight,
   AlignVerticalJustifyCenter,
@@ -51,7 +52,7 @@ import { BOX_FONTS, boxTextStyle, type BoxFormat } from "../doc/boxFonts";
 import { RICH_BG_COLORS, RICH_COLORS } from "../doc/swatches";
 import { ColorGrid } from "../ui/ColorGrid";
 import { BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling } from "../doc/boxes";
-import { layoutBox, LINE_HEIGHT } from "../doc/textLayout";
+import { justifySpacing, layoutBox, leadLength, LINE_HEIGHT } from "../doc/textLayout";
 import { colorOfRange, lineSegments, segmentsOf, spansOf, type TextSeg } from "../doc/textSpans";
 import { frameAt, typedLines, typingPlan } from "../doc/typing";
 import type { BoxAnim, BoxArrow, BoxBorder, BoxEmphasis, BoxLink, Page, Sticker, TextBox, TextSpan } from "../doc/types";
@@ -970,7 +971,8 @@ export function BoxLayer(props: Props) {
         const selected = selectedId === b.id && editMode && !b.locked;
         const lockedHere = editMode && !!b.locked;
         // 줄은 직접 나눈다 (썸네일과 같은 결과). 크기가 정해진 상자는 글자 크기도 상자에 맞춘다
-        const layout = layoutBox({ ...live, x: pos.x }, editing ? b.text || label : label, heightRatio, measureFor(b));
+        const measure = measureFor(b);
+        const layout = layoutBox({ ...live, x: pos.x }, editing ? b.text || label : label, heightRatio, measure);
         const fontSize = (layout.size * size.width) / 1000;
         const rect = rects.get(b.id)!;
         const note = noteOf(b.anim);
@@ -1275,16 +1277,22 @@ export function BoxLayer(props: Props) {
             ) : (
               <span className="text-box-text">
                 {layout.lines.map((line, i) => {
-                  const shown = line ? (segs ? <Segs segs={segs[i]} /> : line) : "\u00a0";
+                  // 기본 맞춤 (v0.66): 문단 마지막 줄이 아니면 띄어쓰기(없으면 글자 사이)를 늘려 양쪽을 맞춘다. 들여쓰기는 그대로
+                  const sp = layout.justifyWidth != null && line ? justifySpacing(line, measure(line, layout.size), layout.justifyWidth, layout.ends[i]) : null;
+                  const spread = !!sp && (sp.word > 0 || sp.letter > 0);
+                  const shown = line ? (spread ? <JustifiedLine line={line} segs={segs?.[i]} /> : segs ? <Segs segs={segs[i]} /> : line) : "\u00a0";
+                  const k = size.width / 1000;
+                  // letter-spacing은 마지막 글자 뒤에도 붙어서 그만큼 오른쪽 여백을 줄여 둔다
+                  const lineStyle = spread ? { wordSpacing: sp!.word * k, letterSpacing: sp!.letter * k, marginRight: -sp!.letter * k } : undefined;
                   return b.anim?.emphasis === "highlight" ? (
                     // 형광펜 강조: 줄마다 글 너비만큼 칠한다 (줄마다 조금씩 늦게)
-                    <span key={i} className="tb-line">
+                    <span key={i} className="tb-line" style={lineStyle}>
                       <span className="tb-ink" style={{ "--i": i } as CSSProperties}>
                         {shown}
                       </span>
                     </span>
                   ) : (
-                    <span key={i} className="tb-line">
+                    <span key={i} className="tb-line" style={lineStyle}>
                       {shown}
                     </span>
                   );
@@ -1640,17 +1648,22 @@ function BoxToolbar({
               <Underline size={16} />
             </button>
             <span className="box-sep" />
+            {/* 기본 맞춤 (v0.66): 양쪽 맞춤 + 한글은 줄 끝까지 이어 쓰기. 새 상자는 이것으로 시작 (왼쪽을 고르면 다음 새 상자도 왼쪽) */}
             {(
               [
-                [undefined, "왼쪽 맞춤", <AlignLeft key="l" size={16} />],
+                ["justify", "기본 맞춤", <AlignJustify key="j" size={16} />],
+                ["left", "왼쪽 맞춤", <AlignLeft key="l" size={16} />],
                 ["center", "가운데 맞춤", <AlignCenter key="c" size={16} />],
                 ["right", "오른쪽 맞춤", <AlignRight key="r" size={16} />],
               ] as const
-            ).map(([v, label, icon]) => (
-              <button key={label} role="radio" aria-checked={box.align === v} aria-label={label} className={box.align === v ? "on" : undefined} onClick={() => onFormat({ align: v })}>
-                {icon}
-              </button>
-            ))}
+            ).map(([v, label, icon]) => {
+              const on = (box.align ?? "left") === v;
+              return (
+                <button key={label} role="radio" aria-checked={on} aria-label={label} title={label} className={on ? "on" : undefined} onClick={() => onFormat({ align: v })}>
+                  {icon}
+                </button>
+              );
+            })}
           </div>
           {/* 세로 맞춤 (v0.29): 크기가 정해진 상자에서 위·가운데(기본)·아래. 크기가 안 정해진 상자는 글에 꼭 맞아 차이가 없음 */}
           <div className="box-format-row" role="radiogroup" aria-label="세로 맞춤">
@@ -1920,6 +1933,30 @@ function TypedText({ lines, segs, delay, onDone }: { lines: string[]; segs: Text
 }
 
 /** 색 조각들 (색이 없는 조각은 상자 글자색) */
+/** 양쪽 맞춤 줄 (v0.66): 줄 앞 공백(들여쓰기)은 늘이지 않게 따로 감싼다 */
+function JustifiedLine({ line, segs }: { line: string; segs?: TextSeg[] }) {
+  const lead = leadLength(line);
+  const all = segs ?? [{ text: line }];
+  if (!lead) return <Segs segs={all} />;
+  const head: TextSeg[] = [];
+  const tail: TextSeg[] = [];
+  let at = 0;
+  for (const g of all) {
+    const cut = Math.max(0, Math.min(g.text.length, lead - at));
+    if (cut > 0) head.push({ ...g, text: g.text.slice(0, cut) });
+    if (cut < g.text.length) tail.push({ ...g, text: g.text.slice(cut) });
+    at += g.text.length;
+  }
+  return (
+    <>
+      <span style={{ wordSpacing: 0, letterSpacing: 0 }}>
+        <Segs segs={head} />
+      </span>
+      <Segs segs={tail} />
+    </>
+  );
+}
+
 function Segs({ segs }: { segs: TextSeg[] }) {
   return (
     <>

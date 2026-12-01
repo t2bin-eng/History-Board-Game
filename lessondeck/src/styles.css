@@ -2253,7 +2253,7 @@ button.doc-title:hover {
   white-space: pre;
 }
 
-/* 서식 (v0.25): 밑줄, 가운데·오른쪽 맞춤 (크기가 정해진 상자는 상자 폭 안에서) */
+/* 서식 (v0.25): 밑줄, 가운데·오른쪽 맞춤 (크기가 정해진 상자는 상자 폭 안에서). 기본 맞춤(v0.66, 양쪽)은 줄마다 word-spacing·letter-spacing을 직접 준다 */
 .text-box.underline .tb-line {
   text-decoration: underline;
   text-decoration-thickness: 0.07em;
@@ -2261,7 +2261,8 @@ button.doc-title:hover {
 }
 
 .text-box.align-center .text-box-text,
-.text-box.align-right .text-box-text {
+.text-box.align-right .text-box-text,
+.text-box.align-justify .text-box-text {
   flex: 1 1 auto;
 }
 

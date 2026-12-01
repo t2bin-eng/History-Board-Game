@@ -148,7 +148,7 @@ import { TemplatePicker } from "./ui/TemplatePicker";
 import { templateLabel } from "./doc/templates";
 import { followDetour, stepSkipping, type Detour } from "./doc/detours";
 import { addArrow, dropArrowsOf, flipArrow, moveArrowEnd, patchArrow, removeArrow, type ArrowTarget } from "./doc/arrows";
-import { cleanFormat, type BoxFormat } from "./doc/boxFonts";
+import { cleanToolFormat, newBoxFormat, type BoxFormat } from "./doc/boxFonts";
 import { josa } from "./lib/josa";
 import { art } from "./ui/art";
 import { useTheme } from "./lib/theme";
@@ -1590,7 +1590,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       color: textColor,
       ...(boxBg ? { bg: boxBg } : {}),
       ...(boxBorderStyle ? { border: boxBorderStyle } : {}),
-      ...boxFormat,
+      ...newBoxFormat(boxFormat),
     };
     setDoc((d) => ({ ...d, pages: addBox(d.pages, currentPage.id, box) }));
     setSelectedBox(box.id);
@@ -1631,7 +1631,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   /** 서식 (v0.25): 글꼴·굵게·기울임·밑줄·줄 맞춤·세로 맞춤. 다음 새 상자에도 쓴다 */
   const formatTextBox = (id: string, patch: BoxFormat) => {
-    setBoxFormat((f) => cleanFormat({ ...f, ...patch }));
+    setBoxFormat((f) => cleanToolFormat({ ...f, ...patch }));
     editBoxes(id, (pages, pageId) => formatBox(pages, pageId, id, patch));
   };
 
@@ -1703,7 +1703,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (!currentPage) return;
     const trimmed = text.trim().slice(0, 2000);
     if (!trimmed) return;
-    const box = { ...textToBox(trimmed, textColor, undefined, boxBg), ...boxFormat };
+    const box = { ...textToBox(trimmed, textColor, undefined, boxBg), ...newBoxFormat(boxFormat) };
     const clip: BoxClip = { docId: docRef.current.id, boxes: [box], labels: [trimmed] };
     pasteClip(clip, at);
   };
@@ -1991,7 +1991,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       addLink(index, trimmed, "url");
       return;
     }
-    const page = { ...blankPage(index), boxes: [{ ...textToBox(trimmed, textColor, { x: 0.06, y: 0.05 }, boxBg), ...boxFormat }] };
+    const page = { ...blankPage(index), boxes: [{ ...textToBox(trimmed, textColor, { x: 0.06, y: 0.05 }, boxBg), ...newBoxFormat(boxFormat) }] };
     addAssetAndPages(null, index, [page]);
     showToast("복사한 글로 새 페이지를 만들었습니다");
   };

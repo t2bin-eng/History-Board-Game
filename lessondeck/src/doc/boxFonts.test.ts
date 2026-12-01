@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOX_FONT, BOX_FONTS, boxTextStyle, canvasFont, cleanFormat, formatOf } from "./boxFonts";
+import { BOX_FONT, BOX_FONTS, boxTextStyle, canvasFont, cleanFormat, cleanToolFormat, formatOf, newBoxFormat } from "./boxFonts";
 import { BOX_SIZES, formatBox, stepBoxSize } from "./boxes";
 import { layoutBox } from "./textLayout";
 import type { Page, TextBox } from "./types";
@@ -27,7 +27,27 @@ describe("글상자 서식 (v0.25)", () => {
     expect("font" in b || "bold" in b || "align" in b).toBe(false);
     expect(formatOf(b)).toEqual({ underline: true });
     // 이상한 값은 버림
-    expect(cleanFormat({ font: "comic" as never, align: "justify" as never })).toEqual({});
+    expect(cleanFormat({ font: "comic" as never, align: "middle" as never })).toEqual({});
+  });
+
+  it("기본 맞춤 (v0.66): 상자에 justify로 남고, 왼쪽을 고르면 상자에서는 빠진다(0.65까지의 왼쪽과 같은 상자)", () => {
+    let pages = formatBox([page(box())], "p1", "b1", { align: "justify" });
+    expect(pages[0].boxes![0].align).toBe("justify");
+    pages = formatBox(pages, "p1", "b1", { align: "left" });
+    expect("align" in pages[0].boxes![0]).toBe(false);
+    // 다른 서식만 바꾸면 줄 맞춤은 그대로
+    pages = formatBox(formatBox(pages, "p1", "b1", { align: "right" }), "p1", "b1", { bold: true });
+    expect(pages[0].boxes![0]).toMatchObject({ align: "right", bold: true });
+  });
+
+  it("새 글상자 서식 (v0.66): 줄 맞춤을 고른 적 없으면 기본 맞춤, 왼쪽을 골랐으면 왼쪽(뺌)", () => {
+    expect(newBoxFormat({})).toEqual({ align: "justify" });
+    expect(newBoxFormat({ bold: true })).toEqual({ bold: true, align: "justify" });
+    expect(newBoxFormat({ align: "left", italic: true })).toEqual({ italic: true });
+    expect(newBoxFormat({ align: "center" })).toEqual({ align: "center" });
+    // 문서의 새 글상자 서식에는 왼쪽을 고른 것도 남는다
+    expect(cleanToolFormat({ align: "left", bold: false })).toEqual({ align: "left" });
+    expect(cleanToolFormat({ align: undefined })).toEqual({});
   });
 
   it("글자 크기 단계: 16~96, 가장 가까운 단계에서 한 칸", () => {

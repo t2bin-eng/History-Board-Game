@@ -50,17 +50,34 @@ export function canvasFont(style: BoxTextStyle, px: number): string {
   return `${style.prefix} ${px}px ${style.family}`;
 }
 
-/** 서식 바꾸기 값 (꺼진 것은 undefined → 저장할 때 뺀다) */
-export type BoxFormat = Partial<Pick<TextBox, "font" | "bold" | "italic" | "underline" | "align" | "valign">>;
+/**
+ * 서식 바꾸기 값 (꺼진 것은 undefined → 저장할 때 뺀다). align "left" (v0.66): 왼쪽을 고름 — 상자에는 빼서(없으면 왼쪽) 적고,
+ * 문서의 새 글상자 서식에는 그대로 적어 새 상자가 기본 맞춤(justify)이 아니라 왼쪽이 되게
+ */
+export type BoxFormat = Partial<Pick<TextBox, "font" | "bold" | "italic" | "underline" | "valign">> & { align?: TextBox["align"] | "left" };
 
 /** 서식 값 다듬기: 기본값(기본 글꼴·끔·왼쪽)은 빼서 0.24까지와 같은 상자로 */
 export function cleanFormat<T extends BoxFormat>(box: T): T {
   const out = { ...box };
   if (!out.font || !BOX_FONTS.some((f) => f.id === out.font)) delete out.font;
   for (const k of ["bold", "italic", "underline"] as const) if (!out[k]) delete out[k];
-  if (out.align !== "center" && out.align !== "right") delete out.align;
+  if (out.align !== "center" && out.align !== "right" && out.align !== "justify") delete out.align;
   if (out.valign !== "top" && out.valign !== "bottom") delete out.valign;
   return out;
+}
+
+/** 문서의 새 글상자 서식 다듬기 (v0.66): 상자와 같되 왼쪽을 고른 것("left")도 남긴다 */
+export function cleanToolFormat(f: BoxFormat): BoxFormat {
+  const out = cleanFormat(f);
+  if (f.align === "left") out.align = "left";
+  return out;
+}
+
+/** 새 글상자에 쓸 서식 (v0.66): 문서의 새 글상자 서식에 줄 맞춤이 없으면 기본 맞춤(justify), 왼쪽을 골랐으면 왼쪽(뺌) */
+export function newBoxFormat(f: BoxFormat): Partial<Pick<TextBox, "font" | "bold" | "italic" | "underline" | "align" | "valign">> {
+  const { align, ...rest } = cleanToolFormat(f);
+  const a = align === "left" ? undefined : (align ?? "justify");
+  return { ...rest, ...(a ? { align: a } : {}) };
 }
 
 /** 상자에서 서식만 (다음 새 상자에 쓰려고) */
