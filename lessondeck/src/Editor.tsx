@@ -73,7 +73,7 @@ import {
   stepBoxSize,
   type BoxClip,
 } from "./doc/boxes";
-import { getClip, setClip, type AppClip, type InkClip, type PageClip, type StickerClip } from "./doc/clipboard";
+import { clipCopiedAt, getClip, setClip, systemIsNewer, type AppClip, type InkClip, type PageClip, type StickerClip } from "./doc/clipboard";
 import { newVeil } from "./doc/boxAnim";
 import { pageAssetIds, pdfPagesUsed, planPaste } from "./doc/pageClip";
 import {
@@ -173,7 +173,7 @@ import { RecordBar, RecordingsPanel } from "./ui/RecordingPanel";
 import { defaultTools, makeTools, saveLastTools, sameTools } from "./doc/docTools";
 import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
 import { PdfExportDialog, type PdfChoice } from "./ui/DocDialogs";
-import { readSystemClipboard, type SystemClip } from "./lib/systemClipboard";
+import { readSystemClipboard, systemClipStamp, type SystemClip } from "./lib/systemClipboard";
 import { exportProject, PROJECT_EXT } from "./store/projectFile";
 import { AddPageMenu, type LinkKind } from "./ui/AddPageMenu";
 import { onBackPress } from "./lib/nativeShell";
@@ -193,7 +193,8 @@ import { StickerEditor } from "./view/StickerEditor";
 import { shownBox } from "./view/stickerGeometry";
 import { StickerLayer } from "./view/StickerLayer";
 import { SPOTLIGHT_SIZES } from "./view/Spotlight";
-import { PopupLayer } from "./view/PopupLayer";
+import { PopupLayer, type PopupInk } from "./view/PopupLayer";
+import { InkCanvas } from "./ink/InkCanvas";
 import { fittedSize, measureFor } from "./view/textMeasure";
 import { heightForSize } from "./doc/textLayout";
 
@@ -1949,19 +1950,29 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   // ── 다른 앱에서 복사한 것 (SPEC 5장): 앱 안 클립보드와 둘 중 나중에 복사한 쪽 ──────────
   /** 앱 안 클립보드에 담은 뒤 앱을 떠났거나 입력칸에서 복사했으면(또는 앱 안 클립보드가 비었으면) 기기 클립보드 먼저 */
   const preferSystem = () => !getClip() || leaveSeq.current > clipSeq.current;
+  /**
+   * 붙일 때 기기 클립보드를 먼저 읽을지 (v0.64): 위에 더해 안드로이드 앱은 기기 클립보드에 담긴 시각으로 — 앱 안에서 S펜으로
+   * 캡처해 복사한 것(앱을 떠나지 않음)도 앱 안 클립보드보다 나중이면 그것을 붙인다
+   */
+  const systemFirst = async () => preferSystem() || !!systemIsNewer(await systemClipStamp(), clipCopiedAt());
+  /** 기기 클립보드 글이 앱 안에서 복사한 상자의 글자 그대로면(복사할 때 함께 쓴 것) 상자를 붙인다 */
+  const ownBoxText = (text: string) => {
+    const c = getClip();
+    return c?.kind === "boxes" && text === c.clip.labels.join("\n");
+  };
 
   const nothingToPaste = (sys: SystemClip) =>
     showToast(sys.kind === "denied" ? sys.message : "붙여넣을 것이 없습니다. 다른 앱에서 그림·링크·글을 복사해 오세요");
 
   /** 페이지 안에 붙이기: 그림 → 스티커, 웹 주소 → 링크 상자, 글 → 글상자 */
   const pasteHere = async (at?: { x: number; y: number }) => {
-    if (!preferSystem()) {
+    if (!(await systemFirst())) {
       pasteAny(at);
       return;
     }
     const sys = await readSystemClipboard();
     if (sys.kind === "image") await insertStickers([sys.file], at);
-    else if (sys.kind === "text") pasteText(sys.text, at);
+    else if (sys.kind === "text" && !ownBoxText(sys.text)) pasteText(sys.text, at);
     else if (getClip()) pasteAny(at);
     else nothingToPaste(sys);
   };
@@ -2012,19 +2023,61 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 페이지 바에서 붙이기: 새 페이지로 (그림 → 이미지 페이지, 링크 → 웹 주소·유튜브 페이지, 글 → 글상자 페이지) */
   const pasteAsNewPage = async (index: number) => {
     const app = getClip();
-    if (app && !preferSystem()) {
+    if (app && !(await systemFirst())) {
       await pasteClipAsPages(app, index);
       return;
     }
     const sys = await readSystemClipboard();
     if (sys.kind === "image") await insertMedia([sys.file], index);
-    else if (sys.kind === "text") newPageFromText(index, sys.text);
+    else if (sys.kind === "text" && !ownBoxText(sys.text)) newPageFromText(index, sys.text);
     else if (app) await pasteClipAsPages(app, index);
     else nothingToPaste(sys);
   };
 
   /** 메뉴 이름: 무엇을 붙일지 (기기 클립보드는 읽기 전에는 모르므로 "복사한 그림·링크·글") */
   /** 메뉴 이름은 짧게 (무엇을 붙일지는 붙이고 나서 보인다). 페이지 안에서 복사한 페이지는 지금 페이지 뒤에 */
+  // ── 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서"): 펜 바의 지금 펜·지우개 그대로, 굵기는 페이지에서 보이던 만큼 ──
+  const popupInkTool = tool !== "lasso";
+  const popupInk: PopupInk = {
+    pen: popupInkTool,
+    finger: popupInkTool && fingerDraw,
+    onChange: (id, strokes) => {
+      const st = docRef.current.pages.flatMap((p) => p.stickers ?? []).find((x) => x.id === id);
+      if (!st) return;
+      const { ink: _old, ...rest } = st;
+      void _old;
+      editSticker(id, (pages, pageId) => replaceSticker(pages, pageId, strokes.length ? { ...rest, ink: strokes } : rest));
+    },
+    render: ({ strokes, page: p, zoom: z, scale, onCommit }) => (
+      <InkCanvas
+        key={lowLatency ? "ll" : "std"}
+        page={p}
+        zoom={z}
+        strokes={strokes}
+        tool={tool}
+        color={activePreset.color}
+        width={activePreset.width * scale}
+        eraserSize={eraserSize * scale}
+        eraserTarget={eraserTarget}
+        eraserMode={eraserMode}
+        straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
+        fixedWidth={activePreset.tool === "pen" && !!activePreset.fixedWidth}
+        nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
+        opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
+        stabilize={stabilize}
+        penButton={penButton}
+        buttonHighlighter={buttonHighlighter ? { ...buttonHighlighter, width: buttonHighlighter.width * scale } : undefined}
+        fingerDraw={fingerDraw}
+        lowLatency={lowLatency}
+        straighten={straighten}
+        beautify={beautify}
+        active={popupInkTool}
+        onCommit={onCommit}
+        shapeTool={shapeTool}
+      />
+    ),
+  };
+
   const pasteHereLabel = (): string => (!aiMode && !preferSystem() && getClip()?.kind === "pages" ? "페이지 붙여넣기" : "붙여넣기");
 
   // 길게 누르기(펜·손가락)·오른쪽 클릭: 글상자 위면 상자 메뉴, 아니면 페이지 메뉴
@@ -2643,6 +2696,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     pasteClip,
     pasteText,
     pasteAny,
+    pasteHere,
     copySticker,
     insertStickers,
     selectedBox,
@@ -2658,6 +2712,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     pasteClip,
     pasteText,
     pasteAny,
+    pasteHere,
     copySticker,
     insertStickers,
     selectedBox,
@@ -2701,6 +2756,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
       if (images.length) {
         void c.insertStickers(images);
+        e.preventDefault();
+        return;
+      }
+      // 안드로이드 앱 (v0.64): 웹뷰의 paste 이벤트에는 S펜 캡처 같은 그림(content URI)이 오지 않는다 — 네이티브로 읽는 붙여넣기와 같게
+      if (isNativeApp) {
+        void c.pasteHere();
         e.preventDefault();
         return;
       }
@@ -2947,6 +3008,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   interactive={current && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom}
                   onMoveIcon={(id, x, y) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { x, y }))}
                   connectFrom={current ? connectFrom : null}
+                  ink={current ? popupInk : undefined}
                 />
                 {current && (() => {
                   const sticker = stickersOf(page).find((s) => s.id === selectedSticker);
@@ -3535,7 +3597,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             level: stabilize,
             onChange: (l) => {
               setStabilize(l);
-              showToast(`손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === l)?.label}${l > 2 ? " — 선이 매끈해지지만 작은 글씨는 조금 둥글어집니다" : ""}`);
+              showToast(
+                `손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === l)?.label}${l === 0 ? " — 쓴 그대로 그립니다 (떨림도 그대로)" : l > 2 ? " — 떨림이 더 줄지만 작은 글씨의 꺾인 곳은 조금 둥글어집니다" : ""}`,
+              );
             },
           }}
           penButton={{ action: penButton, onChange: (a) => {

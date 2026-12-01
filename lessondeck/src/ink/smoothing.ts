@@ -24,14 +24,18 @@ const CORNER_REACH_PX = 4;
 
 // ── 손떨림 보정 세기 (v0.42, SPEC 5장 "손떨림 보정 세기"·`lessondeck.stabilize`) ──
 
-export type StabilizeLevel = 1 | 2 | 3 | 4;
+export type StabilizeLevel = 0 | 1 | 2 | 3 | 4;
 export const STABILIZE_KEY = "lessondeck.stabilize";
-/** 세기마다 떨림 거르기 거리(화면 px)와 다듬는 폭(앞뒤 점 수). 보통(2)은 0.32~0.41과 같다 */
-export const STABILIZE_LEVELS: readonly { id: StabilizeLevel; label: string; tol: number; radius: number }[] = [
-  { id: 1, label: "약하게", tol: 0.6, radius: 1 },
-  { id: 2, label: "보통", tol: JITTER_PX, radius: POS_RADIUS },
-  { id: 3, label: "강하게", tol: 1.5, radius: 4 },
-  { id: 4, label: "최대", tol: 2, radius: 7 },
+/**
+ * 세기마다 떨림 거르기 거리(화면 px), 옛 앱이 쓰는 다듬는 폭(앞뒤 점 수, `smoothR`), 획 길이로 다듬는 폭(화면 px, v0.64 `smoothSigma`).
+ * 끄기(0, v0.64)는 거의 쓴 그대로 — 같은 자리에 겹친 점만 버리고 다듬지 않는다
+ */
+export const STABILIZE_LEVELS: readonly { id: StabilizeLevel; label: string; tol: number; radius: number; sigma: number }[] = [
+  { id: 0, label: "끄기", tol: 0.25, radius: 1, sigma: 0 },
+  { id: 1, label: "약하게", tol: 0.6, radius: 1, sigma: 0.6 },
+  { id: 2, label: "보통", tol: JITTER_PX, radius: POS_RADIUS, sigma: 1.7 },
+  { id: 3, label: "강하게", tol: 1.5, radius: 4, sigma: 3.6 },
+  { id: 4, label: "최대", tol: 2, radius: 7, sigma: 7 },
 ];
 
 export function stabilizeOf(level: StabilizeLevel | undefined) {
@@ -40,7 +44,8 @@ export function stabilizeOf(level: StabilizeLevel | undefined) {
 
 export function loadStabilize(): StabilizeLevel {
   try {
-    const n = Number(localStorage.getItem(STABILIZE_KEY));
+    const raw = localStorage.getItem(STABILIZE_KEY);
+    const n = raw === null || raw.trim() === "" ? NaN : Number(raw);
     return STABILIZE_LEVELS.some((l) => l.id === n) ? (n as StabilizeLevel) : 2;
   } catch {
     return 2;
@@ -58,6 +63,21 @@ export function saveStabilize(level: StabilizeLevel) {
 /** 획에 붙은 다듬는 폭 (없거나 이상하면 보통) */
 export function strokeSmoothRadius(smoothR: unknown): number {
   return typeof smoothR === "number" && Number.isInteger(smoothR) && smoothR >= 1 && smoothR <= 8 ? smoothR : POS_RADIUS;
+}
+
+/**
+ * 펜을 댈 때 획에 붙일 획 길이 다듬는 폭 (v0.64, 페이지 단위 — 페이지 너비 1000): 세기의 화면 px 폭을 지금 화면에 보이는
+ * 페이지 너비(px, 확대 포함)로 나눈다. 확대해서 쓴 글씨도 화면에서 보던 만큼만 다듬는다
+ */
+export function strokeSigmaUnits(level: StabilizeLevel | undefined, pageWidthOnScreen: number): number {
+  const sigma = stabilizeOf(level).sigma;
+  if (!sigma || !(pageWidthOnScreen > 0)) return 0;
+  return Math.round((sigma * 1000 * 1000) / pageWidthOnScreen) / 1000;
+}
+
+/** 획의 획 길이 다듬는 폭 (페이지 단위). 없거나 이상하면 null — 0.63까지처럼 점 수로 다듬는다 */
+export function strokeSmoothSigma(smoothSigma: unknown): number | null {
+  return typeof smoothSigma === "number" && Number.isFinite(smoothSigma) && smoothSigma >= 0 && smoothSigma <= 50 ? smoothSigma : null;
 }
 
 interface Pt {
@@ -173,6 +193,77 @@ export function smoothPoints(pts: InkPoint[], posRadius = POS_RADIUS, pressureRa
     out[i] = [sx / sw, sy / sw, smoothValue(pts, i, Math.min(pressureRadius, i, n - 1 - i))];
   }
   return out;
+}
+
+/**
+ * 획 길이(px) 위에서 점 자리를 다듬는다 (v0.64, SPEC 5장 "획 길이로 다듬기"). 페이지 px 점, 새 배열.
+ * - 가우스 무게(σ = sigmaPx)를 획 길이로 매긴다: 촘촘한 점(천천히 쓴 곳의 떨림)은 고르게 섞고, 몇 px 떨어진 듬성한 점(빠르게 쓴
+ *   곡선)은 섞지 않는다 — 점 수로 다듬으면(smoothPoints) 듬성한 괄호의 굽은 곳이 납작해졌다. 점마다 무게에 그 점이 맡은 길이를 곱한다.
+ * - 처음·끝 점과 크게 꺾인 모서리는 그대로. 다듬는 창은 끝·모서리까지 남은 길이만큼만, 양쪽 같게(쓰는 동안 앞쪽 점은 바뀌지 않는다)
+ * - 휜 정도 되살리기: 한 번 다듬은 Q를 한 번 더 다듬은 R과 견주어 2Q − R — 곡선이 안쪽으로 당겨진 만큼(≈ σ²/2R)을 되돌린다.
+ *   짧은 흔들림은 Q에서 이미 거의 사라져 되살아나지 않는다(주파수 응답 g(2 − g) ≤ 1)
+ * 필압은 pressureRadius > 0이면 앞뒤 점 수로 (캘리그래피 펜)
+ */
+export function smoothAlong(pts: InkPoint[], sigmaPx: number, pressureRadius = 0): InkPoint[] {
+  const n = pts.length;
+  if (n < 3) return pts.slice();
+  const pressure = (i: number) => (pressureRadius > 0 ? smoothValue(pts, i, Math.min(pressureRadius, i, n - 1 - i)) : pts[i][2]);
+  if (!(sigmaPx > 0)) return pts.map((p, i): InkPoint => [p[0], p[1], pressure(i)]);
+  const corner: boolean[] = new Array(n).fill(false);
+  for (let i = 1; i < n - 1; i++) corner[i] = turnDeg(pts, i, CORNER_REACH_PX) > CORNER_DEG;
+  const s: number[] = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  // 점이 맡은 길이: 앞뒤 이웃까지 거리의 절반씩 (아주 가까운 점도 0은 아니게)
+  const share = s.map((_, i) => Math.max(1e-6, ((i < n - 1 ? s[i + 1] : s[i]) - (i > 0 ? s[i - 1] : s[i])) / 2));
+  // 점마다 섞을 이웃과 무게 (두 번 다듬기에 같이 쓴다)
+  const from: number[] = new Array(n);
+  const weights: number[][] = new Array(n);
+  let prevCorner = 0;
+  const nextCorner: number[] = new Array(n);
+  let c = n - 1;
+  for (let i = n - 1; i >= 0; i--) {
+    if (corner[i]) c = i;
+    nextCorner[i] = c;
+  }
+  for (let i = 0; i < n; i++) {
+    if (corner[i]) prevCorner = i;
+    const h = corner[i] ? 0 : Math.min(3 * sigmaPx, s[i] - s[prevCorner], s[nextCorner[i]] - s[i]);
+    if (h <= 1e-6) {
+      from[i] = i;
+      weights[i] = [1];
+      continue;
+    }
+    const sg = Math.min(sigmaPx, h / 2);
+    let a = i;
+    while (a > 0 && s[i] - s[a - 1] <= h) a--;
+    let b = i;
+    while (b < n - 1 && s[b + 1] - s[i] <= h) b++;
+    const w: number[] = [];
+    for (let j = a; j <= b; j++) {
+      const d = s[j] - s[i];
+      w.push(Math.exp(-(d * d) / (2 * sg * sg)) * share[j]);
+    }
+    from[i] = a;
+    weights[i] = w;
+  }
+  const pass = (src: [number, number][]): [number, number][] =>
+    src.map((_, i) => {
+      const w = weights[i];
+      if (w.length === 1) return src[i];
+      let sx = 0;
+      let sy = 0;
+      let sw = 0;
+      for (let k = 0; k < w.length; k++) {
+        const q = src[from[i] + k];
+        sx += q[0] * w[k];
+        sy += q[1] * w[k];
+        sw += w[k];
+      }
+      return [sx / sw, sy / sw];
+    });
+  const q = pass(pts.map((p): [number, number] => [p[0], p[1]]));
+  const r = pass(q);
+  return pts.map((p, i): InkPoint => (weights[i].length === 1 ? [p[0], p[1], pressure(i)] : [2 * q[i][0] - r[i][0], 2 * q[i][1] - r[i][1], pressure(i)]));
 }
 
 /** i번 점의 필압을 앞뒤 k점과 삼각형 무게로 */

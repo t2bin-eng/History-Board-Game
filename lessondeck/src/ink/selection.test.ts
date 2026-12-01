@@ -120,6 +120,13 @@ describe("틀과 변환", () => {
     expect(t.points[3][2]).toBe(0.5);
   });
 
+  it("획 길이로 다듬는 폭(v0.64)도 굵기와 같은 비율로, 없으면 그대로 없음", () => {
+    const s = line("a", 100, 200, 300, 200, { smooth: 2, smoothSigma: 1.5 });
+    const m = frameAffine({ cx: 200, cy: 200, w: 200, h: 100, rot: 0 }, { cx: 200, cy: 200, w: 300, h: 150, rot: 0 });
+    expect(transformStrokes([s], m, page)[0].smoothSigma).toBe(2.25);
+    expect("smoothSigma" in transformStrokes([line("b", 100, 200, 300, 200)], m, page)[0]).toBe(false);
+  });
+
   it("90° 돌리기: 가로선이 세로선", () => {
     const s = line("a", 100, 200, 300, 200);
     const f0: SelFrame = { cx: 200, cy: 200, w: 220, h: 20, rot: 0 };

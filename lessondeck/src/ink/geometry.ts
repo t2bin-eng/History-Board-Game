@@ -1,6 +1,6 @@
 import { getStroke, getStrokeOutlinePoints, getStrokePoints, type StrokeOptions } from "perfect-freehand";
 import { hasShape, shapeDistance, shapeStrokePath } from "./shapes";
-import { SMOOTH_V2, smoothPoints, strokeSmoothRadius } from "./smoothing";
+import { SMOOTH_V2, smoothAlong, smoothPoints, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
 import { PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
 import { PAGE_UNITS, type InkPoint, type InkTool, type PenNib, type Stroke } from "./types";
 
@@ -113,7 +113,8 @@ function calligraphyStrokePath(stroke: Stroke, page: PageSize, extra: InkPoint[]
   let pts = toPagePx(extra.length ? stroke.points.concat(extra) : stroke.points, page);
   if (smoothed) {
     const r = strokeSmoothRadius(stroke.smoothR);
-    pts = smoothPoints(pts, r, Math.max(3, r));
+    const sigma = strokeSmoothSigma(stroke.smoothSigma);
+    pts = sigma === null ? smoothPoints(pts, r, Math.max(3, r)) : smoothAlong(pts, unitsToPx(sigma, page), Math.max(3, r));
   }
   return calligraphyPath(pts, unitsToPx(stroke.width, page) * CALLIGRAPHY_NIB, !!stroke.fixedWidth || !!stroke.simulatePressure);
 }
@@ -125,12 +126,17 @@ export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra
   // v0.32 획: 앞뒤 점으로 다듬는다 (끝 점은 그대로 — 쓰는 동안 끝 몇 점만 다시 다듬어짐)
   // 손떨림 보정 세기 (v0.42): 획에 붙은 다듬는 폭 (없으면 2)
   // 필압은 점 번호가 아니라 획 길이 위에서 다듬는다 (v0.61.1, 아래 strokeWidth)
-  if (smoothed) pts = smoothPoints(pts, strokeSmoothRadius(stroke.smoothR), 0);
+  // 획 길이로 다듬기 (v0.64): smoothSigma가 있는 획은 거리로 다듬고 휜 정도를 되살린다 — 듬성한 점의 곡선이 납작해지지 않게
+  const sigma = smoothed ? strokeSmoothSigma(stroke.smoothSigma) : null;
+  if (sigma !== null) pts = smoothAlong(pts, unitsToPx(sigma, page), 0);
+  else if (smoothed) pts = smoothPoints(pts, strokeSmoothRadius(stroke.smoothR), 0);
   const sizePx = unitsToPx(stroke.width, page);
   const nib = stroke.tool === "pen" ? stroke.nib : undefined;
   let lengthPx = 0;
   if (nib === "fountain") for (let i = 1; i < pts.length; i++) lengthPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const opts = strokeOptions(stroke.tool, sizePx, !!stroke.simulatePressure, last, smoothed, !!stroke.fixedWidth, nib, lengthPx);
+  // 이미 다듬은 점: 펜 끝을 늦게 따라가지 않게 (듬성한 점에서 곡선 안쪽으로 깎였다)
+  if (sigma !== null) opts.streamline = 0;
   if (smoothed) pts = settleWidth(pts, opts);
   // v0.32 획(떨림을 이미 거름)은 처음 굵기(size px)만큼의 점을 버리지 않는다 (v0.37): perfect-freehand는 획 처음 size px 안의 점을
   // 건너뛰어 펜을 댈 때의 떨림을 숨기는데, 작은 글씨에서는 ㅐ·ㅔ의 짧은 삐침이나 ㅇ의 시작이 깎여 사라졌다

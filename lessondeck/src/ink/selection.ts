@@ -183,7 +183,9 @@ export function transformStrokes(strokes: Stroke[], m: Affine, from: PageSize, t
       const [nx, ny] = applyAffine(m, x * from.width, y * from.height);
       return [round5(nx / to.width), round5(ny / to.height), p];
     });
-    return { ...s, width, points };
+    // 획 길이로 다듬는 폭 (v0.64, 페이지 단위)도 굵기와 같은 비율로 — 키운 획이 같은 모양으로
+    const sigma = typeof s.smoothSigma === "number" ? { smoothSigma: Math.round(((s.smoothSigma * k * from.width) / to.width) * 1000) / 1000 } : {};
+    return { ...s, width, points, ...sigma };
   });
 }
 

@@ -1,4 +1,5 @@
 import { registerPlugin } from "@capacitor/core";
+import { pushLog } from "./debugStore";
 import { isNativeApp } from "./platform";
 
 // 다른 앱에서 복사한 것(기기 클립보드) 읽기 (SPEC 5장 "다른 앱에서 복사한 것 붙여넣기").
@@ -6,8 +7,12 @@ import { isNativeApp } from "./platform";
 
 export type SystemClip = { kind: "image"; file: File } | { kind: "text"; text: string } | { kind: "empty" } | { kind: "denied"; message: string };
 
+/** stamp: 기기 클립보드에 담긴 시각(에포크 ms, 모르면 0) · detail: 무엇을 찾았고 왜 못 읽었는지 (v0.64, 입력 디버그 기록) */
+type NativeRead = ({ type: "image"; mime: string; data: string } | { type: "text"; text: string } | { type: "empty" }) & { stamp?: number; detail?: string };
+
 interface SystemClipboardPlugin {
-  read(): Promise<{ type: "image"; mime: string; data: string } | { type: "text"; text: string } | { type: "empty" }>;
+  read(): Promise<NativeRead>;
+  stamp(): Promise<{ stamp: number }>;
 }
 
 const Native = registerPlugin<SystemClipboardPlugin>("SystemClipboard");
@@ -31,6 +36,7 @@ export async function readSystemClipboard(): Promise<SystemClip> {
   if (isNativeApp) {
     try {
       const r = await Native.read();
+      if (r.detail) pushLog(`기기 클립보드: ${r.detail}`);
       if (r.type === "image") {
         const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
         return { kind: "image", file: imageFile(new Blob([bytes], { type: r.mime }), r.mime) };
@@ -62,5 +68,19 @@ export async function readSystemClipboard(): Promise<SystemClip> {
     return text.trim() ? { kind: "text", text } : { kind: "empty" };
   } catch {
     return { kind: "denied", message: "브라우저가 클립보드 읽기를 막았습니다. Ctrl+V로 붙여넣으세요" };
+  }
+}
+
+/**
+ * 기기 클립보드에 지금 것이 담긴 시각 (v0.64, 안드로이드 앱만 — 에포크 ms). 모르면 null (웹 버전·안드로이드 8 아래·읽기 실패).
+ * 앱 안에서 S펜으로 캡처해 복사하면 앱을 떠나지 않아(blur·화면 숨김 없음) 앱 안 클립보드가 나중으로 보였다
+ */
+export async function systemClipStamp(): Promise<number | null> {
+  if (!isNativeApp) return null;
+  try {
+    const { stamp } = await Native.stamp();
+    return typeof stamp === "number" && stamp > 0 ? stamp : null;
+  } catch {
+    return null;
   }
 }

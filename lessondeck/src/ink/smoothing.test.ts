@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capPrediction, keepPoint, smoothPoints } from "./smoothing";
+import { capPrediction, keepPoint, smoothAlong, smoothPoints } from "./smoothing";
 import { strokeToSvgPath } from "./geometry";
 import type { InkPoint, Stroke } from "./types";
 
@@ -122,6 +122,66 @@ describe("smoothPoints (끝 다듬기)", () => {
       [5, 5, 0.6],
     ];
     expect(smoothPoints(pts)).toEqual(pts);
+  });
+});
+
+describe("smoothAlong (획 길이로 다듬기, v0.64)", () => {
+  /** 떨림 섞인 가로선: 0.8px 간격 */
+  const dense = (n: number, amp = 0.4): InkPoint[] => Array.from({ length: n }, (_, i) => [i * 0.8, 100 + (i % 2 ? amp : -amp), 0.5] as InkPoint);
+  it("첫 점·끝 점·필압은 그대로, 촘촘한 떨림은 줄어든다", () => {
+    const pts = dense(60);
+    const out = smoothAlong(pts, 1.7);
+    expect(out[0]).toEqual(pts[0]);
+    expect(out[59]).toEqual(pts[59]);
+    expect(out.every((q, i) => q[2] === pts[i][2])).toBe(true);
+    const dev = (a: InkPoint[]) => Math.max(...a.slice(10, -10).map((p) => Math.abs(p[1] - 100)));
+    expect(dev(out)).toBeLessThan(dev(pts) * 0.3);
+  });
+  it("듬성한 점(폭의 세 배 넘게 떨어짐)은 섞지 않는다 — 빠르게 쓴 곡선이 납작해지지 않게", () => {
+    // 반지름 40px 원호 위 6px 간격 (폭 1.7의 세 배 = 5.1px보다 멀다)
+    const arc: InkPoint[] = Array.from({ length: 9 }, (_, i) => {
+      const a = -0.6 + 0.15 * i;
+      return [100 - 40 * Math.cos(a), 100 + 40 * Math.sin(a), 0.5];
+    });
+    expect(smoothAlong(arc, 1.7)).toEqual(arc);
+    // 점 수로 다듬으면(0.63까지) 가운데가 안쪽으로 당겨졌다
+    expect(smoothPoints(arc, 2, 0)[4][0]).toBeGreaterThan(arc[4][0] + 0.3);
+  });
+  it("촘촘한 원호는 반지름이 그대로 (휜 정도 되살리기 — 한 번만 다듬으면 σ²/2R쯤 줄어든다)", () => {
+    // 반지름 8px(작은 글씨의 괄호·ㅇ), 0.4px 간격
+    const R = 8;
+    const arc: InkPoint[] = Array.from({ length: 81 }, (_, i) => {
+      const a = -2 + (4 * i) / 80;
+      return [R * Math.cos(a), R * Math.sin(a), 0.5];
+    });
+    for (const [sigma, tol] of [[1.7, 0.02], [3.6, 0.1]]) {
+      const r = Math.hypot(...(smoothAlong(arc, sigma)[40].slice(0, 2) as [number, number]));
+      expect(Math.abs(r - R), `σ ${sigma}`).toBeLessThan(tol);
+      // 되살리지 않으면: R(1 − e^(−σ²/2R²)) — σ 1.7은 0.18px, 3.6은 0.77px 줄어든다
+      expect(R * (1 - Math.exp(-(sigma * sigma) / (2 * R * R)))).toBeGreaterThan(tol * 5);
+    }
+  });
+  it("끝에 점이 더 와도 끝에서 폭의 여섯 배 넘게 떨어진 앞쪽 점은 바뀌지 않는다", () => {
+    const pts = dense(80);
+    const a = smoothAlong(pts.slice(0, 60), 1.7);
+    const b = smoothAlong(pts, 1.7);
+    // 59번 점까지 47.2px, 폭 1.7 × 6 = 10.2px → 46번(36.8px)까지는 같다
+    for (let i = 0; i <= 46; i++) expect(b[i]).toEqual(a[i]);
+    expect(b[58]).not.toEqual(a[58]);
+  });
+  it("크게 꺾인 모서리는 그대로, 모서리 너머와 섞지 않는다", () => {
+    const pts: InkPoint[] = [];
+    for (let i = 0; i <= 20; i++) pts.push([i * 1.5, 0, 0.5]);
+    for (let i = 1; i <= 20; i++) pts.push([30, i * 1.5, 0.5]);
+    const out = smoothAlong(pts, 3.6);
+    expect(out[20]).toEqual(pts[20]);
+    expect(out[19][1]).toBeCloseTo(0, 6);
+    expect(out[21][0]).toBeCloseTo(30, 6);
+  });
+  it("폭 0이면 자리 그대로 (끄기), 점 둘 이하도 그대로", () => {
+    const pts = dense(10);
+    expect(smoothAlong(pts, 0)).toEqual(pts);
+    expect(smoothAlong(pts.slice(0, 2), 1.7)).toEqual(pts.slice(0, 2));
   });
 });
 

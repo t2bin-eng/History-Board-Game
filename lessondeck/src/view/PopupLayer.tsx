@@ -1,10 +1,12 @@
-import { Maximize2, X } from "lucide-react";
+import { Maximize2, Redo2, Undo2, X } from "lucide-react";
 import { setLiveIcon } from "./liveIcon";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { inkToFrame, inkToStore } from "../doc/popupInk";
 import { cropOf, popupRect, shownSticker, stickersOf } from "../doc/stickers";
 import { mediaAsset, type Asset, type MediaAsset, type Page, type Sticker } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
+import type { Stroke } from "../ink/types";
 import { onBackPress } from "../lib/nativeShell";
 import { stickerBox } from "./stickerGeometry";
 import { StickerView } from "./StickerLayer";
@@ -24,6 +26,19 @@ interface Props {
   onMoveIcon?: (id: string, x: number, y: number) => void;
   /** 화살표를 내는 중인 팝업 그림 (v0.52): 그 아이콘에 표시 */
   connectFrom?: string | null;
+  /** 크게 본 그림 위 판서 (v0.64): 틀을 페이지로 삼은 필기층. 없으면 보기만 */
+  ink?: PopupInk;
+}
+
+/** 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서") */
+export interface PopupInk {
+  /** 필기층 (InkCanvas): 틀 기준 획·틀 크기(px)·확대·굵기 배율(페이지 화면 가로 ÷ 틀 가로 — 펜이 페이지에서와 같은 굵기로 보이게) */
+  render: (a: { strokes: Stroke[]; page: PageSize; zoom: number; scale: number; onCommit: (strokes: Stroke[]) => void }) => ReactNode;
+  /** 지금 도구로 펜(마우스)·손가락이 판서하는지 — 아니면 그 누름은 그림 확대·이동 */
+  pen: boolean;
+  finger: boolean;
+  /** 그림 기준으로 바꾼 판서 저장 (비었으면 빈 배열) */
+  onChange: (id: string, ink: Stroke[]) => void;
 }
 
 /** 이만큼 넘게 움직이면 누름이 아니다 (넘기기·필기) */
@@ -33,7 +48,7 @@ const CLOSE_MS = 240;
 /** 열린 직후 이 시간 안의 바깥 누름은 닫기로 치지 않는다 (손가락 톡 뒤에 따라오는 클릭이 새로 깔린 배경에 떨어짐, v0.28.1) */
 const CLOSE_GUARD_MS = 450;
 
-export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom }: Props) {
+export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom, ink }: Props) {
   const list = stickersOf(page).filter((s) => s.popup);
   const [open, setOpen] = useState<string | null>(null);
   const press = useRef<{ id: string; pointer: number; x: number; y: number; long: boolean; sx: number; sy: number; moved: boolean } | null>(null);
@@ -147,6 +162,7 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
             asset={mediaAsset(assets, opened.asset)!}
             layer={layerRef.current}
             onClosed={() => setOpen(null)}
+            ink={ink}
           />,
           layerRef.current.closest<HTMLElement>(".page-area") ?? document.body,
         )}
@@ -164,7 +180,7 @@ const DOUBLE_TAP_MS = 300;
  * 0.50까지는 페이지 안에 그려 페이지를 확대한 채 열면 그림이 화면보다 커져 닫기 단추·바깥이 화면 밖으로 나가고,
  * 그림 위에서는 스크롤·확대도 되지 않아 빠져나올 수 없었다. 그림은 두 손가락으로 확대·이동, 두 번 톡으로 2.5배 ↔ 원래
  */
-function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asset: MediaAsset; layer: HTMLElement; onClosed: () => void }) {
+function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker; asset: MediaAsset; layer: HTMLElement; onClosed: () => void; ink?: PopupInk }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef<HTMLDivElement>(null);
@@ -224,9 +240,64 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
   const closeRef = useRef(close);
   closeRef.current = close;
 
-  // Esc · 안드로이드 뒤로 가기로도 닫는다
+  // ── 판서 (v0.64): 저장은 그림 기준, 그리기는 틀 기준. 그대로인 획은 저장된 값 그대로 (popupInk) ──
+  const imgW = asset.width || 4;
+  const imgH = asset.height || 3;
+  const stored = useMemo(() => sticker.ink ?? [], [sticker.ink]);
+  const { shown, origin } = useMemo(() => {
+    const shown = inkToFrame(stored, sticker, imgW, imgH);
+    return { shown, origin: new Map(shown.map((t, i): [Stroke, Stroke] => [t, stored[i]])) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stored, sticker.crop, sticker.flipX, sticker.flipY, imgW, imgH]);
+  /** 이번에 연 동안의 실행 취소·다시 실행 (그림 기준 판서) */
+  const history = useRef<{ past: Stroke[][]; future: Stroke[][] }>({ past: [], future: [] });
+  const [, setHistoryTick] = useState(0);
+  const storedRef = useRef(stored);
+  storedRef.current = stored;
+  const setInk = (next: Stroke[], record: "commit" | "undo" | "redo") => {
+    const h = history.current;
+    if (record === "commit") {
+      h.past.push(storedRef.current);
+      h.future = [];
+    }
+    ink?.onChange(sticker.id, next);
+    setHistoryTick((n) => n + 1);
+  };
+  const commitInk = (next: Stroke[]) => setInk(inkToStore(next, origin, sticker, imgW, imgH), "commit");
+  const undoInk = () => {
+    const h = history.current;
+    const prev = h.past.pop();
+    if (!prev) return;
+    h.future.push(storedRef.current);
+    setInk(prev, "undo");
+  };
+  const redoInk = () => {
+    const h = history.current;
+    const next = h.future.pop();
+    if (!next) return;
+    h.past.push(storedRef.current);
+    setInk(next, "redo");
+  };
+  const undoRef = useRef({ undoInk, redoInk });
+  undoRef.current = { undoInk, redoInk };
+  /** 그림 확대에 맞춰 필기층을 선명하게 (두 손가락을 다 뗀 뒤) */
+  const [inkZoom, setInkZoom] = useState(1);
+  /** 펜이 닿아 있는(뗀 직후) 동안의 터치는 손바닥 — 그림을 움직이지 않는다 */
+  const penDown = useRef<{ id: number | null; upAt: number }>({ id: null, upAt: 0 });
+  const inkingPointer = (e: React.PointerEvent) => !!ink && (e.pointerType === "touch" ? ink.finger : ink.pen);
+  const palm = (e: React.PointerEvent) => e.pointerType === "touch" && (penDown.current.id !== null || performance.now() - penDown.current.upAt < 400);
+
+  // Esc · 안드로이드 뒤로 가기로도 닫는다 · 판서가 있으면 Ctrl+Z·Ctrl+Shift+Z(Ctrl+Y)는 이 판서를
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y") && !(e.target as Element)?.closest?.("input, textarea, [contenteditable]")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (k === "y" || e.shiftKey) undoRef.current.redoInk();
+        else undoRef.current.undoInk();
+        return;
+      }
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -273,7 +344,10 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
   };
   const onDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if ((e.target as Element).closest(".popup-close")) return;
+    if ((e.target as Element).closest(".popup-close, .popup-tools")) return;
+    if (e.pointerType === "pen") penDown.current.id = e.pointerId;
+    // 판서하는 누름은 필기층(InkCanvas)이 받는다 — 여기서 잡으면 획이 끊긴다. 펜이 닿은 동안의 손바닥도 그림을 움직이지 않는다
+    if (inkingPointer(e) || palm(e)) return;
     try {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     } catch {
@@ -308,6 +382,7 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
     }
   };
   const onUp = (e: React.PointerEvent) => {
+    if (penDown.current.id === e.pointerId) penDown.current = { id: null, upAt: performance.now() };
     if (!pointers.current.has(e.pointerId)) return;
     e.stopPropagation();
     const p = local(e);
@@ -324,6 +399,7 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
       view.current = { z: 1, x: 0, y: 0 };
       applyView(true);
     }
+    setInkZoom(Math.round(view.current.z * 4) / 4);
     // 두 번 톡: 2.5배 ↔ 원래 (톡: 10px 안, 0.3초 안)
     const d = downAt.current;
     downAt.current = null;
@@ -335,6 +411,7 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
       if (view.current.z > 1.05) view.current = { z: 1, x: 0, y: 0 };
       else zoomAt(p, 2.5);
       applyView(true);
+      setInkZoom(view.current.z);
     } else lastTap.current = { t: now, x: p.x, y: p.y };
   };
 
@@ -375,7 +452,25 @@ function PopupView({ sticker, asset, layer, onClosed }: { sticker: Sticker; asse
       >
         <div ref={zoomRef} className="popup-zoom">
           <img className="popup-img" src={asset.url} alt="" draggable={false} style={imgStyle} />
+          {ink &&
+            ink.render({
+              strokes: shown,
+              page: { width: geo.to.width, height: geo.to.height },
+              zoom: inkZoom,
+              scale: layer.getBoundingClientRect().width / Math.max(1, geo.to.width),
+              onCommit: commitInk,
+            })}
         </div>
+        {ink && (ink.pen || ink.finger || stored.length > 0) && (
+          <div className="popup-tools" onPointerDown={swallow} onClick={swallow}>
+            <button type="button" aria-label="판서 실행 취소" title="실행 취소 (Ctrl+Z)" disabled={!history.current.past.length} onClick={undoInk}>
+              <Undo2 size={20} strokeWidth={2.4} />
+            </button>
+            <button type="button" aria-label="판서 다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled={!history.current.future.length} onClick={redoInk}>
+              <Redo2 size={20} strokeWidth={2.4} />
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="popup-close"

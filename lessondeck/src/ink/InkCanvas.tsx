@@ -13,7 +13,7 @@ import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
-import { keepPoint, SMOOTH_V2, stabilizeOf, type Dropped, type StabilizeLevel } from "./smoothing";
+import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel } from "./smoothing";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
@@ -707,6 +707,8 @@ export function InkCanvas(props: Props) {
         smooth: SMOOTH_V2,
         // v0.42: 손떨림 보정 세기 (보통이면 붙이지 않음)
         ...(stabilizeOf(props0.stabilize).radius !== 2 ? { smoothR: stabilizeOf(props0.stabilize).radius } : {}),
+        // v0.64: 획 길이로 다듬는 폭 — 세기의 화면 px 폭을 지금 화면에 보이는 페이지 너비로 (확대해서 쓰면 그만큼 좁게)
+        smoothSigma: strokeSigmaUnits(props0.stabilize, rect.width),
         // v0.33: 필압을 쓰지 않는 펜
         ...(style.fixed ? { fixedWidth: true as const } : {}),
         // v0.41: 펜 종류·불투명도
@@ -1079,6 +1081,7 @@ export function InkCanvas(props: Props) {
           // 다듬은 점은 고른 간격으로 다시 찍은 것이라 예전 방식으로 그린다 (SPEC 5장). 다듬지 않은 획은 v0.32 방식 그대로 (v0.37)
           delete stroke.smooth;
           delete stroke.smoothR;
+          delete stroke.smoothSigma;
         }
       }
       // 다음 획이 이어 쓴 것인지 볼 수 있게 적어 둔다 (펜 획만, v0.53)

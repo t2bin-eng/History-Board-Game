@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { freehandOutline, strokeOptions, strokeOutline } from "./geometry";
 import { settlePoints } from "./liveInk";
-import { keepPoint, SMOOTH_V2, smoothPoints, type Dropped } from "./smoothing";
+import { keepPoint, SMOOTH_V2, smoothPoints, strokeSigmaUnits, type Dropped } from "./smoothing";
 import { smoothPressureAlong, trimFoldBacks, trimTuckedEnds } from "./strokeWidth";
 import type { InkPoint, Stroke } from "./types";
 
@@ -33,7 +33,7 @@ function write(samples: S[], fixed = false): Stroke {
     pts.push(pt);
   }
   if (pending) pts.push(pending);
-  const st: Stroke = { id: "s", tool: "pen", color: "#000", width: W, points: pts, smooth: SMOOTH_V2, ...(fixed ? { fixedWidth: true as const } : {}) };
+  const st: Stroke = { id: "s", tool: "pen", color: "#000", width: W, points: pts, smooth: SMOOTH_V2, smoothSigma: strokeSigmaUnits(2, page.width), ...(fixed ? { fixedWidth: true as const } : {}) };
   st.points = settlePoints(st, page, 1);
   return st;
 }
@@ -181,10 +181,11 @@ describe("획 머리 점·잘록한 목 (v0.61.1)", () => {
   });
 
   it("고른 필압·긴 필압 변화는 그대로", () => {
-    // 고른 필압 세로획: 0.61까지와 같은 모양 (넓이 1% 안)
+    // 고른 필압 세로획: 0.61까지와 같은 모양 (넓이 1.5% 안). v0.64 획 길이 다듬기는 끝 가까운 점을 쓴 자리 그대로 두어(점 수로
+    // 다듬으면 0.2px 뒤로 당겨졌다) 둥근 끝에 숨은 마지막 점(TUCK_TOL·굵기 안)을 떼면 끝이 그만큼(이 획은 0.57px) 짧아질 수 있다
     const area = (poly: number[][]) => rows(poly, 90, 150, 0.05).reduce((s, x) => s + (x ? x[1] - x[0] : 0) * 0.05, 0);
     const even = write(sample(T, down, () => 0.5));
-    expect(Math.abs(area(outline(even)) - area(legacyOutline(even))) / area(legacyOutline(even))).toBeLessThan(0.01);
+    expect(Math.abs(area(outline(even)) - area(legacyOutline(even))) / area(legacyOutline(even))).toBeLessThan(0.015);
     // 40px에 걸쳐 0.2 → 0.8: 가운데 굵기는 0.61까지와 0.15px 안
     const ramp = write(sample(T, down, (t) => 0.2 + (0.6 * t) / T));
     const mid = (poly: number[][]) => {

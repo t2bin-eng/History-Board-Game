@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { inkColorAt, rgbHex } from "../lib/eyedropper";
 import { strokeToSvgPath } from "./geometry";
 import { loadRecentColors, normalizeHex, pushRecentColor, RECENT_COLORS_KEY, RECENT_MAX } from "./recentColors";
-import { loadStabilize, saveStabilize, SMOOTH_V2, STABILIZE_KEY, stabilizeOf, strokeSmoothRadius } from "./smoothing";
+import { loadStabilize, saveStabilize, SMOOTH_V2, STABILIZE_KEY, stabilizeOf, strokeSigmaUnits, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
 import type { InkPoint, Stroke } from "./types";
 
 // 색 고르기·손떨림 보정 세기 (v0.42)
@@ -78,6 +78,12 @@ describe("손떨림 보정 세기", () => {
     saveStabilize(4);
     expect(loadStabilize()).toBe(4);
     expect(stabilizeOf(4)).toMatchObject({ tol: 2, radius: 7 });
+    // 끄기 (v0.64): "0"은 끄기, 빈 값은 보통
+    saveStabilize(0);
+    expect(loadStabilize()).toBe(0);
+    mem.set(STABILIZE_KEY, "");
+    expect(loadStabilize()).toBe(2);
+    expect(stabilizeOf(0)).toMatchObject({ sigma: 0 });
     expect(stabilizeOf(2)).toMatchObject({ tol: 1, radius: 2 });
   });
   it("획의 다듬는 폭: 1~8 정수만, 아니면 2", () => {
@@ -86,6 +92,16 @@ describe("손떨림 보정 세기", () => {
     expect(strokeSmoothRadius(0)).toBe(2);
     expect(strokeSmoothRadius(2.5)).toBe(2);
     expect(strokeSmoothRadius(20)).toBe(2);
+  });
+  it("획 길이로 다듬는 폭 (v0.64): 화면 px 폭 ÷ 화면에 보이는 페이지 너비 × 1000, 확대하면 좁게 · 이상한 값은 없는 것", () => {
+    expect(strokeSigmaUnits(2, 1000)).toBe(1.7);
+    expect(strokeSigmaUnits(2, 500)).toBe(3.4);
+    expect(strokeSigmaUnits(2, 2000)).toBe(0.85);
+    expect(strokeSigmaUnits(0, 1000)).toBe(0);
+    expect(strokeSigmaUnits(2, 0)).toBe(0);
+    expect(strokeSmoothSigma(1.7)).toBe(1.7);
+    expect(strokeSmoothSigma(0)).toBe(0);
+    for (const bad of [undefined, -1, NaN, 99, "2"]) expect(strokeSmoothSigma(bad)).toBeNull();
   });
   it("세게 다듬으면 떨리는 선이 더 곧게 그려지고, smoothR 2는 없는 것과 같다", () => {
     // 위아래로 ±3px, 8점마다 한 번 출렁이며 가로로 긋기

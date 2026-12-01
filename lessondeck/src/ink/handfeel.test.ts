@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { beautifyStroke } from "./beautify";
 import { guessHoldShape } from "./holdShape";
 import { strokeOptions } from "./geometry";
-import { keepPoint, SMOOTH_V2, smoothPoints, stabilizeOf, trimHooks, trimSlips, type Dropped } from "./smoothing";
+import { keepPoint, SMOOTH_V2, smoothAlong, smoothPoints, stabilizeOf, strokeSigmaUnits, strokeSmoothSigma, trimHooks, trimSlips, type Dropped } from "./smoothing";
 import type { InkPoint, Stroke } from "./types";
 
 const page = { width: 1000, height: 1414 };
@@ -45,7 +45,7 @@ function penSamples(path: P[], opts: { speed: number; tremor: number; noise: num
 }
 
 /** InkCanvas와 같은 길: 떨림 거르기(keepPoint) + 뗄 때 남은 점 + 필기 보정 → 획 */
-function writeStroke(samples: { x: number; y: number; p: number }[], o: { width?: number; beautify?: boolean; level?: 1 | 2 | 3 | 4; zoom?: number } = {}): Stroke {
+function writeStroke(samples: { x: number; y: number; p: number }[], o: { width?: number; beautify?: boolean; level?: 0 | 1 | 2 | 3 | 4; zoom?: number } = {}): Stroke {
   const zoom = o.zoom ?? 1;
   const tol = stabilizeOf(o.level ?? 2).tol;
   const r = stabilizeOf(o.level ?? 2).radius;
@@ -69,13 +69,15 @@ function writeStroke(samples: { x: number; y: number; p: number }[], o: { width?
   const scr2 = (q: InkPoint): [number, number] => [q[0] * page.width * zoom, q[1] * page.height * zoom];
   // 앱과 같은 길: 갈고리 자르기 → 미끄러짐 혹 (v0.53)
   const trimmed = trimSlips(trimHooks(pts, scr2), scr2, ((o.width ?? 2) * page.width * zoom) / 1000);
-  const stroke: Stroke = { id: "s", tool: "pen", color: "#000", width: o.width ?? 2, points: trimmed, smooth: SMOOTH_V2, ...(r !== 2 ? { smoothR: r } : {}) };
+  // v0.64: 획 길이로 다듬는 폭 (화면에 보이는 페이지 너비 = page.width × 확대)
+  const stroke: Stroke = { id: "s", tool: "pen", color: "#000", width: o.width ?? 2, points: trimmed, smooth: SMOOTH_V2, ...(r !== 2 ? { smoothR: r } : {}), smoothSigma: strokeSigmaUnits(o.level ?? 2, page.width * zoom) };
   if (o.beautify !== false) {
     const tidy = beautifyStroke(stroke.points, page, (stroke.width * page.width) / 1000, { minSizePx: 24 / zoom });
     if (tidy !== stroke.points) {
       stroke.points = tidy;
       delete stroke.smooth;
       delete stroke.smoothR;
+      delete stroke.smoothSigma;
     }
   }
   return stroke;
@@ -85,12 +87,15 @@ function writeStroke(samples: { x: number; y: number; p: number }[], o: { width?
 function centerline(stroke: Stroke, last = true): P[] {
   let pts: InkPoint[] = stroke.points.map(([x, y, p]) => [x * page.width, y * page.height, p]);
   const smoothed = stroke.smooth === SMOOTH_V2;
-  if (smoothed) {
+  const sigma = smoothed ? strokeSmoothSigma(stroke.smoothSigma) : null;
+  if (sigma !== null) pts = smoothAlong(pts, (sigma * page.width) / 1000, 0);
+  else if (smoothed) {
     const r = stroke.smoothR ?? 2;
     pts = smoothPoints(pts, r, Math.max(3, r));
   }
   const sizePx = (stroke.width * page.width) / 1000;
   const opts = strokeOptions("pen", sizePx, false, last, smoothed, false, undefined, 0);
+  if (sigma !== null) opts.streamline = 0;
   return getStrokePoints(pts, smoothed ? { ...opts, size: 0.01 } : opts).map((q) => q.point as P);
 }
 

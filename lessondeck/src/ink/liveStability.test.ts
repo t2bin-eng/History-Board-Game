@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { strokeOutline } from "./geometry";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
-import { capPrediction, keepPoint, SMOOTH_V2, type Dropped } from "./smoothing";
+import { capPrediction, keepPoint, SMOOTH_V2, strokeSigmaUnits, type Dropped } from "./smoothing";
 import type { InkPoint, Stroke } from "./types";
 
 const page = { width: 1000, height: 1414 };
@@ -91,7 +91,7 @@ interface Measure {
  * 앱과 같은 길로 한 획을 쓴다. legacy: v0.60까지(끝 다듬기 쓰는 중·예측 12px·뗄 때 갈고리 자르기) · 아니면 v0.61 liveInk
  */
 function measure(samples: Sample[], legacy: boolean, width = 2): Measure {
-  const stroke: Stroke = { id: "s", tool: "pen", color: "#000", width, points: [[samples[0].x / page.width, samples[0].y / page.height, samples[0].p]], smooth: SMOOTH_V2 };
+  const stroke: Stroke = { id: "s", tool: "pen", color: "#000", width, points: [[samples[0].x / page.width, samples[0].y / page.height, samples[0].p]], smooth: SMOOTH_V2, ...(legacy ? {} : { smoothSigma: strokeSigmaUnits(2, page.width) }) };
   let dropped: Dropped | null = null;
   let pending: InkPoint | null = null;
   const scr = (q: InkPoint) => ({ x: q[0] * page.width, y: q[1] * page.height });

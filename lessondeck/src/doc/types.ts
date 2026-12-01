@@ -1,4 +1,4 @@
-import type { ArrowHead } from "../ink/types";
+import type { ArrowHead, Stroke } from "../ink/types";
 import type { PDFDocumentProxy } from "../pdf/pdfjs";
 
 // 문서 = 원본 파일(assets) + 페이지 목록 (SPEC.md 2장·5장)
@@ -200,6 +200,8 @@ export interface Sticker {
   popup?: { w: number };
   /** 잠금 (v0.57): 옮기기·크기·돌리기·꾸미기·지우기를 하지 않는다 (팝업 크게 보기·화살표는 그대로) */
   locked?: true;
+  /** 크게 본 그림 위 판서 (v0.64): 그림 전체 기준 좌표(0~1, 자르기·뒤집기 전), 굵기는 그림 가로 1000. 팝업을 꺼도 남는다 */
+  ink?: Stroke[];
 }
 
 export type Page = (

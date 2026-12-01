@@ -84,7 +84,8 @@ function dash(len: number, dir: P, pressure: number): { pts: InkPoint[]; center:
   return { pts: center.map(([x, y]) => [x / PAGE.width, y / PAGE.height, pressure]), center };
 }
 
-const pen = (points: InkPoint[]): Stroke => ({ id: "s", tool: "pen", color: "#000", width: 2, points, smooth: 2 }) as Stroke;
+// v0.64 새 획은 획 길이로 다듬는 폭(보통)이 붙는다
+const pen = (points: InkPoint[]): Stroke => ({ id: "s", tool: "pen", color: "#000", width: 2, points, smooth: 2, smoothSigma: (1.7 * 1000) / PAGE.width }) as Stroke;
 
 describe("짧은 획 (v0.49.1)", () => {
   it("3px보다 짧은 획도 굵기만큼만 칠해진다 (방향·필압·쓰는 중·뗀 뒤)", () => {

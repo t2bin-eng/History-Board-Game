@@ -4320,6 +4320,41 @@ body:has(.select-bar) .toast {
   background: rgba(0, 0, 0, 0.9);
 }
 
+/* 크게 본 그림 위 판서의 실행 취소·다시 실행 (v0.64): 닫기 단추 반대쪽 위 */
+.popup-tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+
+.popup-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.72);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.popup-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.popup-tools button:not(:disabled):active {
+  background: rgba(0, 0, 0, 0.9);
+}
+
 /* 스티커 막대의 팝업 단추는 글자도 */
 .sticker-toolbar .st-popup {
   width: auto;
