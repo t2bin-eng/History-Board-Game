@@ -141,6 +141,12 @@ const ARROW_HEAD_MIN_PX = 5;
 const ARROW_HEAD_MIN = 0.03;
 const ARROW_WING = 0.15;
 const ARROW_WING_MIN_PX = 2.5;
+/**
+ * 촉은 줄기의 이만큼까지, 줄기는 그은 길이의 이만큼 넘게 (v0.64: 0.63까지 50%·45% — 짧은 줄기에 ㄴ자로 크게 그린 촉(날개가 줄기의 40~55%)은
+ * 되짚어 그으면 그은 길이가 줄기의 두 배를 넘어 화살표가 되지 않았다)
+ */
+const ARROW_HEAD_MAX = 0.7;
+const ARROW_SHAFT_OF_PATH = 0.33;
 
 /**
  * 한 번에 그린 화살표: 긴 줄기 끝에서 꺾여 돌아오는 짧은 날개 (양쪽으로).
@@ -195,9 +201,9 @@ function recognizeArrow(pts: Pt[], L: number): ShapeGuess | null {
   }
   const tip = pts[tipIndex];
   const shaft = dist(tail, tip);
-  if (shaft < 0.45 * L || shaft < 30) return null;
+  if (shaft < ARROW_SHAFT_OF_PATH * L || shaft < 30) return null;
   const head = pts.slice(tipIndex + 1);
-  if (head.length < 2 || head.some((p) => dist(p, tip) > 0.5 * shaft)) return null;
+  if (head.length < 2 || head.some((p) => dist(p, tip) > ARROW_HEAD_MAX * shaft)) return null;
   // 줄기가 곧아야
   const dev = Math.max(ARROW_SHAFT_DEV_PX, ARROW_SHAFT_DEV * shaft);
   for (let i = 1; i < tipIndex; i++) if (lineDist(pts[i], tail, tip) > dev) return null;

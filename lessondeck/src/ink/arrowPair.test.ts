@@ -149,3 +149,93 @@ describe("현실적인 화살표 (v0.63.1)", () => {
     expect(got("글씨 세 획: ㅑ", "null")).toBe(M);
   });
 });
+
+// ── 크게 그린 ㄴ자 촉 (v0.64.1, 사용자 사진 "화살표는 아무리 해도 안 된다"): 짧은 줄기(50~200px)에 날개가 줄기의 30~55%, 두 날개가
+// 거의 직각(ㄴ자). 0.64.0까지는 두 획이면 촉 획이 줄기 길이의 70%를 넘어(그은 길이로 견줌), 한 획이면 촉이 줄기의 50%·줄기가 그은 길이의
+// 45%를 넘지 못해, 줄기·날개 + 날개는 날개 끝에서만 다른 날개를 찾아 대부분 그대로였다
+describe("크게 그린 ㄴ자 촉 (v0.64.1)", () => {
+  const M = 80;
+  const big: Record<string, Record<string, number>> = {};
+  const put = (k: string, v: string) => {
+    big[k] ??= {};
+    big[k][v] = (big[k][v] ?? 0) + 1;
+  };
+  const rb = rng(23);
+  // 사진의 다섯 화살표 (화면 좌표): 줄기 S → 끝 T, 날개 끝 W1·W2
+  const PHOTO: [Pt, Pt, Pt, Pt][] = [
+    [[181, 138], [97, 220], [100, 186], [144, 212]],
+    [[280, 172], [203, 228], [212, 199], [240, 225]],
+    [[402, 112], [352, 190], [350, 160], [376, 180]],
+    [[320, 255], [378, 216], [350, 218], [372, 242]],
+    [[440, 175], [412, 215], [410, 196], [436, 206]],
+  ];
+  for (let i = 0; i < M; i++) {
+    let S: Pt, T: Pt, W1: Pt, W2: Pt;
+    if (i < 40) {
+      // 사진 그대로 (크기 1~2.5배)
+      const k = 1 + (rb() + 0.5) * 1.5;
+      [S, T, W1, W2] = PHOTO[i % 5].map(([x, y]): Pt => [200 + x * k, 200 + y * k]) as [Pt, Pt, Pt, Pt];
+    } else {
+      // 아무 방향, 줄기 50~200px, 날개 30~55%, 날개 각 35~55°
+      const L = 50 + (rb() + 0.5) * 150;
+      const t = (rb() + 0.5) * 2 * Math.PI;
+      const R = ([x, y]: Pt): Pt => [500 + x * Math.cos(t) - y * Math.sin(t), 500 + x * Math.sin(t) + y * Math.cos(t)];
+      const a1 = ((35 + (rb() + 0.5) * 20) * Math.PI) / 180;
+      const a2 = ((35 + (rb() + 0.5) * 20) * Math.PI) / 180;
+      const l1 = L * (0.3 + (rb() + 0.5) * 0.25);
+      const l2 = L * (0.3 + (rb() + 0.5) * 0.25);
+      S = R([-L / 2, 0]);
+      T = R([L / 2, 0]);
+      W1 = R([L / 2 - l1 * Math.cos(a1), -l1 * Math.sin(a1)]);
+      W2 = R([L / 2 - l2 * Math.cos(a2), l2 * Math.sin(a2)]);
+    }
+    const o = { jitter: 0.6 + (rb() + 0.5) * 1.2, bow: (rb() + 0.5) * 0.03, seed: i + 41, tilt: 0 };
+    const o2 = { ...o, seed: i + 941, bow: 0.02 };
+    const g1 = (pts: Pt[]) => {
+      const g = guessHoldShape(pts, page, 4, true);
+      return !g || g.type === "line" ? "null" : g.spec.kind;
+    };
+    const pair = (prev: Pt[][], cur: Pt[]) => pairArrow(prev.map((pts) => ({ pts })), cur, page, 4)?.kind ?? "null";
+    put("한 획: 줄기 → 날개 → 되짚어 날개", g1(handOpen([S, T, W1, T, W2], o)));
+    put("두 획: 줄기 + ㄴ자 촉", pair([handOpen([S, T], o)], handOpen([W1, T, W2], o2)));
+    put("두 획: ㄴ자 촉 먼저 + 줄기", pair([handOpen([W1, T, W2], o2)], handOpen(rb() > 0 ? [T, S] : [S, T], o)));
+    put("두 획: 줄기·날개 + 날개", pair([handOpen([S, T, W1], o)], handOpen(rb() > 0 ? [T, W2] : [W2, T], o2)));
+    put("세 획: 줄기 + 날개 끝 → 촉 끝 둘", pair([handOpen([S, T], o), handOpen([W1, T], o2)], handOpen([W2, T], o2)));
+    put("ㄴ자 촉만 (화살표 아님)", g1(handOpen([W1, T, W2], o2)));
+  }
+  // 글씨 한 획: 꺾인 글자가 화살표가 되면 안 된다
+  const glyphs: Record<string, Pt[]> = {
+    ㄱ: [[0, 0], [60, 0], [60, 70]],
+    ㄴ: [[0, 0], [0, 60], [70, 60]],
+    "ㅅ(한 획)": [[30, 0], [0, 60], [30, 0], [60, 60]],
+    Z: [[0, 0], [60, 0], [0, 60], [60, 60]],
+    N: [[0, 60], [0, 0], [50, 60], [50, 0]],
+    "4": [[40, 60], [40, 0], [0, 40], [55, 40]],
+    v: [[0, 0], [25, 50], [50, 0]],
+    k: [[0, 0], [0, 70], [0, 40], [35, 15], [8, 38], [40, 70]],
+  };
+  const rg = rng(31);
+  for (const [name, pts] of Object.entries(glyphs))
+    for (let i = 0; i < 40; i++) {
+      const k = 1 + (rg() + 0.5) * 2;
+      const t = rg() * 0.6;
+      const P = pts.map(([x, y]): Pt => [300 + k * (x * Math.cos(t) - y * Math.sin(t)), 300 + k * (x * Math.sin(t) + y * Math.cos(t))]);
+      const g = guessHoldShape(handOpen(P, { jitter: 0.8 + (rg() + 0.5), bow: 0.02, seed: i + 7, tilt: 0 }), page, 4, true);
+      put(`글씨 한 획: ${name}`, g && g.type !== "line" && g.spec.kind === "arrow" ? "arrow" : "not");
+    }
+  const got = (k: string, v: string) => big[k]?.[v] ?? 0;
+
+  it("결과표", () => {
+    console.log(Object.entries(big).map(([k, v]) => `${k.padEnd(22)} ${Object.entries(v).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${a}:${b}`).join(" ")}`).join("\n"));
+  });
+
+  it("큰 ㄴ자 촉도 한 획·두 획·세 획 모두 95% 넘게 화살표", () => {
+    for (const k of ["한 획: 줄기 → 날개 → 되짚어 날개", "두 획: 줄기 + ㄴ자 촉", "두 획: ㄴ자 촉 먼저 + 줄기", "두 획: 줄기·날개 + 날개", "세 획: 줄기 + 날개 끝 → 촉 끝 둘"])
+      expect(got(k, "arrow"), k).toBeGreaterThanOrEqual(0.95 * M);
+  });
+
+  it("촉만 그은 것과 꺾인 글씨 한 획(ㄱ·ㄴ·ㅅ·Z·N·4·v·k)은 화살표가 아니다", () => {
+    expect(got("ㄴ자 촉만 (화살표 아님)", "arrow")).toBe(0);
+    for (const name of Object.keys(glyphs)) expect(got(`글씨 한 획: ${name}`, "arrow"), name).toBe(0);
+  });
+});
