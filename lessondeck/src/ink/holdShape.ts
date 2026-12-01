@@ -43,7 +43,7 @@ export function guessHoldShape(px: P[], page: { width: number; height: number },
 export type HoldResult = Exclude<HoldGuess, null> | { type: "smooth"; pts: P[] } | null;
 
 /**
- * 멈춤 도형 보정 (v0.65, SPEC 6장 "도형 보정 — 작은 것도·1초"): 알아본 도형·곡선 하나 → 다듬은 곡선이 줄에서 뚜렷이 벗어나면 그 곡선 →
+ * 멈춤 도형 보정 (v0.65, SPEC 6장 "도형 보정 — 작은 것도·0.75초"): 알아본 도형·곡선 하나 → 다듬은 곡선이 줄에서 뚜렷이 벗어나면 그 곡선 →
  * 거의 곧으면 곧은 선(small: 작은 획은 줄 길이의 14%·smallDevPx 안) → 다듬을 수 있는 곡선 → 그대로.
  * 0.64까지는 작은 획(화면 28px 미만)은 곧은 선만, 다듬은 곡선은 없었다
  */

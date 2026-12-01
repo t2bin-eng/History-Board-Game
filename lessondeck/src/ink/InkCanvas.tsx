@@ -155,9 +155,9 @@ interface Box {
 const MAX_INK_PIXELS = 8_000_000;
 /**
  * 도형 보정: 이만큼 멈추면 도형·직선 (떨림은 HOLD_SLOP px까지 멈춘 것으로, v0.32에서 4 → 8: 삼성노트와 같은 8dp).
- * v0.65: 0.5초 → 1초 — 작은 도형도 바꾸게 되어, 글씨를 쓰다 잠깐 멈춘 것과 확실히 가리려고
+ * v0.65: 0.5초 → 1초 — 작은 도형도 바꾸게 되어, 글씨를 쓰다 잠깐 멈춘 것과 확실히 가리려고. v0.65.1: 1초 → 0.75초 (사용자: 1초는 김)
  */
-const HOLD_MS = 1000;
+const HOLD_MS = 750;
 /** 필기 눌러 듣기 (v0.63): 누른 자리에서 이만큼(화면 px) 안의 획 */
 const LISTEN_TAP_PX = 14;
 /** 녹음 재생 중 아직 쓰지 않은 필기의 진하기 */
@@ -788,7 +788,7 @@ export function InkCanvas(props: Props) {
       // 길이는 화면 px로 (v0.55: 0.54까지 큰 획은 페이지 px로 재어 확대하면 화면에서 꽤 긴 줄도 짧다고 걸렀다 — 2배 확대 35px 줄 0/6)
       const lenScr = pathLengthPx(stroke.points, p) * zoom;
       const widthScr = unitsToPx(stroke.width, p) * zoom;
-      // 아주 작은 획(점·톡)만 그대로 (v0.65: 멈춰야 바뀌고 1초 멈춰 쓰는 글씨는 없으니, 작은 도형·화살표·곡선도 모두 — 0.64까지
+      // 아주 작은 획(점·톡)만 그대로 (v0.65: 멈춰야 바뀌고 0.75초 넘게 멈춰 쓰는 글씨는 거의 없으니, 작은 도형·화살표·곡선도 모두 — 0.64까지
       // 화면 28px보다 작은 획은 직선만, 24px보다 짧은 획은 아무것도 되지 않아 필기하듯 작게 그린 도형이 바뀌지 않았다)
       if (longSide < TINY_PX || lenScr < Math.max(TINY_PX, widthScr * 2)) return;
       const lineW = unitsToPx(stroke.width, p);
