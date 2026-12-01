@@ -1,7 +1,6 @@
 import { Wand2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapeTool } from "../ink/shapes";
-import type { ShapeKind } from "../ink/types";
+import { pickIconSpec, shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapePick, type ShapeTool } from "../ink/shapes";
 
 interface Props {
   anchor: { left: number; top: number };
@@ -16,12 +15,11 @@ const ICON = 30;
 const ICON_PAGE = { width: ICON, height: ICON };
 
 /** 고르기 단추의 작은 그림 */
-function icon(kind: Exclude<ShapeKind, "polygon">): string {
+function icon(kind: ShapePick): string {
   const line = kind === "line" || kind === "arrow" || kind === "arrow2";
   const w = line ? 24 / ICON : 22 / ICON;
-  const h = line ? 0 : kind === "rect" || kind === "roundrect" ? 16 / ICON : 22 / ICON;
-  const spec = { kind, cx: 0.5, cy: 0.5, w, h, rot: line ? -35 : 0 };
-  return shapeOutlinePath(shapePathsPx(spec, ICON_PAGE, 2), 2);
+  const h = line ? 0 : kind === "rect" || kind === "roundrect" || kind === "parallelogram" || kind === "trapezoid" ? 16 / ICON : kind === "blockarrow" ? 15 / ICON : 22 / ICON;
+  return shapeOutlinePath(shapePathsPx(pickIconSpec(kind, w, h), ICON_PAGE, 2), 2);
 }
 
 // 도형 모드 고르기: 도형을 고르면(또는 자동) 도형 모드가 켜지고, 펜을 대는 곳에서부터 끌어 그린다

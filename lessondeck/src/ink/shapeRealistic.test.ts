@@ -151,7 +151,10 @@ describe("실제 손그림 같은 사각형", () => {
           return [x + r() * 3, y + r() * 3];
         });
         const g = recognizeShape(pts);
-        if (!(g?.kind === "triangle" || (g?.kind === "polygon" && g.pts?.length === 3))) misses.push(`${n} → ${g?.kind ?? "null"} ${g?.pts?.length ?? ""}`);
+        // 직각인 것(세 번째)은 직각삼각형 도형으로 (v0.64)
+        const right = tri[0][0] === tri[1][0];
+        const ok = right ? g?.kind === "rtriangle" : g?.kind === "triangle" || (g?.kind === "polygon" && g.pts?.length === 3);
+        if (!ok) misses.push(`${n} → ${g?.kind ?? "null"} ${g?.pts?.length ?? ""}`);
       }
     }
     if (misses.length) console.log(misses.join("\n"));

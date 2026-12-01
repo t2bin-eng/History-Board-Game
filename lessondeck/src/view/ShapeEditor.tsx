@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Check, CopyPlus, Move, RotateCw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, CopyPlus, Move, RotateCw, SquareRoundCorner, Trash2 } from "lucide-react";
 import { useSettledZoom } from "./viewMotion";
 import { COMPACT_FRAME_PX } from "./handles";
 import { useScreenFit, type Anchor } from "./screenFit";
@@ -234,6 +234,18 @@ export function ShapeEditor({ stroke, size, onLive, onChange, onDuplicate, onDel
             {arrow && (
               <button aria-label="촉 모양" title="촉 모양" className={headsOpen ? "on" : undefined} onClick={() => setHeadsOpen((v) => !v)}>
                 <HeadIcon head={stroke.shape.head ?? "open"} size={24} />
+              </button>
+            )}
+            {/* 사각형 ↔ 둥근 사각형 (v0.64): 도형 보정이 알아본 사각형도 한 번에 둥근 사각형으로 (모서리만 보고는 구별할 수 없어 저절로 바꾸지 않음) */}
+            {(spec.kind === "rect" || spec.kind === "roundrect") && (
+              <button
+                aria-label="둥근 모서리"
+                aria-pressed={spec.kind === "roundrect"}
+                title={spec.kind === "roundrect" ? "모서리 반듯하게" : "둥근 모서리"}
+                className={spec.kind === "roundrect" ? "on" : undefined}
+                onClick={() => onChange(withShape(stroke, { ...stroke.shape, kind: stroke.shape.kind === "roundrect" ? "rect" : "roundrect" }, size))}
+              >
+                <SquareRoundCorner size={17} />
               </button>
             )}
             <button aria-label="도형 복제" title="복제" onClick={onDuplicate}>

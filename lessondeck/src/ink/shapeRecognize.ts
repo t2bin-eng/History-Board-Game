@@ -630,9 +630,46 @@ function classifyPolygon(V: Pt[]): ShapeGuess {
         return { kind: "triangle", cx: (b.minX + b.maxX) / 2, cy: (b.minY + b.maxY) / 2, w: b.w, h: b.h, rot: apex[1] > p[1] ? 180 : 0 };
       }
     }
+    // 직각삼각형 (v0.64): 한 각이 90° ±RIGHT_TRI_DEG면 직각삼각형 도형 (도형 목록의 "직각삼각형"과 같은 것)
+    const right = rightTriangleGuess(V);
+    if (right) return right;
     return polygonGuess(S);
   }
   return polygonGuess(snapEdges(V));
+}
+
+/** 직각으로 보는 각의 여유 (도) */
+const RIGHT_TRI_DEG = 10;
+
+/**
+ * 직각삼각형 (v0.64): 직각 꼭짓점 R에서 두 다리. 도형 "rtriangle"은 상자 왼쪽 아래가 직각(다리는 오른쪽 w, 위쪽 h)이라
+ * 오른쪽 다리가 위쪽 다리를 시계 반대로 90° 돌린 쪽이 되게 고르고, 돌린 각(±8°면 0·90·180·270으로)을 rot로
+ */
+function rightTriangleGuess(V: Pt[]): ShapeGuess | null {
+  const angles = V.map((_, i) => angleAt(V, i));
+  let r = -1;
+  for (let i = 0; i < 3; i++) if (Math.abs(angles[i] - 90) <= RIGHT_TRI_DEG && (r < 0 || Math.abs(angles[i] - 90) < Math.abs(angles[r] - 90))) r = i;
+  if (r < 0) return null;
+  const R = V[r];
+  const A = V[(r + 1) % 3];
+  const B = V[(r + 2) % 3];
+  const u: Pt = [A[0] - R[0], A[1] - R[1]];
+  const v: Pt = [B[0] - R[0], B[1] - R[1]];
+  // 화면 좌표(y 아래)에서 "위쪽 다리 = 오른쪽 다리를 -90° 돌린 것": (x, y) → (y, -x)
+  const cross = u[0] * v[1] - u[1] * v[0];
+  const [right, up] = cross < 0 ? [u, v] : [v, u];
+  let rot = snapRot(deg(Math.atan2(right[1], right[0])), 90, 8);
+  const t = (rot * Math.PI) / 180;
+  const ex: Pt = [Math.cos(t), Math.sin(t)];
+  const ey: Pt = [Math.sin(t), -Math.cos(t)];
+  const w = Math.max(1, right[0] * ex[0] + right[1] * ex[1]);
+  const h = Math.max(1, up[0] * ey[0] + up[1] * ey[1]);
+  // 상자 가운데 = 직각 꼭짓점 + (w/2)·오른쪽 + (h/2)·위쪽
+  const cx = R[0] + (w / 2) * ex[0] + (h / 2) * ey[0];
+  const cy = R[1] + (w / 2) * ex[1] + (h / 2) * ey[1];
+  rot = ((rot % 360) + 360) % 360;
+  if (rot > 180) rot -= 360;
+  return { kind: "rtriangle", cx, cy, w, h, rot: rot === -0 ? 0 : rot };
 }
 
 /** 꼭짓점 10개가 멀고 가까움을 번갈아 하면 별 */

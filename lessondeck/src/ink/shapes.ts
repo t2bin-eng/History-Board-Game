@@ -13,8 +13,29 @@ interface Size {
   height: number;
 }
 
+/**
+ * 이름 있는 다각형 (v0.64 도형 목록): 저장은 다각형(`polygon` + `pts`)이라 옛 앱도 그린다. 도형 보정이 알아보는 것(ShapeGuess.form)과 같은 모양
+ */
+export type PolyForm = "parallelogram" | "trapezoid" | "blockarrow";
+/** 도형 목록에서 고를 수 있는 것: 도형 종류(다각형 빼고)와 이름 있는 다각형 */
+export type ShapePick = Exclude<ShapeKind, "polygon"> | PolyForm;
+
+/** 이름 있는 다각형의 본 (w×h 상자 안 -0.5~0.5): 평행사변형은 윗변이 오른쪽으로 20%, 사다리꼴은 윗변이 아랫변의 60%, 블록 화살표는 오른쪽을 가리킴 */
+export const POLY_FORMS: Record<PolyForm, P[]> = {
+  parallelogram: [[-0.3, -0.5], [0.5, -0.5], [0.3, 0.5], [-0.5, 0.5]],
+  trapezoid: [[-0.3, -0.5], [0.3, -0.5], [0.5, 0.5], [-0.5, 0.5]],
+  blockarrow: [[-0.5, -0.2], [0.1, -0.2], [0.1, -0.5], [0.5, 0], [0.1, 0.5], [0.1, 0.2], [-0.5, 0.2]],
+};
+
+export const isPolyForm = (k: ShapePick): k is PolyForm => k in POLY_FORMS;
+
+/** 고른 것 → 저장하는 도형 (상자 cx·cy 0~1 비율, w·h 페이지 가로 비율) */
+function pickSpec(kind: ShapePick, cx: number, cy: number, w: number, h: number): ShapeSpec {
+  return isPolyForm(kind) ? { kind: "polygon", cx, cy, w, h, rot: 0, pts: POLY_FORMS[kind].map(([x, y]): P => [x, y]) } : { kind, cx, cy, w, h, rot: 0 };
+}
+
 /** 도형 고르기 창의 차례와 이름 */
-export const SHAPE_KINDS: { kind: Exclude<ShapeKind, "polygon">; label: string }[] = [
+export const SHAPE_KINDS: { kind: ShapePick; label: string }[] = [
   { kind: "line", label: "선" },
   { kind: "arrow", label: "화살표" },
   { kind: "arrow2", label: "양쪽 화살표" },
@@ -28,18 +49,21 @@ export const SHAPE_KINDS: { kind: Exclude<ShapeKind, "polygon">; label: string }
   { kind: "hexagon", label: "육각형" },
   { kind: "star", label: "별" },
   { kind: "heart", label: "하트" },
+  { kind: "parallelogram", label: "평행사변형" },
+  { kind: "trapezoid", label: "사다리꼴" },
+  { kind: "blockarrow", label: "블록 화살표" },
 ];
 
-export const SHAPE_NAMES: Record<ShapeKind, string> = {
-  ...(Object.fromEntries(SHAPE_KINDS.map((s) => [s.kind, s.label])) as Record<Exclude<ShapeKind, "polygon">, string>),
+export const SHAPE_NAMES: Record<ShapePick | "polygon", string> = {
+  ...(Object.fromEntries(SHAPE_KINDS.map((s) => [s.kind, s.label])) as Record<ShapePick, string>),
   polygon: "다각형",
 };
 
 /** 도형 모드: 고른 도형을 펜으로 끌어 그리기, auto는 그린 획을 뗄 때 알아본 도형으로 */
-export type ShapeTool = Exclude<ShapeKind, "polygon"> | "auto";
+export type ShapeTool = ShapePick | "auto";
 
 /** 반듯해 보이는 세로/가로 비율 (끌어 그릴 때 이 비율 ±10%면 딱 맞춘다) */
-const REGULAR_ASPECT: Record<Exclude<ShapeKind, "polygon">, number> = {
+const REGULAR_ASPECT: Record<ShapePick, number> = {
   line: 0,
   arrow: 0,
   arrow2: 0,
@@ -53,14 +77,17 @@ const REGULAR_ASPECT: Record<Exclude<ShapeKind, "polygon">, number> = {
   hexagon: Math.sqrt(3) / 2,
   star: (1 + Math.cos(Math.PI / 5)) / (2 * Math.sin((2 * Math.PI) / 5)),
   heart: 0.9,
+  parallelogram: 0.5,
+  trapezoid: 0.6,
+  blockarrow: 0.6,
 };
 
 /**
  * 끌어 그리기: 펜을 댄 곳(start)에서 지금 자리(end)까지 (페이지 px).
  * 선·화살표는 두 끝(가로·세로·45° 근처 붙음), 그 밖은 두 점을 맞모서리로 한 상자(반듯한 비율 ±10%면 딱 맞춤)
  */
-export function dragShape(kind: Exclude<ShapeKind, "polygon">, start: P, end: P, page: Size): ShapeSpec {
-  if (isLineShape(kind)) {
+export function dragShape(kind: ShapePick, start: P, end: P, page: Size): ShapeSpec {
+  if (!isPolyForm(kind) && isLineShape(kind)) {
     // 가로·세로·45° 근처면 붙음: 짧은 선은 너그럽게, 긴 선은 엄격하게 (v0.32, beautify.snapLineEnd)
     const e = snapLineEnd(start[0], start[1], end[0], end[1], page.width);
     return lineSpec(kind, start, [e.x, e.y], page);
@@ -73,7 +100,7 @@ export function dragShape(kind: Exclude<ShapeKind, "polygon">, start: P, end: P,
   if (Math.abs(h / w - ratio) < ratio * 0.1) h = w * ratio;
   const cx = start[0] + (dx < 0 ? -w : w) / 2;
   const cy = start[1] + (dy < 0 ? -h : h) / 2;
-  return { kind, cx: cx / page.width, cy: cy / page.height, w: w / page.width, h: h / page.width, rot: 0 };
+  return pickSpec(kind, cx / page.width, cy / page.height, w / page.width, h / page.width);
 }
 
 /** 선처럼 두 끝으로 고치는 도형 */
@@ -492,11 +519,17 @@ export function shapeAt(strokes: Stroke[], x: number, y: number, page: Size, tol
 }
 
 /** 새로 넣는 도형의 기본 모양 (페이지 px 자리 at 중심) */
-export function defaultShape(kind: Exclude<ShapeKind, "polygon">, at: P, page: Size): ShapeSpec {
+export function defaultShape(kind: ShapePick, at: P, page: Size): ShapeSpec {
   const w = 0.24;
+  if (isPolyForm(kind)) return pickSpec(kind, at[0] / page.width, at[1] / page.height, w, w * REGULAR_ASPECT[kind]);
   const tall = kind === "star" || kind === "pentagon" ? 0.95 : kind === "hexagon" ? 0.866 : kind === "heart" ? 0.9 : 1;
   const h = isLineShape(kind) ? 0 : kind === "rect" || kind === "roundrect" ? w * 0.66 : w * tall;
   return { kind, cx: at[0] / page.width, cy: at[1] / page.height, w, h, rot: 0 };
+}
+
+/** 도형 목록 단추의 작은 그림용 도형 (가운데 0.5, 크기는 상자 대비) */
+export function pickIconSpec(kind: ShapePick, w: number, h: number): ShapeSpec {
+  return isLineShape(kind as ShapeKind) && !isPolyForm(kind) ? { kind: kind as ShapeKind, cx: 0.5, cy: 0.5, w, h: 0, rot: -35 } : pickSpec(kind, 0.5, 0.5, w, h);
 }
 
 /** 알아본 도형(페이지 px) → 저장하는 모양 (비율 좌표, 크기는 페이지 가로 비율) */

@@ -25,7 +25,9 @@ const SHAPES: Record<string, { gen: (o: HandOpts) => Pt[]; ok: string[]; tiltRan
   사각형: { gen: (o) => handPolygon([[-1, -0.6], [1, -0.6], [1, 0.6], [-1, 0.6]], o), ok: ["rect"] },
   정사각형: { gen: (o) => handPolygon([[-1, -1], [1, -1], [1, 1], [-1, 1]], o), ok: ["rect"] },
   삼각형: { gen: (o) => handPolygon(regularPts(3, -90), o), ok: ["triangle", "poly3"] },
-  직각삼각형: { gen: (o) => handPolygon([[-1, -1], [1, 1], [-1, 1]], o), ok: ["triangle", "poly3"] },
+  직각삼각형: { gen: (o) => handPolygon([[-1, -1], [1, 1], [-1, 1]], o), ok: ["rtriangle"] },
+  // 아무 방향으로 돌린 직각삼각형 (v0.64): 빗변이 가로이고 꼭대기가 가운데면 이등변삼각형(triangle)으로 — 같은 모양
+  "직각삼각형(돌림)": { gen: (o) => handPolygon([[1, -1], [1, 1], [-1, 1]], o), ok: ["rtriangle", "triangle"], tiltRange: 360 },
   마름모: { gen: (o) => handPolygon(regularPts(4, -90).map(([x, y]): Pt => [x * 0.8, y]), o), ok: ["diamond"] },
   오각형: { gen: (o) => handPolygon(regularPts(5, -90), o), ok: ["pentagon", "poly5"] },
   육각형: { gen: (o) => handPolygon(regularPts(6, 0), o), ok: ["hexagon", "poly6"] },
@@ -86,6 +88,8 @@ describe("손그림 도형 알아보기 (v0.62)", () => {
     for (const name of ["별(테두리)", "별(한 번에)", "마름모", "오각형", "평행사변형", "사다리꼴", "하트"]) expect(hit(name), name).toBeGreaterThanOrEqual(0.95 * N);
     for (const name of ["육각형", "블록 화살표"]) expect(hit(name), name).toBeGreaterThanOrEqual(0.85 * N);
     for (const name of ["삼각형", "직각삼각형"]) expect(hit(name), name).toBeGreaterThanOrEqual(0.8 * N);
+    // 직각삼각형 (v0.64): 도형 목록의 "직각삼각형"으로
+    for (const name of ["직각삼각형", "직각삼각형(돌림)"]) expect(hit(name), name).toBeGreaterThanOrEqual(0.9 * N);
   });
 
   it("엉뚱한 도형으로 바뀌는 것은 모두 합쳐 1% 안 (모르면 그대로)", () => {
@@ -98,5 +102,45 @@ describe("손그림 도형 알아보기 (v0.62)", () => {
       const r = rng(name.length * 77 + 3);
       for (let i = 0; i < N; i++) expect(label(gen(opts(r, i))), name).toBe("null");
     }
+  });
+});
+
+describe("직각삼각형 (v0.64): 알아본 도형이 그린 꼭짓점에 맞는다 (돌린 방향·뒤집힌 방향 모두)", () => {
+  it("직각 꼭짓점이 어디든, 기울어도 꼭짓점 셋이 크기의 8% 안 (둥근 꼭짓점·떨림 — 방향이 틀리면 30% 넘게)", async () => {
+    const { shapePathsPx } = await import("./shapes");
+    let worst = 0;
+    const unit: Pt[][] = [
+      [[0, 0], [0, 1], [1.4, 1]],
+      [[0, 0], [1.4, 0], [1.4, 1]],
+      [[1.4, 0], [0, 1], [1.4, 1]],
+      [[0, 0], [1.4, 0], [0, 1]],
+    ];
+    for (const tri of unit) {
+      for (const tilt of [0, 20, -35, 90, 160]) {
+        const t = (tilt * Math.PI) / 180;
+        const V = tri.map(([x, y]): Pt => [300 + 150 * (x * Math.cos(t) - y * Math.sin(t)), 300 + 150 * (x * Math.sin(t) + y * Math.cos(t))]);
+        const g = recognizeShape(handPolygon(V.map(([x, y]): Pt => [x / 150, y / 150]), { size: 210, round: 0.05, bow: 0.005, start: 0.3, close: 1, tilt: 0, jitter: 0.6, wobble: 0.002, seed: 3 }));
+        expect(g?.kind, `${JSON.stringify(tri)} ${tilt}°`).toMatch(/rtriangle|triangle/);
+        if (g?.kind !== "rtriangle") continue;
+        // 손그림은 크기를 긴 쪽 210으로 맞춘다 → 꼭짓점 비교는 모양 둘레가 그린 꼭짓점을 지나는지로
+        const path = shapePathsPx({ kind: "rtriangle", cx: g.cx, cy: g.cy, w: g.w, h: g.h, rot: g.rot }, { width: 1, height: 1 }, 0)[0];
+        const corners = [path[0], path[1], path[2]];
+        const xs = V.map((p) => p[0]);
+        const ys = V.map((p) => p[1]);
+        const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+        const k = 210 / span;
+        const cx0 = (Math.max(...xs) + Math.min(...xs)) / 2;
+        const cy0 = (Math.max(...ys) + Math.min(...ys)) / 2;
+        const drawn = V.map(([x, y]): Pt => [(x - cx0) * k, (y - cy0) * k]);
+        const gx = (Math.max(...corners.map((c) => c[0])) + Math.min(...corners.map((c) => c[0]))) / 2;
+        const gy = (Math.max(...corners.map((c) => c[1])) + Math.min(...corners.map((c) => c[1]))) / 2;
+        for (const d of drawn) {
+          const near = Math.min(...corners.map((c) => Math.hypot(c[0] - gx - d[0], c[1] - gy - d[1])));
+          worst = Math.max(worst, near / 210);
+          expect(near / 210, `${JSON.stringify(tri)} ${tilt}°`).toBeLessThan(0.08);
+        }
+      }
+    }
+    console.log(`직각삼각형 꼭짓점 가장 먼 ${(worst * 100).toFixed(1)}%`);
   });
 });
