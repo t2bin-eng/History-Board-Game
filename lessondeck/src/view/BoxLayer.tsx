@@ -953,6 +953,7 @@ export function BoxLayer(props: Props) {
         <ArrowToolbar
           arrow={picked.arrow}
           at={{ x: picked.shape.mid[0], y: picked.shape.mid[1] }}
+          avoid={endHandleSpot(picked.shape, !!picked.arrow.to)}
           pageWidth={size.width}
           onFlip={() => props.onArrowFlip(picked.arrow.id)}
           onBoth={() => props.onArrowPatch(picked.arrow.id, { both: !picked.arrow.both })}
@@ -2035,6 +2036,7 @@ function clamp(v: number, min: number, max: number) {
 function ArrowToolbar({
   arrow,
   at,
+  avoid,
   pageWidth,
   onFlip,
   onBoth,
@@ -2044,6 +2046,8 @@ function ArrowToolbar({
 }: {
   arrow: BoxArrow;
   at: { x: number; y: number };
+  /** 가리지 않을 자리: 화살 끝 손잡이 (v0.67.1) */
+  avoid?: [number, number];
   pageWidth: number;
   onFlip: () => void;
   onBoth: () => void;
@@ -2065,7 +2069,11 @@ function ArrowToolbar({
     const h = ref.current?.offsetHeight ?? 46;
     if (h !== height) setHeight(h);
   });
-  const top = at.y - 18 - height >= 4 ? at.y - 18 - height : at.y + 18;
+  // 화살 끝 손잡이를 덮으면(끝이 가운데보다 위로 가까울 때) 가운데 아래로 (v0.67.1 — 손잡이가 막대 단추 위에 겹쳐 보였다)
+  const covers = (t: number) => !!avoid && avoid[0] >= left - 16 && avoid[0] <= left + width + 16 && avoid[1] >= t - 16 && avoid[1] <= t + height + 16;
+  const above = at.y - 18 - height;
+  const below = at.y + 18;
+  const top = above >= 4 && !covers(above) ? above : !covers(below) ? below : above >= 4 ? above : below;
   useScreenFit(ref, { x: at.x, y: at.y, w: 0, h: 0 });
   return (
     <div ref={ref} className="box-toolbar arrow-toolbar" style={{ left, top }} onPointerDown={stop} onPointerUp={stop} onClick={stop}>
