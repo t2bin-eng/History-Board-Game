@@ -60,6 +60,8 @@ interface Props {
   fingerDraw: boolean;
   lowLatency: boolean;
   straighten?: boolean;
+  /** 도형 보정 "뗄 때마다" (v0.68) */
+  shapeOnLift?: boolean;
   beautify?: boolean;
   webMode: "interact" | "ink";
   /** 그 페이지의 획을 저장 */
@@ -721,6 +723,7 @@ function ScrollSlot(p: SlotProps) {
         fingerDraw={p.fingerDraw}
         lowLatency={p.lowLatency}
         straighten={p.straighten}
+        shapeOnLift={p.shapeOnLift}
         beautify={p.beautify}
         active={inkActive}
         passFingers={passFingers}

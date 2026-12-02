@@ -60,7 +60,17 @@ export const SHAPE_NAMES: Record<ShapePick | "polygon", string> = {
 };
 
 /** 도형 모드: 고른 도형을 펜으로 끌어 그리기, auto는 그린 획을 뗄 때 알아본 도형으로 */
-export type ShapeTool = ShapePick | "auto";
+/** 도형 모드에서 끌어 그릴 도형 (v0.68: 0.67까지의 "auto"는 도형 보정 "뗄 때마다"로 합침) */
+export type ShapeTool = ShapePick;
+
+/** 도형 보정 (v0.68, SPEC 5장 lessondeck.straighten·shapeLift): 끄기 · 멈추면(긋다가 0.75초 멈춤) · 뗄 때마다 */
+export type ShapeCorrection = "off" | "hold" | "lift";
+
+export const SHAPE_CORRECTIONS: { id: ShapeCorrection; label: string; hint: string }[] = [
+  { id: "off", label: "끄기", hint: "쓴 그대로" },
+  { id: "hold", label: "멈추면", hint: "긋다가 0.75초 멈추면 도형·직선·곡선으로" },
+  { id: "lift", label: "뗄 때마다", hint: "그린 획을 뗄 때마다 도형·곡선으로 (글씨를 쓸 때는 멈추면으로)" },
+];
 
 /** 반듯해 보이는 세로/가로 비율 (끌어 그릴 때 이 비율 ±10%면 딱 맞춘다) */
 const REGULAR_ASPECT: Record<ShapePick, number> = {

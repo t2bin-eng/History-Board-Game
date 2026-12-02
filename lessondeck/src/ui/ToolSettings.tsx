@@ -9,6 +9,7 @@ import { PEN_BUTTON_ACTIONS, type PenButtonAction } from "../ink/penButton";
 import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
+import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
 import type { PenNib, PenPreset } from "../ink/types";
 
 interface Anchor {
@@ -23,7 +24,15 @@ type Props =
       preset: PenPreset;
       onChange: (patch: Partial<PenPreset>) => void;
       /** 도형 보정·필기 보정 켜고 끄기 (기기 설정) */
-      correction: { straighten: boolean; beautify: boolean; onStraighten: (on: boolean) => void; onBeautify: (on: boolean) => void };
+      correction: {
+        straighten: boolean;
+        beautify: boolean;
+        onStraighten: (on: boolean) => void;
+        onBeautify: (on: boolean) => void;
+        /** 도형 보정 하는 때 (v0.68): 끄기 · 멈추면 · 뗄 때마다 */
+        shape: ShapeCorrection;
+        onShape: (m: ShapeCorrection) => void;
+      };
       /** S펜 버튼을 누른 채 쓸 때 (v0.33, 기기 설정) */
       penButton?: { action: PenButtonAction; onChange: (a: PenButtonAction) => void };
       /** 이 도구의 최근 색 (v0.42) */
@@ -295,11 +304,20 @@ export function ToolSettings(props: Props) {
             )}
           </div>
           <div className="ts-row ts-toggles" aria-label="보정">
-            <Toggle on={props.correction.straighten} onChange={props.correction.onStraighten} label="도형 보정" hint="멈추면 도형·직선" />
+            <Toggle on={props.correction.straighten} onChange={props.correction.onStraighten} label="도형 보정" hint={props.correction.shape === "lift" ? "뗄 때마다 도형·곡선" : "멈추면 도형·직선"} />
             {props.preset.tool === "pen" && (
               <Toggle on={props.correction.beautify} onChange={props.correction.onBeautify} label="필기 보정" hint="글씨를 반듯하게" />
             )}
           </div>
+          {props.correction.straighten && (
+            <div className="ts-row ts-targets" role="radiogroup" aria-label="도형 보정 하는 때">
+              {SHAPE_CORRECTIONS.filter((c) => c.id !== "off").map((c) => (
+                <button key={c.id} role="radio" aria-checked={props.correction.shape === c.id} className={`ts-target${props.correction.shape === c.id ? " active" : ""}`} title={c.hint} onClick={() => props.correction.onShape(c.id)}>
+                  도형 보정: {c.label}
+                </button>
+              ))}
+            </div>
+          )}
           {props.stabilize && (
             <>
               <div className="ts-label">손떨림 보정</div>

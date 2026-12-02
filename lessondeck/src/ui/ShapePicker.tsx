@@ -1,11 +1,14 @@
 import { Wand2, X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { pickIconSpec, shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapePick, type ShapeTool } from "../ink/shapes";
+import { pickIconSpec, SHAPE_CORRECTIONS, shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapeCorrection, type ShapePick, type ShapeTool } from "../ink/shapes";
 
 interface Props {
   anchor: { left: number; top: number };
   /** 지금 도형 모드 (없으면 꺼짐) */
   current: ShapeTool | null;
+  /** 도형 보정 (v0.68): 0.67까지의 "자동"을 합침 — 펜 설정 창·펜 원형 메뉴와 같은 설정 */
+  correction: ShapeCorrection;
+  onCorrection: (m: ShapeCorrection) => void;
   onPick: (kind: ShapeTool) => void;
   onOff: () => void;
   onClose: () => void;
@@ -22,8 +25,9 @@ function icon(kind: ShapePick): string {
   return shapeOutlinePath(shapePathsPx(pickIconSpec(kind, w, h), ICON_PAGE, 2), 2);
 }
 
-// 도형 모드 고르기: 도형을 고르면(또는 자동) 도형 모드가 켜지고, 펜을 대는 곳에서부터 끌어 그린다
-export function ShapePicker({ anchor, current, onPick, onOff, onClose }: Props) {
+// 도형 모드 고르기: 도형을 고르면 도형 모드가 켜지고, 펜을 대는 곳에서부터 끌어 그린다.
+// 맨 위는 도형 보정(그린 획을 도형으로 바꾸기: 끄기 · 멈추면 · 뗄 때마다, v0.68)
+export function ShapePicker({ anchor, current, correction, onCorrection, onPick, onOff, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -39,13 +43,21 @@ export function ShapePicker({ anchor, current, onPick, onOff, onClose }: Props) 
   }, [onClose]);
   return (
     <div ref={ref} className="tool-settings shape-picker" style={{ left: anchor.left, top: anchor.top }} role="dialog" aria-label="도형 모드">
-      <div className="ts-title">도형 모드 · 고른 뒤 펜을 대고 끌어서 그리기</div>
-      <button className={`shape-auto${current === "auto" ? " on" : ""}`} aria-pressed={current === "auto"} onClick={() => onPick("auto")}>
-        <Wand2 size={20} />
-        <span>
-          <strong>자동</strong> 그린 획을 뗄 때 알아본 도형으로
+      <div className="ts-title">도형</div>
+      <div className="shape-correct" role="radiogroup" aria-label="도형 보정">
+        <span className="shape-correct-title">
+          <Wand2 size={16} aria-hidden="true" /> 그린 획을 도형으로 (도형 보정)
         </span>
-      </button>
+        <div className="ts-row ts-targets">
+          {SHAPE_CORRECTIONS.map((c) => (
+            <button key={c.id} role="radio" aria-checked={correction === c.id} className={`ts-target${correction === c.id ? " active" : ""}`} title={c.hint} onClick={() => onCorrection(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <small>{SHAPE_CORRECTIONS.find((c) => c.id === correction)?.hint}</small>
+      </div>
+      <div className="ts-label">끌어서 그리기</div>
       <div className="shape-grid">
         {SHAPE_KINDS.map(({ kind, label }) => (
           <button key={kind} className={current === kind ? "on" : undefined} aria-label={label} aria-pressed={current === kind} title={label} onClick={() => onPick(kind)}>

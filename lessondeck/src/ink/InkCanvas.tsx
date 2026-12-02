@@ -63,8 +63,10 @@ interface Props {
   onPenDoubleTap?: (clientX: number, clientY: number) => void;
   /** 멈춰서 도형·직선이 된 획을 저장한 뒤 (그 도형을 골라 크기·회전을 고칠 수 있게) */
   onShapeDrawn?: (strokeId: string) => void;
-  /** 도형 모드: 고른 도형을 펜으로 끌어 그리기 / auto면 그린 획을 뗄 때 알아본 도형으로 */
+  /** 도형 모드: 고른 도형을 펜으로 끌어 그리기 */
   shapeTool?: ShapeTool | null;
+  /** 도형 보정 "뗄 때마다" (v0.68, 0.67까지 도형 모드 "자동"): 그린 획을 뗄 때 알아본 도형·곡선으로 */
+  shapeOnLift?: boolean;
   /** 올가미 (v0.43): 둘러싼 자리(페이지 px). tap이면 거의 움직이지 않고 톡 누른 것 */
   onLasso?: (poly: [number, number][], tap: boolean) => void;
 }
@@ -113,7 +115,7 @@ interface Gesture {
   /** 닫힌 도형·화살표가 된 뒤 (그대로 둔다) */
   shaped: boolean;
   /** 도형 모드로 끌어 그리는 중: 고른 도형과 펜을 댄 곳 (페이지 px) */
-  drag: { kind: Exclude<ShapeTool, "auto">; start: [number, number]; moved: boolean } | null;
+  drag: { kind: ShapeTool; start: [number, number]; moved: boolean } | null;
   /** 최근 펜 자리 (화면 px, ms) — 뗄 때 속도 (v0.53 펜이 잠깐 튄 획 잇기) */
   samples: { x: number; y: number; t: number }[];
   /** 바로 앞 펜 획과의 관계 (펜을 댈 때 정함, v0.53) */
@@ -747,7 +749,7 @@ export function InkCanvas(props: Props) {
       }
       lastLift = null;
       const shapeTool = props0.shapeTool;
-      if (shapeTool && shapeTool !== "auto") {
+      if (shapeTool) {
         // 도형 모드: 펜을 댄 곳에서부터 끌어 그린다 (움직이기 전에는 그리지 않음)
         const { x, y } = toPagePx(e, rect);
         gesture.drag = { kind: shapeTool, start: [x, y], moved: false };
@@ -1125,7 +1127,7 @@ export function InkCanvas(props: Props) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로
         if (!g.drag.moved) stroke = makeShapeStroke(stroke.id, defaultShape(g.drag.kind, g.drag.start, p0), stroke, p0);
-      } else if (!stroke.shape && !g.smoothed && propsRef.current.shapeTool === "auto") {
+      } else if (!stroke.shape && !g.smoothed && propsRef.current.shapeOnLift) {
         // 자동 도형: 뗄 때 알아본 도형으로 (모르면 쓴 그대로)
         const px = stroke.points.map(([x, y]): [number, number] => [x * p0.width, y * p0.height]);
         // 쓴 획과 서로 가까울 때만 (v0.51, 멈춤 도형 보정과 같음). 곧은 획은 예전처럼 쓴 그대로

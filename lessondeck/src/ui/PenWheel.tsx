@@ -2,6 +2,7 @@ import { Activity, Droplet, Gauge, Minus, Shapes, WandSparkles } from "lucide-re
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { RICH_COLORS, RICH_HIGHLIGHTERS } from "../doc/swatches";
 import { HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
+import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
 import type { PenPreset } from "../ink/types";
 import { Dial } from "./Dial";
@@ -18,7 +19,7 @@ interface Props {
   y: number;
   preset: PenPreset;
   onChange: (patch: Partial<PenPreset>) => void;
-  correction: { straighten: boolean; beautify: boolean; onStraighten: (on: boolean) => void; onBeautify: (on: boolean) => void };
+  correction: { straighten: boolean; beautify: boolean; onBeautify: (on: boolean) => void; shape: ShapeCorrection; onShape: (m: ShapeCorrection) => void };
   stabilize: { level: StabilizeLevel; onChange: (level: StabilizeLevel) => void };
   /** 이 도구의 최근 색 */
   recent?: string[];
@@ -27,7 +28,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Panel = "width" | "stabilize" | "opacity" | "color";
+type Panel = "width" | "stabilize" | "opacity" | "color" | "shape";
 
 interface Item {
   id: string;
@@ -110,6 +111,7 @@ export function PenWheel(props: Props) {
 
   const toggle = (on: boolean) => (on ? "켬" : "끔");
   const level = STABILIZE_LEVELS.find((l) => l.id === props.stabilize.level) ?? STABILIZE_LEVELS[2];
+  const shapeState = props.correction.shape === "off" ? "끔" : (SHAPE_CORRECTIONS.find((c) => c.id === props.correction.shape)?.label ?? "");
   const widthFace = (
     <span
       className="pw-width-line"
@@ -127,14 +129,8 @@ export function PenWheel(props: Props) {
           on: !!preset.straight,
           act: () => props.onChange({ straight: !preset.straight }),
         },
-        {
-          id: "shape",
-          label: "도형 보정",
-          face: <Shapes size={21} />,
-          state: toggle(props.correction.straighten),
-          on: props.correction.straighten,
-          act: () => props.correction.onStraighten(!props.correction.straighten),
-        },
+        // 도형 보정 (v0.68): 끄기 · 멈추면 · 뗄 때마다 (0.67까지 도형 목록의 "자동"을 합침)
+        { id: "shape", label: "도형 보정", face: <Shapes size={21} />, state: shapeState, on: props.correction.straighten, panel: "shape" },
         { id: "stabilize", label: "손떨림 보정", face: <Activity size={21} />, state: level.label, panel: "stabilize" },
         { id: "color", label: "색", face: <span className="pw-color-dot" style={{ background: preset.color }} />, state: "", panel: "color" },
       ]
@@ -148,14 +144,8 @@ export function PenWheel(props: Props) {
           on: !preset.fixedWidth,
           act: () => props.onChange({ fixedWidth: !preset.fixedWidth ? true : undefined }),
         },
-        {
-          id: "shape",
-          label: "도형 보정",
-          face: <Shapes size={21} />,
-          state: toggle(props.correction.straighten),
-          on: props.correction.straighten,
-          act: () => props.correction.onStraighten(!props.correction.straighten),
-        },
+        // 도형 보정 (v0.68): 끄기 · 멈추면 · 뗄 때마다 (0.67까지 도형 목록의 "자동"을 합침)
+        { id: "shape", label: "도형 보정", face: <Shapes size={21} />, state: shapeState, on: props.correction.straighten, panel: "shape" },
         {
           id: "beautify",
           label: "필기 보정",
@@ -251,6 +241,18 @@ export function PenWheel(props: Props) {
                 ))}
               </div>
             </div>
+          )}
+          {panel === "shape" && (
+            <>
+              <div className="ts-row ts-targets" role="radiogroup" aria-label="도형 보정">
+                {SHAPE_CORRECTIONS.map((c) => (
+                  <button key={c.id} role="radio" aria-checked={props.correction.shape === c.id} className={`ts-target${props.correction.shape === c.id ? " active" : ""}`} onClick={() => props.correction.onShape(c.id)}>
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <small className="pw-hint">{SHAPE_CORRECTIONS.find((c) => c.id === props.correction.shape)?.hint}</small>
+            </>
           )}
           {panel === "stabilize" && (
             <div className="ts-row ts-targets" role="radiogroup" aria-label="손떨림 보정">

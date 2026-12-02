@@ -127,7 +127,7 @@ import type { InkTool, PenPreset, Stroke, Tool } from "./ink/types";
 import type { PageSize } from "./ink/geometry";
 import { safeFileName, shareOrDownload } from "./lib/files";
 import { onPenDown, onSideButtonChange, palmActive, penButtonRecently, pointerKind } from "./lib/inputState";
-import { hasShape, SHAPE_NAMES, shapeAt, withShape, type ShapeTool } from "./ink/shapes";
+import { hasShape, SHAPE_NAMES, shapeAt, withShape, type ShapeCorrection, type ShapeTool } from "./ink/shapes";
 import { shiftStroke } from "./ink/shift";
 import {
   frameAffine,
@@ -347,6 +347,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [lowLatency, setLowLatency] = usePersistentFlag("lessondeck.lowLatency", true);
   /** 도형 보정(긋다 멈추면 도형·직선)·필기 보정(뗄 때 글씨를 반듯하게) */
   const [straighten, setStraighten] = usePersistentFlag("lessondeck.straighten", true);
+  /** 도형 보정을 하는 때 (v0.68): 뗄 때마다 (0.67까지 도형 모드 "자동") · 아니면 멈추면 */
+  const [shapeLift, setShapeLift] = usePersistentFlag("lessondeck.shapeLift", false);
+  const shapeCorrection: ShapeCorrection = !straighten ? "off" : shapeLift ? "lift" : "hold";
+  const shapeOnLift = shapeCorrection === "lift";
   // 필기 보정 (v0.55부터 기본 끔, 새 키 — 펜을 뗄 때 글씨가 바뀌어 보정이 세다는 의견. 삼성노트처럼 쓴 그대로)
   const [beautify, setBeautify] = usePersistentFlag("lessondeck.beautify2", false);
   const [debugOpen, setDebugOpen] = usePersistentFlag("lessondeck.debugOpen", false);
@@ -1095,18 +1099,26 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (!s || !hasShape(s) || !g) return;
     replaceStroke(withShape({ ...s, tool: activePreset.tool, color: activePreset.color, width: activePreset.width }, s.shape, g.size));
   };
-  /** 도형 모드 켜기: 고른 도형(또는 자동)을 펜을 대는 곳에서부터 그린다 */
+  /** 도형 보정 고르기 (v0.68): 끄기 · 멈추면 · 뗄 때마다 (도형 목록의 "자동"을 합침) */
+  const setShapeCorrection = (m: ShapeCorrection) => {
+    setStraighten(m !== "off");
+    if (m !== "off") setShapeLift(m === "lift");
+    showToast(
+      m === "off"
+        ? "도형 보정을 껐습니다"
+        : m === "hold"
+          ? "도형 보정 — 멈추면: 긋다가 떼지 않고 0.75초 멈추면 도형·직선·곡선으로 바꿉니다"
+          : "도형 보정 — 뗄 때마다: 그린 획을 뗄 때마다 도형·곡선으로 바꿉니다 (글씨를 쓸 때는 '멈추면'으로)",
+    );
+  };
+  /** 도형 모드 켜기: 고른 도형을 펜을 대는 곳에서부터 그린다 */
   const enterShapeMode = (kind: ShapeTool) => {
     setPopover(null);
     if (textMode) leaveTextMode();
     if (tool === "eraser" || tool === "laser" || tool === "lasso") setTool(activePreset.tool);
     if (onInteractive) setWebMode("ink");
     setShapeTool(kind);
-    showToast(
-      kind === "auto"
-        ? "자동 도형: 그린 획을 뗄 때 원·사각형 같은 도형으로 바꿉니다"
-        : `${SHAPE_NAMES[kind]}: 펜을 대고 끌어서 그리세요 (톡 누르면 기본 크기)`,
-    );
+    showToast(`${SHAPE_NAMES[kind]}: 펜을 대고 끌어서 그리세요 (톡 누르면 기본 크기)`);
   };
   // 텍스트 모드로 가면 도형 모드는 끝
   useEffect(() => {
@@ -2088,6 +2100,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         fingerDraw={fingerDraw}
         lowLatency={lowLatency}
         straighten={straighten}
+        shapeOnLift={shapeOnLift}
         beautify={beautify}
         active={popupInkTool}
         onCommit={onCommit}
@@ -2892,10 +2905,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const correctionProps = {
     straighten,
     beautify,
-    onStraighten: (on: boolean) => {
-      setStraighten(on);
-      showToast(on ? "도형 보정: 긋다가 떼지 않고 멈추면 원·사각형 같은 도형이나 직선이 됩니다" : "도형 보정을 껐습니다");
-    },
+    shape: shapeCorrection,
+    onShape: setShapeCorrection,
+    onStraighten: (on: boolean) => setShapeCorrection(on ? (shapeLift ? "lift" : "hold") : "off"),
     onBeautify: (on: boolean) => {
       setBeautify(on);
       showToast(on ? "필기 보정: 펜을 뗄 때 글씨를 반듯하게 다듬습니다" : "필기 보정을 껐습니다");
@@ -3429,8 +3441,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           <Icon name="image-add" />
         </IconButton>
         <IconButton
-          label={shapeTool ? `도형 모드 (${shapeTool === "auto" ? "자동" : SHAPE_NAMES[shapeTool]})` : "도형"}
-          active={!!shapeTool || popover?.kind === "shapes"}
+          label={shapeTool ? `도형 모드 (${SHAPE_NAMES[shapeTool]})` : shapeOnLift ? "도형 (도형 보정: 뗄 때마다)" : "도형"}
+          // 도형 보정 "뗄 때마다"가 켜져 있으면 켜진 색 (v0.68 — 글씨도 바뀔 수 있으니 눈에 보이게)
+          active={!!shapeTool || shapeOnLift || popover?.kind === "shapes"}
           disabled={!currentPage}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -3554,6 +3567,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             fingerDraw={fingerDraw}
             lowLatency={lowLatency}
             straighten={straighten}
+            shapeOnLift={shapeOnLift}
             beautify={beautify}
             webMode={webMode}
             onCommit={onCommitPage}
@@ -3596,6 +3610,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             fingerDraw={fingerDraw}
             lowLatency={lowLatency}
             straighten={straighten}
+            shapeOnLift={shapeOnLift}
             beautify={beautify}
             webMode={webMode}
             onCommit={onCommit}
@@ -3701,6 +3716,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <ShapePicker
           anchor={popover}
           current={shapeTool}
+          correction={shapeCorrection}
+          onCorrection={setShapeCorrection}
           onPick={enterShapeMode}
           onOff={() => {
             setShapeTool(null);
