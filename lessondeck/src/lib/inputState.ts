@@ -3,12 +3,15 @@ import { isNativeApp } from "./platform";
 
 // 화면 전체에서 공유하는 펜 입력 상태.
 // - 닿은 것이 S펜인지 손인지 (pointerKind): 웹뷰가 넘기는 pointerType만 믿지 않고, 앱이면 안드로이드에 직접 묻는다
-// - 펜을 마지막으로 쓴(또는 띄워 둔) 시각: 그 직후의 터치는 손바닥으로 보고 무시한다
+// - 펜이 마지막으로 닿아 있던 시각: 그 직후의 터치는 손바닥으로 보고 무시한다 (v0.67.3: 띄워 둔 것은 세지 않음)
 // - S펜 사이드 버튼(또는 PC 마우스 오른쪽 버튼)을 누르고 있는지: 누르는 동안 지우개로 바뀐다
 // - 화면에 닿아 있는 손가락 수: 두 손가락 이상이면 필기가 아니라 확대·이동
 
-/** 펜 사용 직후 이 시간 동안은 터치를 손바닥으로 본다 */
-const PALM_GUARD_MS = 800;
+/**
+ * 펜이 닿았다 뗀 뒤 이 시간 동안은 터치를 손바닥으로 본다 (v0.67.3: 800 → 300ms, 펜을 띄워 둔 것은 세지 않음 — 0.67.2까지는 S펜을
+ * 화면 위에 띄워 들고 있기만 해도 시간이 계속 늘어나 판서 뒤 손가락 스크롤이 되지 않았다. 손바닥은 접촉 크기·손가락 수·앱 판정으로 거른다)
+ */
+const PALM_GUARD_MS = 300;
 /**
  * 손바닥 (v0.32): 손가락 접촉(PointerEvent width·height = 안드로이드 touchMajor·Minor)의 긴 쪽이 이만큼(CSS px) 넘으면 손바닥
  * (갤럭시탭 배율 2에서 약 12mm, 손가락 끝은 이보다 작다). 입력 디버그 "가장 큰 손 접촉"으로 맞춘다
@@ -246,7 +249,8 @@ function track(e: PointerEvent) {
     checkPalm(e, nativeSize);
     return;
   }
-  if (kind === "pen") lastPenTime = performance.now();
+  // 닿아 있는 펜만 (띄운 채 움직임은 세지 않는다, v0.67.3)
+  if (kind === "pen" && (e.type !== "pointermove" || e.buttons & 1 || e.pressure > 0)) lastPenTime = performance.now();
   // 앱이 버튼 상태를 알려 주면 그것을 따른다 (펜을 띄운 채 누를 때는 웹 이벤트에 버튼이 실리지 않음)
   if (nativeSide && kind === "pen") {
     if (hasSideButton(e)) setSide(true);

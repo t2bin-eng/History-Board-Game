@@ -25,8 +25,8 @@ export function strokeOpacity(s: Stroke): number {
  * 연필은 종이 결(점점이 옅은 자리)이 있는 무늬로 칠한다.
  */
 export function fillStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, page: PageSize, last = true, extra: InkPoint[] = []) {
-  const d = strokeToSvgPath(stroke, page, last, extra);
-  if (!d) return;
+  const path = last && !extra.length ? cachedPath(stroke, page) : pathOf(strokeToSvgPath(stroke, page, last, extra));
+  if (!path) return;
   const alpha = strokeOpacity(stroke);
   const grain = stroke.tool === "pen" && stroke.nib === "pencil" ? pencilPattern(ctx, strokeColor(stroke), page) : null;
   if (alpha < 1) {
@@ -34,8 +34,32 @@ export function fillStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, page: 
     ctx.globalAlpha *= alpha;
   }
   ctx.fillStyle = grain ?? strokeColor(stroke);
-  ctx.fill(new Path2D(d));
+  ctx.fill(path);
   if (alpha < 1) ctx.restore();
+}
+
+// ── 다 쓴 획의 외곽선 기억 (v0.67.3): 획 하나를 더할 때마다 페이지 바 썸네일·화면이 그 페이지 모든 획의 외곽선(다듬기·필압 굵기)을
+// 처음부터 다시 계산해, 획이 많은 페이지에서는 펜을 뗀 뒤 앱이 잠깐 멈췄다(획 300개·태블릿 속도 약 0.7초 — 그동안 스크롤·키 입력이 밀림).
+// 저장된 획은 바꾸지 않고 새 획으로 갈아 끼우므로 획 객체와 크기로 기억한다 (크기마다 셋까지: 화면·확대 창·썸네일)
+
+const pathCache = new WeakMap<Stroke, { key: string; path: Path2D | null }[]>();
+const PATHS_PER_STROKE = 3;
+
+function pathOf(d: string): Path2D | null {
+  return d ? new Path2D(d) : null;
+}
+
+function cachedPath(stroke: Stroke, page: PageSize): Path2D | null {
+  if (typeof Path2D === "undefined") return null;
+  const key = `${page.width.toFixed(2)}x${page.height.toFixed(2)}|${stroke.points.length}|${stroke.width}|${stroke.shape ? JSON.stringify(stroke.shape) : ""}`;
+  const list = pathCache.get(stroke) ?? [];
+  const hit = list.find((e) => e.key === key);
+  if (hit) return hit.path;
+  const path = pathOf(strokeToSvgPath(stroke, page, true));
+  list.unshift({ key, path });
+  if (list.length > PATHS_PER_STROKE) list.length = PATHS_PER_STROKE;
+  pathCache.set(stroke, list);
+  return path;
 }
 
 // ── 연필 결 (v0.41) ──

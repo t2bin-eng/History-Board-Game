@@ -24,6 +24,9 @@ interface Props {
 }
 
 // 페이지 바의 축소 이미지: PDF 쪽·이미지·HTML 화면(빈 페이지, 웹 주소·동영상은 카드) + 그 위 필기·텍스트 상자
+/** 획이 바뀐 뒤 썸네일을 다시 그리기까지 (ms, v0.67.3) */
+const THUMB_INK_DELAY = 350;
+
 export const PageThumb = memo(function PageThumb({ page, doc, strokes, width, live = true }: Props) {
   const height = Math.round(width / pageAspect(page, doc.assets));
   const hostRef = useRef<HTMLDivElement>(null);
@@ -64,35 +67,45 @@ export const PageThumb = memo(function PageThumb({ page, doc, strokes, width, li
     };
   }, [visible, page, doc.assets]);
 
+  // 필기·글상자 그리기 (v0.67.3): 화면에 한 번이라도 보인 썸네일만, 처음이 아니면 획이 바뀐 뒤 잠깐 쉬었다 — 펜을 뗀 직후의 스크롤·키 입력과
+  // 겹치지 않게 (0.67.2까지는 획마다 바로, 안 보이는 쪽까지 모든 획을 다시 계산했다)
+  const paintedOnce = useRef(false);
   useEffect(() => {
-    const dpr = window.devicePixelRatio || 1;
-    const prepare = (canvas: HTMLCanvasElement | null) => {
-      if (!canvas) return null;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      const c = canvas.getContext("2d")!;
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return c;
-    };
-    const ctx = prepare(inkRef.current)!;
-    const marks = prepare(hlRef.current);
-    const under = prepare(underRef.current) ?? ctx;
-    const size = { width, height };
+    if (!visible) return;
     let cancelled = false;
-    // 화면과 같은 순서: 스티커(그림을 불러온 뒤) → 형광펜 → 펜 → 텍스트 상자
-    paintStickers(under, page, doc.assets, size, () => !cancelled)
-      .catch(() => undefined)
-      .then(() => loadBoxFonts(boxesOf(page)))
-      .then(() => {
-        if (cancelled) return;
-        if (marks) paintHighlighters(marks, strokes, size);
-        for (const s of strokes) if (!isHighlighter(s)) fillStroke(ctx, s, size);
-        paintBoxes(ctx, page, doc.pages, doc.hidden, size);
-      });
+    const paint = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const prepare = (canvas: HTMLCanvasElement | null) => {
+        if (!canvas) return null;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        const c = canvas.getContext("2d")!;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return c;
+      };
+      const ctx = prepare(inkRef.current)!;
+      const marks = prepare(hlRef.current);
+      const under = prepare(underRef.current) ?? ctx;
+      const size = { width, height };
+      // 화면과 같은 순서: 스티커(그림을 불러온 뒤) → 형광펜 → 펜 → 텍스트 상자
+      paintStickers(under, page, doc.assets, size, () => !cancelled)
+        .catch(() => undefined)
+        .then(() => loadBoxFonts(boxesOf(page)))
+        .then(() => {
+          if (cancelled) return;
+          if (marks) paintHighlighters(marks, strokes, size);
+          for (const s of strokes) if (!isHighlighter(s)) fillStroke(ctx, s, size);
+          paintBoxes(ctx, page, doc.pages, doc.hidden, size);
+        });
+    };
+    const t = paintedOnce.current ? window.setTimeout(paint, THUMB_INK_DELAY) : 0;
+    if (!paintedOnce.current) paint();
+    paintedOnce.current = true;
     return () => {
       cancelled = true;
+      clearTimeout(t);
     };
-  }, [strokes, width, height, page, doc.pages, doc.hidden, doc.assets]);
+  }, [visible, strokes, width, height, page, doc.pages, doc.hidden, doc.assets]);
 
   // 템플릿 무늬 (v0.45)
   const tpl =

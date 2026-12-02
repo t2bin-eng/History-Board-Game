@@ -32,7 +32,8 @@ export function DocTabs({ currentId, currentTitle, onSwitch, onHome }: Props) {
         (pairs) => alive && setTitles(Object.fromEntries(pairs)),
       );
     void load();
-    const off = onDocChange((_id, kind) => kind !== "thumb" && void load());
+    // 다른 기기에서 받았거나 지웠을 때만 (이 문서의 획 저장마다 다시 읽지 않게 — 지금 문서 제목은 currentTitle)
+    const off = onDocChange((_id, kind) => (kind === "remote" || kind === "deleted") && void load());
     return () => {
       alive = false;
       off();
