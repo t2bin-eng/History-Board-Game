@@ -1,5 +1,5 @@
 import { snapLineEnd } from "./beautify";
-import { clearlyCurved, recognizeCurve, smoothCurve } from "./curveFit";
+import { clearlyCurved, fitArc, recognizeCurve, smoothCurve } from "./curveFit";
 import { recognizeShape } from "./shapeRecognize";
 import { curveSpec, guessToSpec, lineEnds, lineSpec, nearlyStraight, shapeFits } from "./shapes";
 import type { ShapeSpec } from "./types";
@@ -50,6 +50,9 @@ export type HoldResult = Exclude<HoldGuess, null> | { type: "smooth"; pts: P[] }
 export function holdResult(px: P[], page: { width: number; height: number }, lineW: number, small: boolean, smallDevPx = 2): HoldResult {
   const g = guessHoldShape(px, page, lineW, false);
   if (g) return g;
+  // 원호 (v0.67.2): C · ( 처럼 한쪽으로 고르게 돈 곡선은 원·세워진 타원의 일부로 반듯하게
+  const arc = fitArc(px);
+  if (arc) return { type: "smooth", pts: arc };
   const smoothed = smoothCurve(px);
   if (smoothed && clearlyCurved(smoothed)) return { type: "smooth", pts: smoothed };
   if (small ? nearlyStraight(px, (len) => Math.max(smallDevPx, len * 0.14)) : nearlyStraight(px)) return { type: "line" };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layoutBox } from "../doc/textLayout";
 import type { Page, TextBox } from "../doc/types";
 import { paintBoxes } from "./boxPaint";
-import { measureFor } from "./textMeasure";
+import { canvasMeasureFor as measureFor } from "./textMeasure";
 
 // 썸네일·PDF 그리기 (v0.66 기본 맞춤): 화면처럼 문단 마지막 줄이 아니면 오른쪽 끝을 맞춘다
 function record(box: TextBox) {

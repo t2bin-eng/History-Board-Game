@@ -52,7 +52,8 @@ import { BOX_FONTS, boxTextStyle, type BoxFormat } from "../doc/boxFonts";
 import { RICH_BG_COLORS, RICH_COLORS } from "../doc/swatches";
 import { ColorGrid } from "../ui/ColorGrid";
 import { BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling } from "../doc/boxes";
-import { justifySpacing, layoutBox, leadLength, LINE_HEIGHT } from "../doc/textLayout";
+import { layoutBox, leadLength, LINE_HEIGHT } from "../doc/textLayout";
+import { justifyBoxes } from "./justifyDom";
 import { colorOfRange, lineSegments, segmentsOf, spansOf, type TextSeg } from "../doc/textSpans";
 import { frameAt, typedLines, typingPlan } from "../doc/typing";
 import type { BoxAnim, BoxArrow, BoxBorder, BoxEmphasis, BoxLink, Page, Sticker, TextBox, TextSpan } from "../doc/types";
@@ -299,7 +300,11 @@ export function BoxLayer(props: Props) {
   };
   const heightRatio = size.height / Math.max(1, size.width);
   // 앱에 넣은 글꼴은 쓰는 글자 묶음을 그때그때 받아 오므로, 다 받으면 다시 재서 그린다
-  useFontsVersion();
+  const fontsV = useFontsVersion();
+  // 기본 맞춤 (v0.67.2): 그린 뒤 화면에 그려진 줄 폭으로 양쪽을 맞춘다 (바뀐 상자만)
+  useLayoutEffect(() => {
+    if (layerRef.current) justifyBoxes(layerRef.current);
+  });
 
   // 이미지 끌기 (v0.52, 텍스트 모드)
   const grab = useRef<{ id: string; pointer: number; sx: number; sy: number; x0: number; y0: number; w: number; h: number; moved: boolean; locked?: boolean; last?: { x: number; y: number } } | null>(null);
@@ -1276,24 +1281,28 @@ export function BoxLayer(props: Props) {
             ) : b.veil ? (
               <VeilLabel b={b} rect={rect} />
             ) : (
-              <span className="text-box-text">
+              <span
+                className="text-box-text"
+                // 기본 맞춤 (v0.66, v0.67.2 화면 폭으로): 줄이 그려진 뒤 justifyBoxes가 data-j 줄의 간격을 채운다. 바뀌면 다시 (글꼴·크기·폭·줄)
+                data-jsig={
+                  layout.justifyWidth != null
+                    ? `${fontsV}|${fontSize.toFixed(3)}|${layout.fitted ? Math.round((live.w ?? 0) * size.width) : `a${Math.round(pos.x * size.width)}`}|${ts.key}|${layout.lines.join("\n")}`
+                    : undefined
+                }
+              >
                 {layout.lines.map((line, i) => {
-                  // 기본 맞춤 (v0.66): 문단 마지막 줄이 아니면 띄어쓰기(없으면 글자 사이)를 늘려 양쪽을 맞춘다. 들여쓰기는 그대로
-                  const sp = layout.justifyWidth != null && line ? justifySpacing(line, measure(line, layout.size), layout.justifyWidth, layout.ends[i]) : null;
-                  const spread = !!sp && (sp.word > 0 || sp.letter > 0);
-                  const shown = line ? (spread ? <JustifiedLine line={line} segs={segs?.[i]} /> : segs ? <Segs segs={segs[i]} /> : line) : "\u00a0";
-                  const k = size.width / 1000;
-                  // letter-spacing은 마지막 글자 뒤에도 붙어서 그만큼 오른쪽 여백을 줄여 둔다
-                  const lineStyle = spread ? { wordSpacing: sp!.word * k, letterSpacing: sp!.letter * k, marginRight: -sp!.letter * k } : undefined;
+                  // 문단 마지막 줄이 아니면 띄어쓰기(없으면 글자 사이)를 늘려 양쪽을 맞춘다. 들여쓰기는 그대로
+                  const jl = layout.justifyWidth != null && !!line.trim() && !layout.ends[i];
+                  const shown = line ? (jl ? <JustifiedLine line={line} segs={segs?.[i]} /> : segs ? <Segs segs={segs[i]} /> : line) : "\u00a0";
                   return b.anim?.emphasis === "highlight" ? (
                     // 형광펜 강조: 줄마다 글 너비만큼 칠한다 (줄마다 조금씩 늦게)
-                    <span key={i} className="tb-line" style={lineStyle}>
+                    <span key={i} className="tb-line" data-j={jl || undefined}>
                       <span className="tb-ink" style={{ "--i": i } as CSSProperties}>
                         {shown}
                       </span>
                     </span>
                   ) : (
-                    <span key={i} className="tb-line" style={lineStyle}>
+                    <span key={i} className="tb-line" data-j={jl || undefined}>
                       {shown}
                     </span>
                   );

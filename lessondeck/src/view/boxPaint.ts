@@ -6,7 +6,7 @@ import type { PageSize } from "../ink/geometry";
 import { boxRectPx } from "./boxGeometry";
 import { popupIconRectPx } from "../doc/stickers";
 import { boxTextStyle, canvasFont } from "../doc/boxFonts";
-import { measureFor } from "./textMeasure";
+import { canvasMeasureFor } from "./textMeasure";
 import { lineSegments, spansOf } from "../doc/textSpans";
 import { veilLabel } from "../doc/boxAnim";
 
@@ -24,7 +24,7 @@ export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Pag
   const scale = size.width / 1000;
   // 상자 잇는 화살표 (상자 아래)
   const rects = new Map<string, Rect>();
-  for (const b of boxesOf(page)) rects.set(b.id, boxRectPx(b, boxLabel(b, pages, hidden), size));
+  for (const b of boxesOf(page)) rects.set(b.id, boxRectPx(b, boxLabel(b, pages, hidden), size, true));
   // 팝업 그림 아이콘에 이은 화살표 (v0.52)
   for (const st of page.stickers ?? []) {
     const r = popupIconRectPx(st, size);
@@ -101,7 +101,7 @@ export function paintBoxes(ctx: CanvasRenderingContext2D, page: Page, pages: Pag
     }
     const label = boxLabel(b, pages, hidden);
     if (!label.trim()) continue;
-    const measure = measureFor(b);
+    const measure = canvasMeasureFor(b);
     const layout = layoutBox(b, label, heightRatio, measure);
     const fs = layout.size * scale;
     const lh = fs * LINE_HEIGHT;

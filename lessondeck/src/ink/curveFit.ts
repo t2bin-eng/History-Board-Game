@@ -409,3 +409,173 @@ export function clearlyCurved(pts: Pt[]): boolean {
   const chord = dist(pts[0], pts[pts.length - 1]);
   return curveBulge(pts) * chord > Math.max(STRAIGHT_MIN_PX, 0.06 * chord);
 }
+
+// ── 원호 맞추기 (v0.67.2, SPEC 6장 "곡선 다듬기 — 원호"): C · ( · ) 처럼 한쪽으로 고르게 도는 곡선은 원(또는 세워진 타원)의 일부로 반듯하게.
+// 베지어 하나는 반 바퀴 넘게 도는 곡선(C)을 맞추지 못해 0.67.1까지 C는 떨림만 걷어 낸 채 손 모양 그대로였고,
+// 살짝 꺾인 ( 는 꺾임 때문에 곡선으로 보지 않았다
+
+/** 원호로 볼 돈 각도 (도): 이보다 덜 돌면 곧은 선·곡선 하나 쪽, 더 돌면 닫힌 도형 쪽 */
+const ARC_MIN_TURN = 35;
+const ARC_MAX_TURN = 320;
+/** 반대로 돈 각도가 전체의 이만큼 넘으면 S자·물결 (원호 아님) */
+const ARC_BACK_TURN = 0.2;
+
+/** 원 맞추기: 대수(Kåsa)로 시작해 기하 거리(Landau 반복)로 다듬는다. 중심·반지름 */
+export function fitCircle(pts: Pt[]): { c: Pt; r: number } | null {
+  const n = pts.length;
+  if (n < 3) return null;
+  const mx = pts.reduce((s, p) => s + p[0], 0) / n;
+  const my = pts.reduce((s, p) => s + p[1], 0) / n;
+  let suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+  for (const [x, y] of pts) {
+    const u = x - mx;
+    const v = y - my;
+    suu += u * u;
+    svv += v * v;
+    suv += u * v;
+    suuu += u * u * u;
+    svvv += v * v * v;
+    suvv += u * v * v;
+    svuu += v * u * u;
+  }
+  const det = suu * svv - suv * suv;
+  if (Math.abs(det) < 1e-9) return null;
+  const bu = (suuu + suvv) / 2;
+  const bv = (svvv + svuu) / 2;
+  let c: Pt = [mx + (bu * svv - bv * suv) / det, my + (bv * suu - bu * suv) / det];
+  let r = 0;
+  for (let it = 0; it < 30; it++) {
+    let sr = 0, ux = 0, uy = 0;
+    for (const p of pts) {
+      const d = dist(p, c) || 1e-9;
+      sr += d;
+      ux += (p[0] - c[0]) / d;
+      uy += (p[1] - c[1]) / d;
+    }
+    r = sr / n;
+    const next: Pt = [mx - (r * ux) / n, my - (r * uy) / n];
+    const moved = dist(next, c);
+    c = next;
+    if (moved < 1e-4) break;
+  }
+  return Number.isFinite(r) && r > 0 ? { c, r } : null;
+}
+
+/** 세워진 타원 맞추기 (축이 가로·세로): A·x² + C·y² + D·x + E·y = 1 최소제곱. 중심·가로·세로 반지름 */
+function fitAxisEllipse(pts: Pt[]): { c: Pt; a: number; b: number } | null {
+  const n = pts.length;
+  const mx = pts.reduce((s, p) => s + p[0], 0) / n;
+  const my = pts.reduce((s, p) => s + p[1], 0) / n;
+  const sc = Math.max(1, ...pts.map((p) => Math.max(Math.abs(p[0] - mx), Math.abs(p[1] - my))));
+  // 정규 방정식 4×4 (가우스 소거)
+  const M = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0]);
+  for (const p of pts) {
+    const x = (p[0] - mx) / sc;
+    const y = (p[1] - my) / sc;
+    const row = [x * x, y * y, x, y];
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) M[i][j] += row[i] * row[j];
+      M[i][4] += row[i];
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    let piv = i;
+    for (let k = i + 1; k < 4; k++) if (Math.abs(M[k][i]) > Math.abs(M[piv][i])) piv = k;
+    if (Math.abs(M[piv][i]) < 1e-12) return null;
+    [M[i], M[piv]] = [M[piv], M[i]];
+    for (let k = 0; k < 4; k++) {
+      if (k === i) continue;
+      const f = M[k][i] / M[i][i];
+      for (let j = i; j < 5; j++) M[k][j] -= f * M[i][j];
+    }
+  }
+  const [A, C, D, E] = M.map((row, i) => row[4] / row[i]);
+  if (!(A > 0 && C > 0)) return null;
+  const G = 1 + (D * D) / (4 * A) + (E * E) / (4 * C);
+  if (!(G > 0)) return null;
+  return { c: [mx + (-D / (2 * A)) * sc, my + (-E / (2 * C)) * sc], a: Math.sqrt(G / A) * sc, b: Math.sqrt(G / C) * sc };
+}
+
+/** 중심 둘레로 돈 각 (라디안, 부호 = 도는 방향)과 반대로 돈 각의 합 */
+function sweepOf(angles: number[]): { span: number; back: number } {
+  let pos = 0;
+  let neg = 0;
+  for (let i = 1; i < angles.length; i++) {
+    let d = angles[i] - angles[i - 1];
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    if (d > 0) pos += d;
+    else neg -= d;
+  }
+  return { span: pos - neg, back: Math.min(pos, neg) };
+}
+
+/**
+ * 원호로 반듯하게 (v0.67.2): 한쪽으로 35~320° 고르게 돈 열린 곡선이 원(안 맞으면 세워진 타원, 반 바퀴 가까이 돈 것만) 가까이 있으면
+ * 그 원호 위의 점들(페이지 px, 약 2.5px 간격). 날카롭게 꺾인 곳·S자·물결·닫힌 모양이면 null
+ */
+export function fitArc(input: Pt[], why?: (reason: string) => void): Pt[] | null {
+  const no = (r: string) => {
+    why?.(r);
+    return null;
+  };
+  const raw = input.filter((p, i) => i === 0 || dist(p, input[i - 1]) > 0.5);
+  if (raw.length < 6) return no("점이 적음");
+  const pts = smooth(smooth(raw));
+  const cum = cumulative(pts);
+  const L = cum[cum.length - 1];
+  if (L < SMOOTH_CURVE_MIN) return no("짧음");
+  // 닫힌 모양(끝이 시작 가까이로 돌아옴)은 도형 쪽
+  if (dist(pts[0], pts[pts.length - 1]) < 0.1 * L) return no("닫힘");
+  // 날카롭게 꺾인 곳(ㄱ·ㄴ·<)은 원호가 아니다 — 살짝 꺾인 ( 는 아래 원에 가까운지로
+  if (hasCorner(pts, 75, Math.max(3, 0.06 * L), 0.06, true)) return no("꺾임");
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  // 뚜렷이 휜 것만 (두 끝을 잇는 줄에서 줄 길이의 8%·2px 넘게): 작은 곧은 선의 떨림도 작은 원에 맞아 버렸다
+  const chord = dist(pts[0], pts[pts.length - 1]);
+  const bulge = Math.max(...pts.map((p) => Math.abs(side(p, pts[0], pts[pts.length - 1]))));
+  if (bulge < Math.max(2, 0.08 * chord)) return no("거의 곧음");
+  // 쓴 점이 맞춘 곡선에서 크기의 10%(2px 이상) 안, 평균 5%(1px 이상) 안
+  const ok = (res: number[], scale: number) => {
+    const worst = Math.max(...res);
+    const mean = res.reduce((s2, d) => s2 + d, 0) / res.length;
+    return worst <= Math.max(2, 0.1 * scale) && mean <= Math.max(1, 0.05 * scale);
+  };
+  // 돈 각도는 맞춘 중심 둘레로 잰다 (획을 따라 잰 방향 변화는 떨림에 크게 흔들린다). 한쪽으로 35~320°, 반대로 돈 것은 15% 안
+  const turnOk = (sw: { span: number; back: number }) => {
+    const deg = (Math.abs(sw.span) * 180) / Math.PI;
+    return deg >= ARC_MIN_TURN && deg <= ARC_MAX_TURN && sw.back <= ARC_BACK_TURN * Math.abs(sw.span);
+  };
+  const along = (start: number, span: number, len: number, at: (t: number) => Pt): Pt[] => {
+    const n = Math.min(400, Math.max(12, Math.round(len / 2.5)));
+    return Array.from({ length: n + 1 }, (_, k) => at(start + (span * k) / n));
+  };
+  const circle = fitCircle(raw);
+  let circleSpan = 0;
+  if (circle) {
+    const { c, r } = circle;
+    const res = raw.map((p) => Math.abs(dist(p, c) - r));
+    const sw = sweepOf(pts.map((p) => Math.atan2(p[1] - c[1], p[0] - c[0])));
+    circleSpan = Math.abs(sw.span);
+    if (ok(res, Math.min(r, size)) && turnOk(sw)) {
+      const a0 = Math.atan2(raw[0][1] - c[1], raw[0][0] - c[0]);
+      return along(a0, sw.span, Math.abs(sw.span) * r, (t) => [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]);
+    }
+    why?.(`원: 최대 ${(Math.max(...res) / Math.min(r, size)).toFixed(3)} 평균 ${(res.reduce((s2, d) => s2 + d, 0) / res.length / Math.min(r, size)).toFixed(3)} 돈 각도 ${Math.round((sw.span * 180) / Math.PI)}° 반대 ${Math.round((sw.back * 180) / Math.PI)}°`);
+  }
+  // 반 바퀴 가까이 돈 것(C·U)은 세워진 타원도 (손으로 그린 C는 대개 위아래로 조금 길다)
+  if ((circleSpan * 180) / Math.PI < 150) return no("원에서 멂");
+  const e = fitAxisEllipse(raw);
+  if (!e || Math.max(e.a, e.b) > 2.2 * Math.min(e.a, e.b)) return no("타원 아님");
+  const angleOf = (p: Pt) => Math.atan2((p[1] - e.c[1]) / e.b, (p[0] - e.c[0]) / e.a);
+  // 타원까지 거리 ≈ (정규화한 반지름 − 1) × 그 방향 반지름
+  const res = raw.map((p) => {
+    const t = angleOf(p);
+    const rho = Math.hypot((p[0] - e.c[0]) / e.a, (p[1] - e.c[1]) / e.b);
+    return Math.abs(rho - 1) * Math.hypot(e.a * Math.cos(t), e.b * Math.sin(t));
+  });
+  const sw = sweepOf(pts.map(angleOf));
+  if (!ok(res, Math.min(e.a, e.b, size)) || !turnOk(sw)) return no(`타원에서 멂 ${(Math.max(...res) / Math.min(e.a, e.b, size)).toFixed(3)}`);
+  return along(angleOf(raw[0]), sw.span, (Math.abs(sw.span) * (e.a + e.b)) / 2, (t) => [e.c[0] + e.a * Math.cos(t), e.c[1] + e.b * Math.sin(t)]);
+}

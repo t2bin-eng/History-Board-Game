@@ -8,7 +8,7 @@ import { beautifyStroke, pathLengthPx, snapLineEnd } from "./beautify";
 import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
 import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, type ShapeTool } from "./shapes";
-import { guessHoldShape, holdResult } from "./holdShape";
+import { holdResult } from "./holdShape";
 import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
@@ -1125,17 +1125,30 @@ export function InkCanvas(props: Props) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로
         if (!g.drag.moved) stroke = makeShapeStroke(stroke.id, defaultShape(g.drag.kind, g.drag.start, p0), stroke, p0);
-      } else if (!stroke.shape && propsRef.current.shapeTool === "auto") {
+      } else if (!stroke.shape && !g.smoothed && propsRef.current.shapeTool === "auto") {
         // 자동 도형: 뗄 때 알아본 도형으로 (모르면 쓴 그대로)
         const px = stroke.points.map(([x, y]): [number, number] => [x * p0.width, y * p0.height]);
         // 쓴 획과 서로 가까울 때만 (v0.51, 멈춤 도형 보정과 같음). 곧은 획은 예전처럼 쓴 그대로
-        // 작은 획은 예전처럼 쓴 그대로 (자동은 멈추지 않고 뗄 때마다라, 글씨처럼 작은 획까지 도형으로 보면 안 된다)
+        // 작은 획은 도형으로 보지 않는다 (자동은 멈추지 않고 뗄 때마다라, 글씨처럼 작은 획까지 도형으로 보면 안 된다)
+        // v0.67.2: 멈춤 도형 보정과 같은 판정(holdResult)으로 곡선도 — C·( 는 원호로, 떨린 곡선은 매끈하게 (0.67.1까지 곡선 하나로 맞는 것만)
         const xs0 = px.map((q) => q[0]);
         const ys0 = px.map((q) => q[1]);
-        const autoSmall = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0)) * z0 < SHAPE_MIN_PX;
-        const auto = autoSmall ? null : guessHoldShape(px, p0, unitsToPx(stroke.width, p0), false);
-        if (auto && auto.type !== "line") stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
-        else {
+        const longSide = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0)) * z0;
+        const autoSmall = longSide < SHAPE_MIN_PX;
+        const auto = longSide < TINY_PX ? null : holdResult(px, p0, unitsToPx(stroke.width, p0), autoSmall, SMALL_LINE_DEV_PX / z0);
+        if (auto && (auto.type === "curve" || (auto.type === "shape" && !autoSmall))) stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
+        else if (auto?.type === "smooth") {
+          // 곡선 다듬기·원호: 멈춤 도형 보정과 같게 고른 굵기 (필기 보정·튄 획 잇기는 하지 않는다)
+          const pressures = stroke.points.map((q) => q[2]).sort((a, b) => a - b);
+          const mid = pressures[Math.floor(pressures.length / 2)] ?? 0.5;
+          g.smoothed = true;
+          stroke = {
+            ...stroke,
+            points: auto.pts.map(([x, y]): InkPoint => [Math.round((x / p0.width) * 1e5) / 1e5, Math.round((y / p0.height) * 1e5) / 1e5, mid]),
+            ...(stroke.tool === "pen" ? { fixedWidth: true as const } : {}),
+          };
+          pushLog("자동 도형: 곡선을 다듬음");
+        } else {
           // 두 획 화살표 (v0.62): 바로 앞 획에 촉을 그었으면 둘을 합친 화살표
           const paired = pairWithPrev(g, px);
           if (paired) {

@@ -2,11 +2,12 @@ import type { Rect } from "../doc/arrows";
 import { chromeWidth, layoutBox, LINE_HEIGHT } from "../doc/textLayout";
 import type { TextBox } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
-import { measureFor } from "./textMeasure";
+import { canvasMeasureFor, measureFor } from "./textMeasure";
 
 /** 상자가 페이지에서 차지하는 자리 (페이지 px). 화면 글상자·썸네일·화살표가 같은 값을 쓴다 */
-export function boxRectPx(b: TextBox, label: string, size: PageSize): Rect {
-  const measure = measureFor(b);
+/** canvas: 캔버스에 그리는 썸네일·PDF는 캔버스로 잰 폭 (v0.67.2, 화면은 화면 맞추기한 폭) */
+export function boxRectPx(b: TextBox, label: string, size: PageSize, canvas = false): Rect {
+  const measure = canvas ? canvasMeasureFor(b) : measureFor(b);
   const layout = layoutBox(b, label, size.height / Math.max(1, size.width), measure);
   const scale = size.width / 1000;
   const fs = layout.size * scale;
