@@ -60,3 +60,26 @@ describe("applyInk", () => {
     expect(applyInk(book, "p3", { type: "undo" })).toBe(book);
   });
 });
+
+describe("방금 쓴 점 거두기 (v0.67 펜 두 번 톡)", () => {
+  it("바로 앞 기록과 같은 획들이면 그 기록으로 돌아가 실행 취소 기록이 남지 않는다", () => {
+    const a = s("a");
+    const dot = s("dot");
+    let st = commit(emptyHistory, [a]);
+    st = commit(st, [a, dot]);
+    st = inkReducer(st, { type: "retract", strokes: [a] });
+    expect(st.present.map((x) => x.id)).toEqual(["a"]);
+    expect(st.past).toHaveLength(1);
+    expect(st.future).toEqual([]);
+    // 실행 취소는 점이 아니라 a를 지운다
+    st = inkReducer(st, { type: "undo" });
+    expect(st.present).toEqual([]);
+  });
+
+  it("기록과 다르면 보통 commit", () => {
+    const st0 = commit(commit(emptyHistory, [s("a")]), [s("a"), s("b")]);
+    const st = inkReducer(st0, { type: "retract", strokes: [s("b")] });
+    expect(st.present.map((x) => x.id)).toEqual(["b"]);
+    expect(st.past).toHaveLength(3);
+  });
+});

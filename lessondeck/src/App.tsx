@@ -3,6 +3,7 @@ import { AI_DOC_ID, openAiScratch, releaseAiScratch, type AiRequest } from "./do
 import type { DocState } from "./doc/types";
 import { Editor } from "./Editor";
 import { autoCheckDue, checkForUpdate, isSkipped, onOpenUpdateDialog, openUpdateDialog } from "./lib/appUpdate";
+import { loadTabs, openTab, saveTabs } from "./lib/docTabs";
 import { recordOpened } from "./lib/homePrefs";
 import { isNativeApp, showToast } from "./lib/platform";
 import { clearRenderCache } from "./pdf/renderCache";
@@ -50,6 +51,8 @@ export default function App() {
       return null;
     });
     if (!opened) {
+      // 열 수 없는 문서는 탭에서도 뺀다 (v0.67)
+      saveTabs(loadTabs().filter((t) => t !== docId));
       await setMeta("lastDocId", null);
       setRoute({ screen: "home" });
       showToast("문서를 열 수 없습니다");
@@ -58,6 +61,8 @@ export default function App() {
     editorDoc.current = opened.doc;
     // 홈 "최근 작업" (v0.59): 이 기기에서 연 시각
     recordOpened(docId);
+    // 문서 탭 (v0.67): 탭에 없으면 맨 오른쪽에
+    openTab(docId);
     await setMeta("lastDocId", docId);
     setRoute({ screen: "editor", docId, opened, version: Date.now() });
     if (notice) showToast(notice);
@@ -156,6 +161,7 @@ export default function App() {
           onAi={route.ai ? undefined : startAi}
           ai={route.ai ? aiProps : undefined}
           resumeLecture={route.resumeLecture}
+          onOpenDoc={route.ai ? undefined : (id) => void open(id)}
         />
       )}
       {syncOpen && <SyncPanel onClose={() => setSyncOpen(false)} />}

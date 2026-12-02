@@ -7709,3 +7709,298 @@ button.version-btn {
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* ── 문서 탭 (v0.67): 편집 화면 맨 위, 열어 둔 문서들. 지금 문서 탭은 상단 바와 이어진 색 ── */
+.doc-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 42px;
+  flex-shrink: 0;
+  padding: 5px 8px 0;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--divider);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.doc-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.doc-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 240px;
+  min-width: 128px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  color: var(--text-muted);
+}
+
+.doc-tab:not(.current):hover {
+  background: var(--hover);
+}
+
+.doc-tab.current {
+  height: 37px;
+  margin-bottom: -1px;
+  background: var(--chrome);
+  border-color: var(--divider);
+  color: var(--text);
+}
+
+.doc-tab-main,
+.doc-tab-close,
+.doc-tab-add {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.doc-tab-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.doc-tab.current .doc-tab-main svg {
+  color: var(--accent);
+}
+
+.doc-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-tab-close,
+.doc-tab-add {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--icon-muted);
+}
+
+.doc-tab-close {
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
+}
+
+.doc-tab-add {
+  width: 32px;
+  height: 32px;
+  margin: 0 0 2px 4px;
+}
+
+.doc-tab-close:hover,
+.doc-tab-add:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* ── 펜 원형 메뉴 (v0.67): 쓰던 자리에 지금 펜을 가운데, 둘레에 설정 단추 (PenWheel: 링 반지름 112 · 단추 56 · 바깥 170) ── */
+.pen-wheel {
+  position: fixed;
+  z-index: 70;
+  width: 0;
+  height: 0;
+}
+
+.pen-wheel::before {
+  content: "";
+  position: absolute;
+  left: -170px;
+  top: -170px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: var(--float-bg);
+  border: 1px solid var(--divider);
+  box-shadow: var(--float-shadow);
+  animation: pw-disc 160ms ease-out both;
+}
+
+@keyframes pw-disc {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.pw-center {
+  position: absolute;
+  left: -48px;
+  top: -66px;
+  width: 96px;
+  height: 132px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface-warm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  animation: pw-disc 160ms ease-out both;
+}
+
+.pw-center:hover {
+  background: var(--accent-soft);
+}
+
+.pw-glyph {
+  position: relative;
+  width: 28px;
+  height: 78px;
+}
+
+.pw-glyph svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.pw-center-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pw-center-more {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.pw-item {
+  position: absolute;
+  left: calc(var(--dx) - 44px);
+  top: calc(var(--dy) - 28px);
+  width: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: pw-pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: calc(var(--i) * 18ms);
+}
+
+@keyframes pw-pop {
+  from {
+    transform: translate(calc(-1 * var(--dx)), calc(-1 * var(--dy))) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.pw-btn {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--divider);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--icon);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.12);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pw-btn:hover {
+  background: var(--surface-warm-2);
+}
+
+.pw-btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.pw-btn.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.28);
+}
+
+.pw-label {
+  margin-top: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pw-label small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pw-label small.on {
+  color: var(--accent-text);
+}
+
+.pw-color-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.15);
+}
+
+.pw-width-line {
+  display: block;
+  width: 30px;
+  border-radius: 999px;
+}
+
+.pw-panel {
+  position: fixed;
+  z-index: 71;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  background: var(--float-bg);
+  box-shadow: var(--float-shadow);
+  animation: pw-disc 140ms ease-out both;
+}
+
+.pw-panel .ts-row + .ts-row {
+  margin-top: 8px;
+}
+
+.pw-colors {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+}
+
+.pw-colors .ts-swatch {
+  width: auto;
+  aspect-ratio: 1;
+  height: auto;
+}

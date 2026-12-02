@@ -102,12 +102,12 @@ export function PenPalette({ presets, activeId, onSelect, onOpenSettings, onHide
 }
 
 /** 펜 이름 (v0.41: 펜 종류) */
-function penName(p: PenPreset): string {
+export function penName(p: PenPreset): string {
   const kind = p.nib === "fountain" ? "만년필" : p.nib === "calligraphy" ? "캘리그래피 펜" : p.nib === "pencil" ? "연필" : "펜";
   return p.fixedWidth ? `고른 굵기 ${kind}` : kind;
 }
 
-function PenGlyph({ preset }: { preset: PenPreset }) {
+export function PenGlyph({ preset }: { preset: PenPreset }) {
   const hl = preset.tool === "highlighter";
   const nib = hl ? undefined : preset.nib;
   // 불투명도 (v0.41): 색 띠·펜촉을 그만큼 비치게

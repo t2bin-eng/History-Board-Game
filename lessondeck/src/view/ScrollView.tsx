@@ -63,7 +63,9 @@ interface Props {
   beautify?: boolean;
   webMode: "interact" | "ink";
   /** 그 페이지의 획을 저장 */
-  onCommit: (pageId: string, strokes: Stroke[]) => void;
+  onCommit: (pageId: string, strokes: Stroke[], how?: "retract") => void;
+  /** 펜 두 번 톡 (v0.67) → 펜 원형 메뉴 */
+  onPenDoubleTap?: (clientX: number, clientY: number) => void;
   onInkShift?: (pageId: string, scroll: WebScroll) => void;
   /** 스크롤하거나 다른 페이지에 펜을 대어 지금 페이지가 바뀜 */
   onCurrentChange: (pageId: string) => void;
@@ -674,7 +676,7 @@ function ScrollSlot(p: SlotProps) {
   const commitRef = useRef(p.onCommit);
   commitRef.current = p.onCommit;
   const pageId = page.id;
-  const onCommit = useCallback((next: Stroke[]) => commitRef.current(pageId, viewRef.current.back(next)), [pageId]);
+  const onCommit = useCallback((next: Stroke[], how?: "retract") => commitRef.current(pageId, viewRef.current.back(next), how), [pageId]);
   const shiftRef = useRef(p.onInkShift);
   shiftRef.current = p.onInkShift;
   useEffect(() => {
@@ -724,6 +726,7 @@ function ScrollSlot(p: SlotProps) {
         passFingers={passFingers}
         onCommit={onCommit}
         onShapeDrawn={p.onShapeDrawn}
+        onPenDoubleTap={p.onPenDoubleTap}
         shapeTool={p.shapeTool}
         onLasso={p.onLasso}
       />

@@ -53,7 +53,9 @@ interface Props {
   beautify?: boolean;
   /** HTML·URL 페이지의 판서/조작 모드 (SPEC F6). 조작 모드면 터치·펜이 웹앱으로 간다. */
   webMode: "interact" | "ink";
-  onCommit: (strokes: Stroke[]) => void;
+  onCommit: (strokes: Stroke[], how?: "retract") => void;
+  /** 펜 두 번 톡 (v0.67) → 펜 원형 메뉴 */
+  onPenDoubleTap?: (clientX: number, clientY: number) => void;
   /** HTML 페이지 웹앱이 스크롤돼 필기를 옮겨 그리는 만큼이 바뀌면 (v0.36: 도형 고르기·AI로 보내기가 화면 좌표를 맞추려고) */
   onInkShift?: (pageId: string, scroll: WebScroll) => void;
   onNavigate: (delta: 1 | -1) => void;
@@ -120,7 +122,7 @@ export function PageView(props: Props) {
   viewRef.current = view;
   const commitRef = useRef(props.onCommit);
   commitRef.current = props.onCommit;
-  const onCommit = useCallback((next: Stroke[]) => commitRef.current(viewRef.current.back(next)), []);
+  const onCommit = useCallback((next: Stroke[], how?: "retract") => commitRef.current(viewRef.current.back(next), how), []);
   const inkShiftRef = useRef(props.onInkShift);
   inkShiftRef.current = props.onInkShift;
   useEffect(() => {
@@ -282,6 +284,7 @@ export function PageView(props: Props) {
             passFingers={passFingers}
             onCommit={onCommit}
             onShapeDrawn={props.onShapeDrawn}
+            onPenDoubleTap={props.onPenDoubleTap}
             shapeTool={props.shapeTool}
             onLasso={props.onLasso}
           />

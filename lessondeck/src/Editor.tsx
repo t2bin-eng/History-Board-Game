@@ -36,6 +36,7 @@ import {
   Palette,
   PanelLeft,
   PenLine,
+  PenTool,
   Pipette,
   Plus,
   Presentation,
@@ -118,7 +119,7 @@ import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
 import { pageBaseImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
 import { eraserTakes } from "./ink/eraser";
 import { usePenSettings } from "./ink/usePenSettings";
-import { STABILIZE_LEVELS } from "./ink/smoothing";
+import { STABILIZE_LEVELS, type StabilizeLevel } from "./ink/smoothing";
 import { pickColorAt } from "./lib/eyedropper";
 import { openUpdateDialog } from "./lib/appUpdate";
 import { PEN_BUTTON_ACTIONS } from "./ink/penButton";
@@ -180,6 +181,8 @@ import { onBackPress } from "./lib/nativeShell";
 import { openExternal } from "./lib/webFrames";
 import { DebugPanel } from "./ui/DebugPanel";
 import { IconButton } from "./ui/IconButton";
+import { DocTabs } from "./ui/DocTabs";
+import { PenWheel } from "./ui/PenWheel";
 import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { PagePanel } from "./ui/PagePanel";
@@ -241,6 +244,8 @@ interface Props {
   ai?: { onClose: () => void };
   /** AI 창에서 돌아올 때 강의 모드였으면 그대로 */
   resumeLecture?: boolean;
+  /** 문서 탭 (v0.67): 다른 문서 열기 (이 문서는 저장하고 닫는다). 없으면 탭 줄 없음 */
+  onOpenDoc?: (docId: string) => void;
 }
 
 function lastPageKey(docId: string) {
@@ -258,7 +263,7 @@ function initialPageId(doc: DocState): string {
 }
 
 // 문서 하나를 열어 판서하는 화면
-export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, resumeLecture }: Props) {
+export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, resumeLecture, onOpenDoc }: Props) {
   // 테마 (v0.49): 바뀌면 그림·아이콘을 다시 그린다
   const theme = useTheme();
   /** 테마 고르기 창 (v0.49) */
@@ -318,6 +323,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 버튼 동작이 지우개일 때만 버튼을 누르는 동안 지우개 표시 */
   const sideEraser = sideDown && penButton === "eraser";
   const [popover, setPopover] = useState<Popover>(null);
+  /** 펜 원형 메뉴 (v0.67): 연 자리 (화면 좌표) */
+  const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
+  // 도구·페이지가 바뀌면 닫는다 (다시 펜으로 왔을 때 저절로 열려 있지 않게)
+  useEffect(() => setWheel(null), [tool, currentId]);
   const [addMenu, setAddMenu] = useState<{ index: number; left: number; top: number } | null>(null);
   const [fingerDraw, setFingerDraw] = usePersistentFlag("lessondeck.fingerDraw", false);
   /** 보기 (v0.44): 이어 보기(세로 스크롤, 기본) · 한 장씩. 강의 모드는 늘 한 장씩 */
@@ -678,6 +687,15 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     onHome();
   };
 
+  /** 문서 탭 (v0.67): 다른 문서로 — 홈으로 갈 때처럼 녹음을 마치고 저장한 뒤 */
+  const switchDoc = async (docId: string) => {
+    if (!onOpenDoc) return;
+    await finishRecording();
+    await flushManifest();
+    await refreshThumb();
+    onOpenDoc(docId);
+  };
+
   // ── 홈 카드 썸네일 (v0.22) ──
   const libraryView = useLibraryView();
   const thumbPageId = libraryView?.lib.covers[doc.id]?.page;
@@ -1010,9 +1028,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const id = currentIdRef.current;
     if (id) setInk((b) => applyInk(b, id, action));
   }, []);
-  const onCommit = useCallback((next: Stroke[]) => inkAction({ type: "commit", strokes: next }), [inkAction]);
+  const onCommit = useCallback((next: Stroke[], how?: "retract") => inkAction({ type: how ?? "commit", strokes: next }), [inkAction]);
   /** 이어 보기 (v0.44): 지금 페이지가 아닌 페이지에도 쓴다 */
-  const onCommitPage = useCallback((pageId: string, next: Stroke[]) => setInk((b) => applyInk(b, pageId, { type: "commit", strokes: next })), []);
+  const onCommitPage = useCallback((pageId: string, next: Stroke[], how?: "retract") => setInk((b) => applyInk(b, pageId, { type: how ?? "commit", strokes: next })), []);
   const onScrollCurrent = useCallback((pageId: string) => setCurrentId(pageId), []);
 
   /**
@@ -2392,6 +2410,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               icon: <Shapes size={18} />,
               onSelect: () => setPopover({ kind: "shapes", ...pickerAt(menu.x, menu.y) }),
             },
+            // 펜 원형 메뉴 (v0.67): 펜으로 같은 자리를 빠르게 두 번 눌러도 열린다
+            (tool === "pen" || tool === "highlighter") && {
+              label: "펜 메뉴",
+              icon: <PenTool size={18} />,
+              hint: "펜 두 번 톡",
+              onSelect: () => openWheel(menu.x, menu.y),
+            },
           ],
           [
             {
@@ -2863,6 +2888,36 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   }, [inkAction, goTo, enterLecture, exitLecture, lecture, selectedBox, editingBox]);
 
   const popoverPreset = popover?.kind === "preset" ? presets.find((p) => p.id === popover.id) : undefined;
+  /** 펜 설정 창과 펜 원형 메뉴(v0.67)가 같이 쓰는 보정 켜고 끄기·손떨림 보정 세기 */
+  const correctionProps = {
+    straighten,
+    beautify,
+    onStraighten: (on: boolean) => {
+      setStraighten(on);
+      showToast(on ? "도형 보정: 긋다가 떼지 않고 멈추면 원·사각형 같은 도형이나 직선이 됩니다" : "도형 보정을 껐습니다");
+    },
+    onBeautify: (on: boolean) => {
+      setBeautify(on);
+      showToast(on ? "필기 보정: 펜을 뗄 때 글씨를 반듯하게 다듬습니다" : "필기 보정을 껐습니다");
+    },
+  };
+  const stabilizeProps = {
+    level: stabilize,
+    onChange: (l: StabilizeLevel) => {
+      setStabilize(l);
+      showToast(
+        `손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === l)?.label}${l === 0 ? " — 쓴 그대로 그립니다 (떨림도 그대로)" : l > 2 ? " — 떨림이 더 줄지만 작은 글씨의 꺾인 곳은 조금 둥글어집니다" : ""}`,
+      );
+    },
+  };
+  /** 펜 원형 메뉴 열기 (v0.67): 펜 두 번 톡·길게 누르기 메뉴 "펜 메뉴" — 펜·형광펜일 때만 */
+  const openWheel = (x: number, y: number) => {
+    if (tool !== "pen" && tool !== "highlighter") return;
+    setPopover(null);
+    setMenu(null);
+    setAddMenu(null);
+    setWheel({ x, y });
+  };
 
   /** 이어 보기 (v0.44): 강의 모드는 늘 한 장씩 */
   const scrollView = viewMode === "scroll" && !lecture;
@@ -3250,6 +3305,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onFingerDraw={() => setFingerDraw((v) => !v)}
         />
       ) : (
+      <>
+      {!lecture && onOpenDoc && <DocTabs currentId={doc.id} currentTitle={doc.title} onSwitch={(id) => void switchDoc(id)} onHome={() => void goHome()} />}
       <header className="topbar">
         <div className="topbar-left">
           <IconButton label="문서 목록" onClick={goHome}>
@@ -3305,6 +3362,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           </IconButton>
         </div>
       </header>
+      </>
       )}
       <input
         ref={fileRef}
@@ -3477,6 +3535,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             currentId={currentId}
             strokesFor={(id) => (id === currentId ? canvasStrokes : (ink[id]?.present ?? NO_STROKES))}
             onShapeDrawn={setSelectedShape}
+            onPenDoubleTap={openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3518,6 +3577,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             pageIndex={pageIndex}
             strokes={canvasStrokes}
             onShapeDrawn={setSelectedShape}
+            onPenDoubleTap={openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3593,32 +3653,32 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             setEyedrop({ presetId: popoverPreset.id, left: popover.left, top: popover.top });
             setPopover(null);
           }}
-          stabilize={{
-            level: stabilize,
-            onChange: (l) => {
-              setStabilize(l);
-              showToast(
-                `손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === l)?.label}${l === 0 ? " — 쓴 그대로 그립니다 (떨림도 그대로)" : l > 2 ? " — 떨림이 더 줄지만 작은 글씨의 꺾인 곳은 조금 둥글어집니다" : ""}`,
-              );
-            },
-          }}
+          stabilize={stabilizeProps}
           penButton={{ action: penButton, onChange: (a) => {
             setPenButton(a);
             showToast(`S펜 버튼을 누른 채 쓰면: ${PEN_BUTTON_ACTIONS.find((x) => x.id === a)?.label}`);
           } }}
-          correction={{
-            straighten,
-            beautify,
-            onStraighten: (on) => {
-              setStraighten(on);
-              showToast(on ? "도형 보정: 긋다가 떼지 않고 멈추면 원·사각형 같은 도형이나 직선이 됩니다" : "도형 보정을 껐습니다");
-            },
-            onBeautify: (on) => {
-              setBeautify(on);
-              showToast(on ? "필기 보정: 펜을 뗄 때 글씨를 반듯하게 다듬습니다" : "필기 보정을 껐습니다");
-            },
-          }}
+          correction={correctionProps}
           onClose={closePopover}
+        />
+      )}
+      {wheel && (tool === "pen" || tool === "highlighter") && (
+        <PenWheel
+          x={wheel.x}
+          y={wheel.y}
+          preset={activePreset}
+          onChange={(patch) => {
+            patchPreset(activePreset.id, patch);
+            if (patch.color) rememberColor(activePreset.tool, patch.color);
+          }}
+          correction={correctionProps}
+          stabilize={stabilizeProps}
+          recent={recentColors[activePreset.tool]}
+          onMore={(anchor) => {
+            setWheel(null);
+            setPopover({ kind: "preset", id: activePreset.id, ...anchor });
+          }}
+          onClose={() => setWheel(null)}
         />
       )}
       {popover?.kind === "template" &&

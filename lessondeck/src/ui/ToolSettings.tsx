@@ -52,8 +52,8 @@ type Props =
 const LEVEL_NAMES = ["가늘게", "보통", "굵게"];
 
 /** 굵기 다이얼 범위 (v0.56, 페이지 가로 1000 기준): 펜 0.5~12 (0.1씩), 형광펜 4~50 (1씩) */
-const PEN_DIAL = { min: 0.5, max: 12, step: 0.1 };
-const HL_DIAL = { min: 4, max: 50, step: 1 };
+export const PEN_DIAL = { min: 0.5, max: 12, step: 0.1 };
+export const HL_DIAL = { min: 4, max: 50, step: 1 };
 
 /** 펜 종류 (v0.41): 볼펜은 nib 없음 */
 const NIB_CHOICES: { id: PenNib | undefined; label: string; art: string | string[] }[] = [
@@ -64,7 +64,7 @@ const NIB_CHOICES: { id: PenNib | undefined; label: string; art: string | string
   { id: "pencil", label: "연필", art: "editor-tools/mechanical-pencil" },
 ];
 /** 불투명도 (v0.41): 1이면 opacity 없음 */
-const OPACITY_CHOICES = [1, 0.8, 0.6, 0.4];
+export const OPACITY_CHOICES = [1, 0.8, 0.6, 0.4];
 
 function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (on: boolean) => void; label: string; hint: string }) {
   return (

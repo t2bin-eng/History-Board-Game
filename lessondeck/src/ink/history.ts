@@ -14,7 +14,9 @@ export type InkAction =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "clear" }
-  | { type: "reset" };
+  | { type: "reset" }
+  /** 방금 쓴 것을 기록 없이 거둔다 (v0.67 펜 두 번 톡: 첫 톡의 점). 바로 앞 기록과 같은 획들이면 그 기록으로 돌아가고, 아니면 commit */
+  | { type: "retract"; strokes: Stroke[] };
 
 const LIMIT = 100;
 
@@ -44,6 +46,13 @@ export function inkReducer(state: InkHistory, action: InkAction): InkHistory {
       return { past: [...state.past, state.present].slice(-LIMIT), present: [], future: [] };
     case "reset":
       return emptyHistory;
+    case "retract": {
+      const prev = state.past[state.past.length - 1];
+      if (prev && prev.length === action.strokes.length && prev.every((s, i) => s.id === action.strokes[i].id)) {
+        return { past: state.past.slice(0, -1), present: prev, future: state.future };
+      }
+      return inkReducer(state, { type: "commit", strokes: action.strokes });
+    }
   }
 }
 
