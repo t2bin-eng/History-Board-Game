@@ -2,7 +2,7 @@ import {
   CalendarClock,
   CalendarDays,
   ChevronRight,
-  Circle,
+  Check,
   Clock,
   CloudAlert,
   CloudCheck,
@@ -559,8 +559,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
 
   const cornerButton = (item: CardItem, title: string) =>
     selecting ? (
-      <span className="sel-mark" aria-hidden="true">
-        {selected.has(itemKey(item)) ? <CircleCheck size={22} /> : <Circle size={22} />}
+      // 고르면 테마 색으로 채운 원에 흰 체크, 아니면 빈 원 (v0.68.1 — 0.68까지는 짙은 원 위 테마 색 체크라 수련 정원 테마에서 거의 안 보였다)
+      <span className={`sel-mark${selected.has(itemKey(item)) ? " on" : ""}`} aria-hidden="true">
+        {selected.has(itemKey(item)) && <Check size={17} strokeWidth={3.2} />}
       </span>
     ) : (
       <button className="card-menu-btn" aria-label={`${title} 메뉴`} onClick={(e) => openMenuFromButton(item, e.currentTarget)}>
