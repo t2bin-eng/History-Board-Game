@@ -8054,3 +8054,43 @@ button.version-btn {
 .doc-card.selected .doc-info strong {
   color: var(--accent-text);
 }
+
+/* 대화 상자 체크 (v0.68.2, 문서 합치기 "원래 문서 지우기") */
+.dialog-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.dialog-check.on {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+
+.dialog-check input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--danger);
+  flex-shrink: 0;
+}
+
+.dialog-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dialog-check small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}

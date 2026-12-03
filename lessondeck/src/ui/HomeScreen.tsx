@@ -969,12 +969,17 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
             return d ? [{ id, title: d.title, pageCount: d.pageCount }] : [];
           })}
           onClose={() => setDialog(null)}
-          onMerge={(ids, title) => {
+          onMerge={(ids, title, removeOriginals) => {
             setDialog(null);
             setSelecting(false);
             void run("합치기", async () => {
               const id = await mergeDocs(ids, title);
-              showToast(`문서 ${ids.length}개를 ${josa(`‘${title}’`, "으로", "로")} 합쳤습니다. 원래 문서는 그대로 있습니다`);
+              const merged = `문서 ${ids.length}개를 ${josa(`‘${title}’`, "으로", "로")} 합쳤습니다`;
+              if (removeOriginals) {
+                // 원래 문서 지우기 (v0.68.2): 합치기가 끝난 뒤에만, 휴지통으로 (되돌리기로 바로 되살림)
+                await trashDocs(ids);
+                showToast(`${merged}. 원래 문서 ${ids.length}개는 휴지통으로 옮겼습니다`, { label: "되돌리기", run: () => void restoreDocs(ids) });
+              } else showToast(`${merged}. 원래 문서는 그대로 있습니다`);
               return id;
             });
           }}

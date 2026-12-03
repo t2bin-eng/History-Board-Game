@@ -126,9 +126,20 @@ export function mergedTitle(titles: string[]): string {
   return `${titles[0]} 외 ${titles.length - 1}개`;
 }
 
-/** 문서 합치기: 순서 정하기 · 제목 → 새 문서 */
-export function MergeDialog({ items, onClose, onMerge }: { items: MergeItem[]; onClose: () => void; onMerge: (ids: string[], title: string) => void }) {
+/** 문서 합치기: 순서 정하기 · 제목 · 원래 문서 지우기(v0.68.2) → 새 문서 */
+export function MergeDialog({
+  items,
+  onClose,
+  onMerge,
+}: {
+  items: MergeItem[];
+  onClose: () => void;
+  /** removeOriginals: 합친 뒤 고른 문서를 휴지통으로 */
+  onMerge: (ids: string[], title: string, removeOriginals: boolean) => void;
+}) {
   const [order, setOrder] = useState(items);
+  // 원래 문서 지우기 (v0.68.2): 기본은 남김 — 고르면 합친 뒤 휴지통으로(30일 동안 되살릴 수 있음)
+  const [removeOriginals, setRemoveOriginals] = useState(false);
   const auto = mergedTitle(order.map((d) => d.title));
   const [title, setTitle] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -147,7 +158,9 @@ export function MergeDialog({ items, onClose, onMerge }: { items: MergeItem[]; o
   return (
     <Dialog title="문서 합치기" icon={<Layers size={18} />} className="doc-dialog merge-dialog" onClose={onClose}>
       <p className="dialog-text">
-        <small>이 순서대로 페이지를 이어 붙여 새 문서를 만듭니다. 고른 문서는 그대로 남습니다.</small>
+        <small>
+          이 순서대로 페이지를 이어 붙여 새 문서를 만듭니다. {removeOriginals ? "합친 뒤 고른 문서는 휴지통으로 옮깁니다." : "고른 문서는 그대로 남습니다."}
+        </small>
       </p>
       <ol className="merge-list">
         {order.map((d, i) => (
@@ -174,10 +187,18 @@ export function MergeDialog({ items, onClose, onMerge }: { items: MergeItem[]; o
           if (name) onMerge(
             order.map((d) => d.id),
             name,
+            removeOriginals,
           );
         }}
       >
         <input ref={input} value={title ?? auto} aria-label="합친 문서 이름" maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+        <label className={`dialog-check${removeOriginals ? " on" : ""}`}>
+          <input type="checkbox" checked={removeOriginals} onChange={(e) => setRemoveOriginals(e.target.checked)} />
+          <span>
+            원래 문서 지우기
+            <small>합친 뒤 고른 문서 {order.length}개를 휴지통으로 (30일 동안 되살릴 수 있음)</small>
+          </span>
+        </label>
         <footer className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>
             취소
