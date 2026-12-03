@@ -183,6 +183,7 @@ import { DebugPanel } from "./ui/DebugPanel";
 import { IconButton } from "./ui/IconButton";
 import { DocTabs } from "./ui/DocTabs";
 import { PenWheel } from "./ui/PenWheel";
+import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
 import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { PagePanel } from "./ui/PagePanel";
@@ -349,6 +350,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [straighten, setStraighten] = usePersistentFlag("lessondeck.straighten", true);
   /** 도형 보정을 하는 때 (v0.68): 뗄 때마다 (0.67까지 도형 모드 "자동") · 아니면 멈추면 */
   const [shapeLift, setShapeLift] = usePersistentFlag("lessondeck.shapeLift", false);
+  /** 펜 띄워 미리보기 (v0.69, ui/PenHoverTip이 기기 설정을 읽음) */
+  const [penHover, setPenHover] = usePersistentFlag(PEN_HOVER_KEY, true);
   const shapeCorrection: ShapeCorrection = !straighten ? "off" : shapeLift ? "lift" : "hold";
   const shapeOnLift = shapeCorrection === "lift";
   // 필기 보정 (v0.55부터 기본 끔, 새 키 — 펜을 뗄 때 글씨가 바뀌어 보정이 세다는 의견. 삼성노트처럼 쓴 그대로)
@@ -3674,6 +3677,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             showToast(`S펜 버튼을 누른 채 쓰면: ${PEN_BUTTON_ACTIONS.find((x) => x.id === a)?.label}`);
           } }}
           correction={correctionProps}
+          penHover={{
+            on: penHover,
+            onChange: (on) => {
+              setPenHover(on);
+              showToast(on ? "펜 띄워 미리보기: S펜을 화면 위에 띄우면 단추 이름·문서 정보가 보입니다" : "펜 띄워 미리보기를 껐습니다");
+            },
+          }}
           onClose={closePopover}
         />
       )}

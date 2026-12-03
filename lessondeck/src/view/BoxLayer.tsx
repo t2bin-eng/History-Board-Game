@@ -51,7 +51,7 @@ import { EMPHASES, MAX_NOTE_W, MIN_NOTE_W, NOTE_COLORS, NOTE_LABEL_MAX, noteOf, 
 import { BOX_FONTS, boxTextStyle, type BoxFormat } from "../doc/boxFonts";
 import { RICH_BG_COLORS, RICH_COLORS } from "../doc/swatches";
 import { ColorGrid } from "../ui/ColorGrid";
-import { BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling } from "../doc/boxes";
+import { BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling, pageNumberLabel } from "../doc/boxes";
 import { layoutBox, leadLength, LINE_HEIGHT } from "../doc/textLayout";
 import { justifyBoxes } from "./justifyDom";
 import { colorOfRange, lineSegments, segmentsOf, spansOf, type TextSeg } from "../doc/textSpans";
@@ -1321,7 +1321,7 @@ export function BoxLayer(props: Props) {
         if (!editMode && b.link?.type === "url") {
           return (
             <Fragment key={b.id}>
-              <a {...common} href={b.link.url} target="_blank" rel="noopener noreferrer" title={b.link.url} draggable={false}>
+              <a {...common} href={b.link.url} target="_blank" rel="noopener noreferrer" title={b.link.url} data-hover-tip="웹 링크 열기" data-hover-sub={b.link.url} draggable={false}>
                 {body}
               </a>
             </Fragment>
@@ -1365,6 +1365,17 @@ export function BoxLayer(props: Props) {
               {...common}
               role={b.link && !editMode ? "link" : undefined}
               aria-disabled={dangling || undefined}
+              // 펜 띄워 미리보기 (v0.69): 어디로 가는 링크인지
+              data-hover-tip={
+                b.link?.type === "page"
+                  ? dangling
+                    ? "이어진 페이지가 없음"
+                    : `${pageNumberLabel(pages, hidden, b.link.pageId) ?? "페이지"}${b.role === "back" ? "로 돌아가기" : "로 가기"}`
+                  : b.link?.type === "url"
+                    ? "웹 링크"
+                    : undefined
+              }
+              data-hover-sub={b.link?.type === "url" ? b.link.url : undefined}
               title={isAutoPageLink(b) ? boxPlainLabel(b, pages, hidden) : undefined}
               onClick={() => {
                 // 펼치는 중에 누르면 바로 다 보인다

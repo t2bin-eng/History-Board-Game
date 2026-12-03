@@ -8094,3 +8094,58 @@ button.version-btn {
   font-weight: 500;
   color: var(--text-muted);
 }
+
+/* ── 펜 띄워 미리보기 (v0.69): S펜을 띄운 자리의 이름·정보 (알림처럼 먹색 알약, 그림이 있으면 카드) ── */
+.hover-tip {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.95);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  animation: hover-tip-in 120ms ease-out both;
+}
+
+@keyframes hover-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+.hover-tip strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.hover-tip small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.78);
+  overflow-wrap: anywhere;
+}
+
+.hover-tip.with-img {
+  padding: 8px;
+  width: 240px;
+}
+
+/* 그림 칸 높이를 정해 둔다: 그림을 읽기 전에 자리를 잡아도 아래로 길어져 가리킨 것을 덮지 않게 */
+.hover-tip.with-img img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  object-fit: contain;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: #fff;
+}

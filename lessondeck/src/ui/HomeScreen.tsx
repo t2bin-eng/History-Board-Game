@@ -772,7 +772,15 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               const item: CardItem = { kind: "doc", id: doc.id };
               return (
                 <article key={doc.id} className={cardClass("doc-card", item)} {...bind(item)}>
-                  <button className="doc-open" onClick={() => activate(item)} aria-label={`${doc.title} ${selecting ? "선택" : "열기"}`}>
+                  <button
+                    className="doc-open"
+                    onClick={() => activate(item)}
+                    aria-label={`${doc.title} ${selecting ? "선택" : "열기"}`}
+                    // 펜 띄워 미리보기 (v0.69): 전체 제목 · 쪽수 · 고친 때 · 폴더, 페이지 그림이 있으면 그것도
+                    data-hover-tip={doc.title}
+                    data-hover-sub={`${doc.pageCount}쪽 · ${relativeTime(doc.updatedAt)} 고침 · ${pathLabel(docFolderOf.get(doc.id) ?? null)}`}
+                    data-hover-img={doc.thumb}
+                  >
                     <DocCover doc={doc} choice={view.lib.covers[doc.id]} />
                     {isPinned(view.lib, doc.id) && (
                       <span className="pin-badge" title="즐겨찾기 고정">

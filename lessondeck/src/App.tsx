@@ -13,6 +13,7 @@ import { onDocChange, openDoc, releaseDoc, type OpenedDoc } from "./store/docSto
 import { initSync } from "./sync/syncEngine";
 import { HomeScreen } from "./ui/HomeScreen";
 import { SyncButton, SyncPanel } from "./ui/SyncPanel";
+import { PenHoverTip } from "./ui/PenHoverTip";
 import { Toaster } from "./ui/Toaster";
 import { UpdateDialog } from "./ui/UpdateDialog";
 
@@ -167,6 +168,7 @@ export default function App() {
       {syncOpen && <SyncPanel onClose={() => setSyncOpen(false)} />}
       {updateOpen && <UpdateDialog onClose={() => setUpdateOpen(false)} />}
       <Toaster />
+      <PenHoverTip />
     </>
   );
 }

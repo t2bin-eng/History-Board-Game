@@ -52,6 +52,9 @@ export function PenPalette({ presets, activeId, onSelect, onOpenSettings, onHide
             className={`pen-slot${p.id === activeId ? " active" : ""}`}
             aria-label={`${p.tool === "highlighter" ? (p.straight ? "직선 형광펜" : "형광펜") : penName(p)} ${p.color}${p.tool === "pen" && p.opacity && p.opacity < 1 ? ` ${Math.round(p.opacity * 100)}%` : ""}`}
             aria-pressed={p.id === activeId}
+            // 펜 띄워 미리보기 (v0.69)
+            data-hover-tip={`${p.tool === "highlighter" ? (p.straight ? "직선 형광펜" : "형광펜") : penName(p)}${p.id === activeId ? " (쓰는 중 — 한 번 더 누르면 설정)" : ""}`}
+            data-hover-sub={`굵기 ${p.tool === "highlighter" ? Math.round(p.width) : p.width.toFixed(1)}${p.tool === "pen" && p.opacity && p.opacity < 1 ? ` · 불투명도 ${Math.round(p.opacity * 100)}%` : ""}${p.tool === "pen" && p.fixedWidth ? " · 고른 굵기" : ""}`}
             onClick={(e) => {
               if (p.id === activeId) onOpenSettings(p.id, e.currentTarget.getBoundingClientRect());
               else onSelect(p.id);

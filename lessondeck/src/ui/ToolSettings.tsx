@@ -39,6 +39,8 @@ type Props =
       recent?: string[];
       /** 스포이트로 화면에서 색 가져오기 (v0.42) */
       onEyedropper?: () => void;
+      /** 펜 띄워 미리보기 (v0.69, 기기 설정) */
+      penHover?: { on: boolean; onChange: (on: boolean) => void };
       /** 손떨림 보정 세기 (v0.42, 기기 설정) */
       stabilize?: { level: StabilizeLevel; onChange: (level: StabilizeLevel) => void };
       onClose: () => void;
@@ -353,6 +355,11 @@ export function ToolSettings(props: Props) {
                 ))}
               </div>
             </>
+          )}
+          {props.penHover && (
+            <div className="ts-row ts-toggles" aria-label="S펜">
+              <Toggle on={props.penHover.on} onChange={props.penHover.onChange} label="펜 띄워 미리보기" hint="S펜을 띄우면 단추 이름·문서 정보" />
+            </div>
           )}
         </>
       ) : (
