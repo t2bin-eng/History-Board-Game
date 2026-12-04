@@ -1,4 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { pushLog } from "../lib/debugStore";
+import { nativeStylusTouching } from "../lib/inputState";
+import { penNear } from "../lib/penNear";
+import { isNativeApp } from "../lib/platform";
 
 // 펜 띄워 미리보기 (v0.69, SPEC 6장 "펜 띄워 미리보기", 5장 lessondeck.penHover): S펜을 화면 위에 띄우면(닿기 전 커서, 호버)
 // 그 자리의 단추 이름·문서 정보를 작은 팝업으로 — 삼성 에어뷰처럼. 펜이 닿거나 멀어지면 바로 닫는다. 강의 모드에서는 띄우지 않는다(TV에 보임).
@@ -17,6 +21,19 @@ export interface HoverTip {
   title: string;
   sub?: string;
   img?: string;
+}
+
+/**
+ * 펜을 띄운 채 움직인 것인지 (v0.69.1): 웹뷰는 S펜 호버를 펜(pen)으로 보내기도, 마우스(mouse)로 보내기도 하고 필압이 실려 오기도 한다.
+ * 앱이면 안드로이드가 알려 주는 "펜이 가까이 있음"(lessondeckpen)과 "닿아 있음"(LessonDeckPen.stylusTouching)으로 정한다.
+ * 0.69.0은 펜(pen)이고 필압 0인 것만 받아, 기기에서는 미리보기가 뜨지 않았다
+ */
+function penHoverEvent(e: PointerEvent): "hover" | "contact" | null {
+  const pen = e.pointerType === "pen" || (isNativeApp && e.pointerType === "mouse" && penNear());
+  if (!pen) return null;
+  const touching = nativeStylusTouching();
+  if (touching !== null) return touching ? "contact" : "hover";
+  return e.buttons & 1 ? "contact" : "hover";
 }
 
 export function penHoverOn(): boolean {
@@ -58,10 +75,17 @@ export function PenHoverTip() {
       host = null;
       setShown(null);
     };
+    let logged = false;
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "pen") return;
+      const kind = penHoverEvent(e);
+      if (!kind) return;
+      if (!logged && kind === "hover") {
+        // 입력 디버그: 이 기기에서 호버가 어떻게 오는지 (한 번만)
+        logged = true;
+        pushLog(`펜 띄움: ${e.pointerType} · 필압 ${e.pressure.toFixed(2)} · 버튼 ${e.buttons}`);
+      }
       // 닿아 있으면(쓰는 중) 닫는다
-      if (e.buttons & 1 || e.pressure > 0) {
+      if (kind === "contact") {
         if (host) hide();
         quietUntil = performance.now() + 300;
         return;
@@ -82,16 +106,17 @@ export function PenHoverTip() {
       const el = hit.host;
       timer = window.setTimeout(() => {
         if (host !== el || !el.isConnected) return;
+        pushLog(`펜 띄워 미리보기: ${tip.title}`);
         setShown({ tip, rect: el.getBoundingClientRect() });
       }, SHOW_MS);
     };
-    const onDown = (e: PointerEvent) => {
-      if (host || e.pointerType === "pen") hide();
+    const onDown = () => {
+      hide();
       quietUntil = performance.now() + 300;
     };
     // 펜이 화면에서 멀어지면 (웹뷰는 relatedTarget 없는 pointerout, 앱은 lessondeckpen near: false도)
     const onOut = (e: PointerEvent) => {
-      if (e.pointerType === "pen" && !e.relatedTarget) hide();
+      if (host && !e.relatedTarget && (e.pointerType === "pen" || e.pointerType === "mouse")) hide();
     };
     const onNear = (e: Event) => {
       if (!(e as Event & { near?: boolean }).near) hide();
