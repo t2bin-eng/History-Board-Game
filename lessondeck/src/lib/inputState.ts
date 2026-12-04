@@ -189,20 +189,6 @@ export function penStrokeErasing(e: PointerEvent): boolean {
  * 웹뷰는 펜을 띄운 채 S펜 버튼을 누르면 "왼쪽 버튼을 누른 채 닿음"처럼 넘겨서, 닿지 않았는데 글씨가 써졌다.
  * 앱이 아니거나 물을 수 없으면 true (이벤트만 보고 정한다)
  */
-/**
- * 앱이 아는 S펜 닿음 (v0.69.1): 앱이면 안드로이드의 답(뗀 뒤 0.5초까지 닿음), 앱이 아니면 null.
- * 펜을 띄운 채 오는 이벤트(호버)는 웹뷰가 마우스로 보내거나 필압이 실려 와서, 이벤트만으로는 닿았는지 알 수 없다
- */
-export function nativeStylusTouching(): boolean | null {
-  const pen = nativePen();
-  if (!pen?.stylusTouching) return null;
-  try {
-    return pen.stylusTouching() !== false;
-  } catch {
-    return null;
-  }
-}
-
 export function penTouching(e: PointerEvent): boolean {
   if (pointerKind(e) !== "pen") return true;
   const pen = nativePen();
