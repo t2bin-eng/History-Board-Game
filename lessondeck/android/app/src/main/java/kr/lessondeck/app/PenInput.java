@@ -112,6 +112,12 @@ final class PenInput {
         public void trackPointers(boolean on) {
             WebGestures.trackPointers = on;
         }
+
+        /** 0.69.3부터: S펜을 띄운 자리를 알려 달라 (펜 띄워 미리보기를 켠 동안, lessondeckhover) */
+        @JavascriptInterface
+        public void trackHover(boolean on) {
+            WebGestures.trackHover = on;
+        }
     }
 
     /**

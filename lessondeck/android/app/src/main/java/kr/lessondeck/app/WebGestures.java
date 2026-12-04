@@ -37,6 +37,14 @@ final class WebGestures {
     private static volatile boolean zoneOn = false;
     private static volatile float zoneLeft, zoneTop, zoneRight, zoneBottom;
     static volatile boolean trackPointers = false;
+    /**
+     * 0.69.3부터: 펜 띄워 미리보기 — S펜을 띄운 자리를 알린다 (lessondeckhover {x, y} · 멀어지면 {exit: true}).
+     * 어떤 기기(갤럭시 탭)의 웹뷰는 S펜 호버를 웹 화면의 펜 움직임으로 넘기지 않아(입력 디버그 "펜 호버 -") 앱이 받은 호버를 직접 보낸다
+     */
+    static volatile boolean trackHover = false;
+    /** 띄운 자리 알림 간격 (ms) */
+    private static final long HOVER_EVERY_MS = 40;
+    private static long lastHoverAt = 0;
 
     private static int state = IDLE;
     private static int idA = -1;
@@ -99,10 +107,36 @@ final class WebGestures {
         }
     }
 
-    /** 펜을 띄운 채 움직임 (스포트라이트) */
+    /** 펜을 띄운 채 움직임 (스포트라이트 · 펜 띄워 미리보기) */
     static void onHover(MotionEvent ev, float offX, float offY, float density, Sink sink) {
+        reportHover(ev, offX, offY, density, sink);
         if (ev.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT) return;
         reportPointer(ev, offX, offY, density, sink, false);
+    }
+
+    /** S펜을 띄운 자리 (펜 띄워 미리보기, 0.69.3): 들어옴·움직임은 40ms에 한 번까지, 나감은 바로 */
+    private static void reportHover(MotionEvent ev, float offX, float offY, float density, Sink sink) {
+        if (!trackHover) return;
+        int i = -1;
+        for (int k = 0; k < ev.getPointerCount(); k++) {
+            int tool = ev.getToolType(k);
+            if (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER) {
+                i = k;
+                break;
+            }
+        }
+        if (i < 0) return;
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_HOVER_EXIT) {
+            lastHoverAt = 0;
+            sink.send("lessondeckhover", "{\"exit\":true}");
+            return;
+        }
+        if (action != MotionEvent.ACTION_HOVER_MOVE && action != MotionEvent.ACTION_HOVER_ENTER) return;
+        long t = SystemClock.uptimeMillis();
+        if (t - lastHoverAt < HOVER_EVERY_MS) return;
+        lastHoverAt = t;
+        sink.send("lessondeckhover", "{\"x\":" + css(ev.getX(i), offX, density) + ",\"y\":" + css(ev.getY(i), offY, density) + "}");
     }
 
     private static boolean startsPinch(MotionEvent ev, float offX, float offY, float density) {

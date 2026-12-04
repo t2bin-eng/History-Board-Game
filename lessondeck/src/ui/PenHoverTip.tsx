@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { pushLog } from "../lib/debugStore";
+import { debugStats, pushLog } from "../lib/debugStore";
 import { isNativeApp } from "../lib/platform";
 
 // 펜 띄워 미리보기 (v0.69, SPEC 6장 "펜 띄워 미리보기", 5장 lessondeck.penHover): S펜을 화면 위에 띄우면(닿기 전 커서, 호버)
@@ -38,6 +38,15 @@ function penHoverEvent(e: PointerEvent): "hover" | "contact" | null {
   return e.buttons & 1 ? "contact" : "hover";
 }
 
+/** 안드로이드 앱(0.69.3부터)에 S펜 띄운 자리를 보내 달라고(또는 그만) 한다 */
+function trackNativeHover(on: boolean) {
+  try {
+    (window as Window & { LessonDeckPen?: { trackHover?(on: boolean): void } }).LessonDeckPen?.trackHover?.(on);
+  } catch {
+    // 옛 앱·브라우저는 없다
+  }
+}
+
 export function penHoverOn(): boolean {
   try {
     return localStorage.getItem(PEN_HOVER_KEY) !== "0";
@@ -71,6 +80,8 @@ export function PenHoverTip() {
   useEffect(() => {
     /** 머무는 자리 (화면 px): 여기서 STILL_PX 안이면 떨림 */
     let anchor: { x: number; y: number } | null = null;
+    /** 머물기 시작한 때 (performance.now) */
+    let anchorAt = 0;
     /** 마지막 띄운 자리와 가리킨 것 */
     let last: Element | null = null;
     let shownHost: HTMLElement | null = null;
@@ -95,12 +106,42 @@ export function PenHoverTip() {
       pushLog(`펜 띄워 미리보기: ${hit.tip.title}`);
       setShown({ tip: hit.tip, rect: hit.host.getBoundingClientRect() });
     };
+    /** 펜을 띄운 자리 (화면 px)와 그 자리의 것 — 웹뷰의 펜 움직임(onMove)과 앱이 보낸 자리(onNative)가 함께 쓴다 */
+    const hoverAt = (x: number, y: number, target: Element | null) => {
+      // 다시 띄움: 잠깐의 "멀어짐"은 없던 것으로
+      clearTimeout(exitTimer);
+      // 끔 · 강의 모드면 떠 있던 것도 닫는다
+      if (!penHoverOn() || document.querySelector(".app.lecture")) {
+        if (anchor || shownHost) clear();
+        return;
+      }
+      const now = performance.now();
+      if (now < quietUntil || !target) return;
+      // 떨림(머무는 자리에서 STILL_PX 안)은 세던 것을 그대로 두고, 보이는 것은 다른 것 위로 확실히 옮겨 갈 때만 바꾼다.
+      // 떨려 단추 밖으로 잠깐 나간 자리는 "가리킨 것"을 바꾸지 않는다 (v0.69.3 — 0.3초가 되는 순간 밖에 있으면 뜨지 않고 다시 세지도 않았다).
+      // 다 머문 뒤 단추 위로 돌아오면 바로 보인다
+      if (anchor && Math.hypot(x - anchor.x, y - anchor.y) <= STILL_PX) {
+        if (!tipFor(target)) return;
+        last = target;
+        if (!shownHost && now - anchorAt >= DWELL_MS) show();
+        return;
+      }
+      // 옮겨 감: 새 자리에서 다시 머물기. 보이던 것 위에 아직 있으면 그대로 둔다
+      last = target;
+      anchor = { x, y };
+      anchorAt = now;
+      clearTimeout(dwellTimer);
+      if (shownHost && tipFor(last)?.host !== shownHost) {
+        shownHost = null;
+        setShown(null);
+      }
+      dwellTimer = window.setTimeout(show, DWELL_MS);
+    };
     const onMove = (e: PointerEvent) => {
       const kind = penHoverEvent(e);
       if (!kind) return;
-      // 다시 띄움: 잠깐의 "멀어짐"은 없던 것으로
-      clearTimeout(exitTimer);
       if (kind === "contact") {
+        clearTimeout(exitTimer);
         if (anchor || shownHost) clear();
         quietUntil = performance.now() + 300;
         return;
@@ -110,23 +151,24 @@ export function PenHoverTip() {
         logged = true;
         pushLog(`펜 띄움: ${e.pointerType} · 필압 ${e.pressure.toFixed(2)} · 버튼 ${e.buttons}`);
       }
-      // 끔 · 강의 모드면 떠 있던 것도 닫는다
-      if (!penHoverOn() || document.querySelector(".app.lecture")) {
-        if (anchor || shownHost) clear();
+      hoverAt(e.clientX, e.clientY, e.target as Element);
+    };
+    /**
+     * 앱이 보낸 S펜 띄운 자리 (v0.69.3, WebGestures.java lessondeckhover): 어떤 기기의 웹뷰는 S펜 호버를 웹 화면에 넘기지 않아
+     * (입력 디버그 "펜 호버 -") 앱이 받은 자리를 0.04초마다 직접 보낸다. 그 자리의 것은 elementFromPoint로 찾는다
+     */
+    const onNative = (e: Event) => {
+      const d = e as Event & { x?: number; y?: number; exit?: boolean };
+      if (d.exit) {
+        away();
         return;
       }
-      if (performance.now() < quietUntil) return;
-      last = e.target as Element;
-      // 떨림(머무는 자리에서 STILL_PX 안)은 세던 것을 그대로 두고, 보이는 것은 다른 것 위로 확실히 옮겨 갈 때만 바꾼다
-      if (anchor && Math.hypot(e.clientX - anchor.x, e.clientY - anchor.y) <= STILL_PX) return;
-      // 옮겨 감: 새 자리에서 다시 머물기. 보이던 것 위에 아직 있으면 그대로 둔다
-      anchor = { x: e.clientX, y: e.clientY };
-      clearTimeout(dwellTimer);
-      if (shownHost && tipFor(last)?.host !== shownHost) {
-        shownHost = null;
-        setShown(null);
+      if (typeof d.x !== "number" || typeof d.y !== "number") return;
+      if (!debugStats.nativeHoverSeen) {
+        debugStats.nativeHoverSeen = true;
+        pushLog(`펜 띄움(앱): ${Math.round(d.x)}, ${Math.round(d.y)}`);
       }
-      dwellTimer = window.setTimeout(show, DWELL_MS);
+      hoverAt(d.x, d.y, document.elementFromPoint(d.x, d.y));
     };
     const onDown = () => {
       clear();
@@ -153,6 +195,9 @@ export function PenHoverTip() {
     window.addEventListener("pointerdown", onDown, { capture: true, passive: true });
     window.addEventListener("pointerout", onOut, { capture: true, passive: true });
     window.addEventListener("lessondeckpen", onNear);
+    window.addEventListener("lessondeckhover", onNative);
+    // 앱에 띄운 자리를 보내 달라고 (옛 앱은 이 기능이 없다). 끔·강의 모드는 받은 뒤 hoverAt이 거른다 — 펜을 띄운 동안만 0.04초마다라 가볍다
+    trackNativeHover(true);
     window.addEventListener("scroll", clear, { capture: true, passive: true });
     window.addEventListener("wheel", clear, { passive: true });
     window.addEventListener("keydown", clear);
@@ -163,6 +208,8 @@ export function PenHoverTip() {
       window.removeEventListener("pointerdown", onDown, { capture: true });
       window.removeEventListener("pointerout", onOut, { capture: true });
       window.removeEventListener("lessondeckpen", onNear);
+      window.removeEventListener("lessondeckhover", onNative);
+      trackNativeHover(false);
       window.removeEventListener("scroll", clear, { capture: true });
       window.removeEventListener("wheel", clear);
       window.removeEventListener("keydown", clear);

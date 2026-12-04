@@ -126,6 +126,7 @@ export function DebugPanel({ lowLatency, onLowLatency, pdfRenderMs, onClose }: P
       sideButtonSeen: false,
       eraserTipSeen: false,
       penHoverSeen: false,
+      nativeHoverSeen: false,
       rejectedTouches: 0,
       palms: 0,
       lastPalm: "",
@@ -191,7 +192,7 @@ export function DebugPanel({ lowLatency, onLowLatency, pdfRenderMs, onClose }: P
         <dt>그린 획</dt>
         <dd className="mono">{s.strokesDrawn}</dd>
         <dt>펜 호버</dt>
-        <dd className="mono">{s.penHoverSeen ? "감지됨" : "-"}</dd>
+        <dd className="mono">{[s.penHoverSeen && "웹뷰", s.nativeHoverSeen && "앱"].filter(Boolean).join(" · ") || "-"}</dd>
       </dl>
 
       <label className="debug-switch">
