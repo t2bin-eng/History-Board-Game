@@ -18,6 +18,7 @@ import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
 import { LASSO_TAP_PX } from "./selection";
+import { doubleTapVerdict, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL } from "./doubleTap";
 import type { InkPoint, PenNib, Stroke, Tool } from "./types";
 
 interface Props {
@@ -145,11 +146,6 @@ const TINY_PX = 7;
 const SMALL_LINE_DEV_PX = 2;
 /** 작은 획은 이만큼(화면 px) 안에 머물러야 멈춘 것 (보통 HOLD_SLOP 8px — 작은 획을 천천히 그으면 다 긋기 전에 멈춘 것으로 보였다. v0.55: 3 → 5, 펜을 멈춘 동안의 떨림) */
 const HOLD_SLOP_SMALL = 5;
-/** 펜 두 번 톡 (v0.67): 한 번 누름은 이 시간(ms) 안에 이만큼(화면 px) 안에서 떼고, 두 번째는 첫 번째를 뗀 뒤 DOUBLE_TAP_MS 안에 DOUBLE_TAP_PX 안을 */
-const TAP_MS = 300;
-const TAP_PX = 6;
-const DOUBLE_TAP_MS = 380;
-const DOUBLE_TAP_PX = 18;
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
 const SMALL_KEEP = 5;
 /** 레이저 펜: 뗀 뒤 이만큼 그대로 있다가 이만큼 동안 사라진다 */
@@ -317,7 +313,9 @@ export function InkCanvas(props: Props) {
     /** 바로 앞에 뗀 펜 획 (v0.53 펜이 잠깐 튄 획 잇기) */
     let lastLift: PenLift | null = null;
     /** 바로 앞의 펜 톡 (v0.67 두 번 톡): 그 점 획 id(남기지 않았으면 ""), 화면 자리, 뗀 시각 */
-    let lastTap: { id: string; x: number; y: number; t: number } | null = null;
+    let lastTap: { id: string; x: number; y: number; t: number; writing: boolean } | null = null;
+    /** 그은 획(톡 아닌 것)을 마지막으로 뗀 때 (v0.70.1: 그 직후의 톡은 쓰는 중 — 낱말 끝 콜론 등) */
+    let lastInkEnd: number | null = null;
     /** 바로 앞에 남긴 획과 그 시각 (v0.62 두 획 화살표) */
     let recentDone: { id: string; at: number }[] = [];
     let liveBox: Box | null = null;
@@ -1090,7 +1088,13 @@ export function InkCanvas(props: Props) {
       lastTap = null;
       if (tap) {
         const { x, y } = g.samples[0];
-        if (prevTap && g.startT - prevTap.t <= DOUBLE_TAP_MS && Math.hypot(x - prevTap.x, y - prevTap.y) <= DOUBLE_TAP_PX) {
+        // v0.70.1: 콜론·세미콜론처럼 위아래로 찍은 점, 쓰는 중(그은 획 직후)에 찍은 점은 메뉴가 아니다 — 그대로 점으로 남긴다
+        const verdict = prevTap ? doubleTapVerdict(prevTap, x, y, g.startT) : null;
+        if (prevTap && verdict === "menu" && prevTap.writing) pushLog("두 번 톡 아님: 쓰는 중(그은 획 직후)");
+        // 0.70까지 메뉴가 되던 거리(18px) 안만 까닭을 남긴다 (떨어진 점마다 기록하지 않게)
+        else if (prevTap && (verdict === "stacked" || verdict === "far") && Math.hypot(x - prevTap.x, y - prevTap.y) <= 18)
+          pushLog(`두 번 톡 아님: ${VERDICT_LABEL[verdict]}`);
+        if (prevTap && verdict === "menu" && !prevTap.writing) {
           lastLift = null;
           const list = renderedRef.current;
           if (prevTap.id && list[list.length - 1]?.id === prevTap.id) {
@@ -1103,7 +1107,7 @@ export function InkCanvas(props: Props) {
           propsRef.current.onPenDoubleTap?.(x, y);
           return;
         }
-        lastTap = { id: "", x, y, t: tapNow };
+        lastTap = { id: "", x, y, t: tapNow, writing: tapWhileWriting(lastInkEnd, g.startT) };
       }
       let stroke = g.stroke!;
       // 곧게 긋는 형광펜: 움직이지 않았거나(톡) 너무 짧으면 남기지 않는다
@@ -1207,6 +1211,7 @@ export function InkCanvas(props: Props) {
       propsRef.current.onCommit(next);
       // 앞 획과 이은 획(펜이 튐·화살표)은 두 번 톡이어도 거두지 않는다 (앞 획까지 지워지지 않게)
       if (lastTap) lastTap.id = replaced.length ? "" : stroke.id;
+      if (!tap) lastInkEnd = performance.now();
       recentDone = [...recentDone.slice(-1), { id: stroke.id, at: performance.now() }];
       // 멈춰서 된 도형·직선은 바로 골라 고칠 수 있게 (곧게 긋는 형광펜의 밑줄은 고르지 않음)
       // 작은 직선(v0.54)은 고르지 않는다 — 손글씨 중에 고치기 막대가 뜨지 않게 (눌러서 고칠 수 있음)

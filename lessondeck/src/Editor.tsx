@@ -355,6 +355,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [shapeLift, setShapeLift] = usePersistentFlag("lessondeck.shapeLift", false);
   /** 펜 띄워 미리보기 (v0.69, ui/PenHoverTip이 기기 설정을 읽음) */
   const [penHover, setPenHover] = usePersistentFlag(PEN_HOVER_KEY, true);
+  // 펜 두 번 톡 → 펜 원형 메뉴 켜고 끄기 (v0.70.1, SPEC 5장 lessondeck.penDoubleTap)
+  const [penDoubleTap, setPenDoubleTap] = usePersistentFlag("lessondeck.penDoubleTap", true);
   const shapeCorrection: ShapeCorrection = !straighten ? "off" : shapeLift ? "lift" : "hold";
   const shapeOnLift = shapeCorrection === "lift";
   // 필기 보정 (v0.55부터 기본 끔, 새 키 — 펜을 뗄 때 글씨가 바뀌어 보정이 세다는 의견. 삼성노트처럼 쓴 그대로)
@@ -3671,7 +3673,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             currentId={currentId}
             strokesFor={(id) => (id === currentId ? canvasStrokes : (ink[id]?.present ?? NO_STROKES))}
             onShapeDrawn={setSelectedShape}
-            onPenDoubleTap={reading ? undefined : openWheel}
+            onPenDoubleTap={reading || !penDoubleTap ? undefined : openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3714,7 +3716,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             pageIndex={pageIndex}
             strokes={canvasStrokes}
             onShapeDrawn={setSelectedShape}
-            onPenDoubleTap={reading ? undefined : openWheel}
+            onPenDoubleTap={reading || !penDoubleTap ? undefined : openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3802,6 +3804,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             onChange: (on) => {
               setPenHover(on);
               showToast(on ? "펜 띄워 미리보기: S펜을 화면 위에 띄우면 단추 이름·문서 정보가 보입니다" : "펜 띄워 미리보기를 껐습니다");
+            },
+          }}
+          penDoubleTap={{
+            on: penDoubleTap,
+            onChange: (on) => {
+              setPenDoubleTap(on);
+              showToast(on ? "펜으로 같은 자리를 빠르게 두 번 톡 하면 펜 메뉴가 열립니다" : "두 번 톡 펜 메뉴를 껐습니다 (길게 누르기 메뉴의 \"펜 메뉴\"로 열 수 있어요)");
             },
           }}
           onClose={closePopover}

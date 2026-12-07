@@ -41,6 +41,8 @@ type Props =
       onEyedropper?: () => void;
       /** 펜 띄워 미리보기 (v0.69, 기기 설정) */
       penHover?: { on: boolean; onChange: (on: boolean) => void };
+      /** 펜 두 번 톡 → 펜 원형 메뉴 (v0.70.1) */
+      penDoubleTap?: { on: boolean; onChange: (on: boolean) => void };
       /** 손떨림 보정 세기 (v0.42, 기기 설정) */
       stabilize?: { level: StabilizeLevel; onChange: (level: StabilizeLevel) => void };
       onClose: () => void;
@@ -356,9 +358,12 @@ export function ToolSettings(props: Props) {
               </div>
             </>
           )}
-          {props.penHover && (
+          {(props.penHover || props.penDoubleTap) && (
             <div className="ts-row ts-toggles" aria-label="S펜">
-              <Toggle on={props.penHover.on} onChange={props.penHover.onChange} label="펜 띄워 미리보기" hint="S펜을 띄우면 단추 이름·문서 정보" />
+              {props.penHover && <Toggle on={props.penHover.on} onChange={props.penHover.onChange} label="펜 띄워 미리보기" hint="S펜을 띄우면 단추 이름·문서 정보" />}
+              {props.penDoubleTap && (
+                <Toggle on={props.penDoubleTap.on} onChange={props.penDoubleTap.onChange} label="펜 두 번 톡: 펜 메뉴" hint="같은 자리를 빠르게 두 번 · 끄면 길게 누르기 메뉴로" />
+              )}
             </div>
           )}
         </>
