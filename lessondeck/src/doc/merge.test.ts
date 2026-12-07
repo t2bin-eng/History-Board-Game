@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Manifest } from "../store/db";
 import type { Stroke } from "../ink/types";
-import { planMerge, type MergeSource } from "./merge";
+import { copyTitle, planMerge, type MergeSource } from "./merge";
 import { mergedTitle } from "../ui/DocDialogs";
 
 // 문서 합치기 (v0.58, SPEC 5장 "문서 합치기")
@@ -78,5 +78,32 @@ describe("문서 합치기 (v0.58)", () => {
   it("합친 문서 제목 기본값", () => {
     expect(mergedTitle(["3단원", "4단원"])).toBe("3단원 + 4단원");
     expect(mergedTitle(["3단원", "4단원", "5단원"])).toBe("3단원 외 2개");
+  });
+});
+
+// 문서 복제 (v0.70, SPEC 5장 "문서 복제")
+describe("문서 복제", () => {
+  it("한 문서로 계획하면 id를 그대로 두고 모두 옮긴다", () => {
+    const src = source("d1", "원본");
+    src.manifest.recordings = [{ id: "rec-1", asset: "img-1", parts: [[1, 2]] } as never];
+    const plan = planMerge([src], "원본 (사본)", { page: () => "NEW", asset: () => "NEW" });
+    expect(plan.manifest.title).toBe("원본 (사본)");
+    expect(plan.manifest.pages).toEqual(src.manifest.pages);
+    expect(plan.manifest.hidden).toEqual(["p3"]);
+    expect(plan.manifest.assets).toEqual(src.manifest.assets);
+    expect(plan.manifest.recordings).toEqual(src.manifest.recordings);
+    expect(plan.ink).toEqual(src.ink);
+    expect(plan.assets.map((a) => [a.id, a.docId, a.assetId])).toEqual([
+      ["pdf-a", "d1", "pdf-a"],
+      ["img-1", "d1", "img-1"],
+    ]);
+  });
+
+  it("사본 제목: (사본) → (사본 2) …, 사본의 사본은 겹치지 않게", () => {
+    expect(copyTitle("수업", ["수업"])).toBe("수업 (사본)");
+    expect(copyTitle("수업", ["수업", "수업 (사본)"])).toBe("수업 (사본 2)");
+    expect(copyTitle("수업 (사본)", ["수업", "수업 (사본)", "수업 (사본 2)"])).toBe("수업 (사본 3)");
+    expect(copyTitle("수업 (사본 2)", ["수업 (사본 2)"])).toBe("수업 (사본)");
+    expect(copyTitle("  ", [])).toBe("문서 (사본)");
   });
 });

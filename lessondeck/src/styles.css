@@ -8149,3 +8149,371 @@ button.version-btn {
   border-radius: 6px;
   background: #fff;
 }
+
+/* ── 태그 (v0.70, SPEC 6장 "태그") ── */
+.tag-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 14px;
+  color: var(--text-muted);
+}
+
+.tag-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag-filter small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.tag-filter:hover {
+  border-color: var(--accent-line);
+  background: var(--surface-warm);
+}
+
+.tag-filter.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.tag-filter.on small {
+  color: var(--accent-text);
+}
+
+.tag-filter.clear {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.doc-info .doc-tags {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.tag-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.tag-add .tag-hash {
+  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tag-add input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  outline: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.tag-add input:focus {
+  border-color: var(--accent);
+}
+
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px dashed var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag-chip.all {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.tag-chip.some {
+  border: 1px solid var(--accent-line);
+  background: rgba(var(--accent-soft-rgb), 0.45);
+  color: var(--accent-text);
+  opacity: 0.8;
+}
+
+/* 문서 스캔 (v0.70): 화면 전체 — 사진은 테마와 상관없이 어두운 바탕에 */
+.scan-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  background: #121416;
+  color: #eef2f4;
+  touch-action: none;
+}
+
+.scan-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.scan-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.scan-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: #aab4ba;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.scan-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.scan-frame {
+  position: relative;
+  user-select: none;
+}
+
+.scan-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.scan-poly {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scan-poly polygon {
+  fill: rgba(79, 195, 230, 0.16);
+  stroke: #4fc3e6;
+  stroke-width: 2;
+}
+
+/* 손가락으로 잡기 쉽게: 보이는 점은 작게, 잡는 자리는 넓게 */
+.scan-handle {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.scan-handle::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 3px solid #4fc3e6;
+  border-radius: 50%;
+  background: rgba(18, 20, 22, 0.55);
+}
+
+.scan-handle.on::after {
+  inset: 8px;
+  background: rgba(79, 195, 230, 0.35);
+}
+
+/* 끄는 동안 손가락 위에 3배 확대 */
+.scan-loupe {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -150px 0 0 -48px;
+  border: 2px solid #4fc3e6;
+  border-radius: 50%;
+  background-repeat: no-repeat;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+/* 위쪽 모서리는 손가락 아래에 (화면 밖으로 잘리지 않게) */
+.scan-loupe.below {
+  margin-top: 54px;
+}
+
+.scan-loupe::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid #ff5a4f;
+  border-radius: 50%;
+}
+
+.scan-result {
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.scan-busy {
+  position: absolute;
+  inset: auto auto 16px 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 14px;
+}
+
+.scan-error {
+  color: #ffb4ab;
+}
+
+.scan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  background: #1b1e21;
+}
+
+.scan-bar .btn {
+  border-color: #33393e;
+  background: #24282c;
+  color: #eef2f4;
+}
+
+.scan-bar .btn.primary {
+  background: #4fc3e6;
+  color: #062530;
+}
+
+.scan-gap {
+  flex: 1;
+}
+
+.scan-modes {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: #24282c;
+}
+
+.scan-modes button {
+  min-width: 56px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #cfd6da;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.scan-modes button.on {
+  background: #4fc3e6;
+  color: #062530;
+  font-weight: 700;
+}
+
+/* 읽기 모드 (v0.70): 필기 도구 대신 안내 한 줄 + 쓰기로 돌아가기 */
+.toolrow.reading-row {
+  justify-content: center;
+  gap: 12px;
+}
+
+.reading-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.reading-note small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-exit {
+  min-height: 38px;
+}

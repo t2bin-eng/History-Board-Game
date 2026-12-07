@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Check,
   Clock,
+  Copy,
   CloudAlert,
   CloudCheck,
   CloudOff,
@@ -25,6 +26,7 @@ import {
   Settings,
   Share2,
   SquareCheckBig,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -38,14 +40,14 @@ import { onBackPress } from "../lib/nativeShell";
 import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
 import type { DocRecord, SyncRecord } from "../store/db";
-import { listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
-import { createBlankDoc, createDocFromPdf, createDocFromPdfs, createSampleDoc, mergeDocs } from "../store/create";
+import { getDoc, listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
+import { createBlankDoc, createDocFromPdf, createDocFromPdfs, createSampleDoc, duplicateDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
-import { HomeSettingsDialog, ImportDialog, MergeDialog, PdfExportDialog, type ImportChoice } from "./DocDialogs";
+import { HomeSettingsDialog, ImportDialog, MergeDialog, PdfExportDialog, TagDialog, type ImportChoice } from "./DocDialogs";
 import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
 import { lastPageLabel, loadOpened, RECENT_COUNT, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
-import { byName, emptyLibrary, isPinned, isTrashed, trashDaysLeft, uniqueName, viewLibrary, type Folder, type LibraryView } from "../store/folders";
-import { createFolder, deleteFolders, editFolder, moveItems, placeDoc, purgeDocs, purgeExpiredTrash, restoreDocs, setDocCovers, setDocThumbPage, setPinned, trashDocs, useLibraryView } from "../store/library";
+import { allTags, byName, emptyLibrary, isPinned, isTrashed, tagsOf, trashDaysLeft, uniqueName, viewLibrary, type Folder, type LibraryView } from "../store/folders";
+import { createFolder, deleteFolders, editFolder, editTags, moveItems, placeDoc, purgeDocs, purgeExpiredTrash, restoreDocs, setDocCovers, setDocThumbPage, setPinned, trashDocs, useLibraryView } from "../store/library";
 import { useSyncState } from "../sync/syncEngine";
 import { SYNC_BADGE_LABEL, syncBadge, type SyncBadge } from "../lib/syncBadge";
 import { loadTextCache, searchText, useTextIndexer, useTextIndexVersion } from "../lib/textSearch";
@@ -78,6 +80,7 @@ type DialogState =
   | { type: "cover"; docIds: string[] }
   | { type: "pdf"; doc: DocRecord }
   | { type: "merge"; docIds: string[] }
+  | { type: "tags"; docIds: string[] }
   | { type: "purge"; docIds: string[]; all?: boolean }
   | { type: "timetable"; slot?: string }
   | { type: "import"; files: File[] };
@@ -110,6 +113,8 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const [busy, setBusy] = useState<Busy>(null);
   const [folderId, setFolderId] = useState<string | null>(rememberedFolder);
   const [query, setQuery] = useState("");
+  /** 태그로 모아 보기 (v0.70): 이 태그를 단 문서만, 폴더와 상관없이 */
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(loadSort);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -181,6 +186,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const go = useCallback((id: string | null) => {
     setFolderId(id);
     setQuery("");
+    setTagFilter(null);
     setSelected(new Set());
     mainRef.current?.scrollTo({ top: 0 });
   }, []);
@@ -200,20 +206,29 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     [sort],
   );
 
+  // 태그 (v0.70): 쓰는 태그 모두(휴지통 문서 빼고). 고른 태그가 없어지면 모아 보기를 끝낸다
+  const tagList = useMemo(() => allTags(view.lib, (docs ?? []).map((d) => d.id)), [view, docs]);
+  useEffect(() => {
+    if (tagFilter && docs && !tagList.some((t) => t.tag === tagFilter)) setTagFilter(null);
+  }, [tagFilter, tagList, docs]);
+
   const { shownFolders, shownDocs } = useMemo(() => {
+    const tagged = (d: DocRecord) => !tagFilter || tagsOf(view.lib, d.id).includes(tagFilter);
     if (searching) {
-      const q = query.trim().toLocaleLowerCase("ko");
+      const q = query.trim().replace(/^#/, "").toLocaleLowerCase("ko");
       const hit = (s: string) => s.toLocaleLowerCase("ko").includes(q);
       return {
-        shownFolders: [...view.folders.values()].filter((f) => hit(f.name)).sort((a, b) => byName(a.name, b.name)),
-        shownDocs: sortDocs((docs ?? []).filter((d) => hit(d.title))),
+        shownFolders: tagFilter ? [] : [...view.folders.values()].filter((f) => hit(f.name)).sort((a, b) => byName(a.name, b.name)),
+        // 제목 또는 태그 (v0.70)
+        shownDocs: sortDocs((docs ?? []).filter((d) => tagged(d) && (hit(d.title) || tagsOf(view.lib, d.id).some(hit)))),
       };
     }
+    if (tagFilter) return { shownFolders: [], shownDocs: sortDocs((docs ?? []).filter(tagged)) };
     return {
       shownFolders: view.children(folderId),
       shownDocs: sortDocs((docs ?? []).filter((d) => docFolderOf.get(d.id) === folderId)),
     };
-  }, [searching, query, view, folderId, docs, docFolderOf, sortDocs]);
+  }, [searching, query, view, folderId, docs, docFolderOf, sortDocs, tagFilter]);
 
   const deferredQuery = useDeferredValue(query);
   const [textIndex, setTextIndex] = useState<Map<string, string[]> | null>(null);
@@ -254,13 +269,14 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
 
   // 안드로이드 뒤로 가기: 선택 끝내기 → 찾기 지우기 → 윗 폴더
   useEffect(() => {
-    if (!selecting && !searching && folderId == null) return;
+    if (!selecting && !searching && !tagFilter && folderId == null) return;
     return onBackPress(() => {
       if (selecting) setSelecting(false);
       else if (searching) setQuery("");
+      else if (tagFilter) setTagFilter(null);
       else go(view.parentOf(folderId!));
     });
-  }, [selecting, searching, folderId, view, go]);
+  }, [selecting, searching, tagFilter, folderId, view, go]);
 
   useEffect(() => {
     if (!selecting) return;
@@ -443,6 +459,33 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
 
   const askDelete = (items: CardItem[]) => setDialog({ type: "delete", ...split(items) });
 
+  /** 문서 복제 (v0.70): 고른 문서마다 사본 (원래 문서와 같은 폴더) — 열지 않고 알림에서 "열기" */
+  const duplicate = (docIds: string[]) => {
+    if (!docIds.length) return;
+    setSelecting(false);
+    void (async () => {
+      const made: string[] = [];
+      try {
+        for (const [i, id] of docIds.entries()) {
+          setBusy(docIds.length > 1 ? `복제 ${i + 1}/${docIds.length}` : "복제");
+          made.push(await duplicateDoc(id));
+        }
+        if (made.length === 1) {
+          const title = (await getDoc(made[0]))?.manifest.title ?? "사본";
+          showToast(`${josa(`‘${title}’`, "을", "를")} 만들었습니다`, { label: "열기", run: () => onOpen(made[0]) });
+        } else showToast(`문서 ${made.length}개를 복제했습니다`);
+      } catch (err) {
+        console.error(err);
+        showToast(`${made.length ? `문서 ${made.length}개는 복제했지만, ` : ""}${err instanceof Error ? err.message : "복제하지 못했습니다"}`);
+      } finally {
+        setBusy(null);
+      }
+    })();
+  };
+
+  /** 태그 (v0.70) */
+  const askTags = (docIds: string[]) => docIds.length && setDialog({ type: "tags", docIds });
+
   const confirmDelete = async (docIds: string[], folderIds: string[], mode: "keep" | "all") => {
     setDialog(null);
     setSelecting(false);
@@ -469,6 +512,8 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           { label: `${many.length}개 옮기기`, icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", ...split(many) }) },
           split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 표지`, icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: split(many).docIds }) },
           split(many).docIds.length > 1 && { label: `문서 ${split(many).docIds.length}개 합치기`, icon: <Layers size={18} />, onSelect: () => askMerge(many) },
+          split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 복제`, icon: <Copy size={18} />, onSelect: () => duplicate(split(many).docIds) },
+          split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 태그`, icon: <Tag size={18} />, onSelect: () => askTags(split(many).docIds) },
           split(many).docIds.length > 0 &&
             (split(many).docIds.every((id) => isPinned(view.lib, id))
               ? { label: `문서 ${split(many).docIds.length}개 고정 풀기`, icon: <StarOff size={18} />, onSelect: () => void setPinned(split(many).docIds, false) }
@@ -512,6 +557,8 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           ? { label: "고정 풀기", icon: <StarOff size={18} />, onSelect: () => void setPinned([doc.id], false) }
           : { label: "즐겨찾기 고정", icon: <Star size={18} />, onSelect: () => void setPinned([doc.id], true) },
         { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: () => setDialog({ type: "renameDoc", doc }) },
+        { label: "복제", icon: <Copy size={18} />, onSelect: () => duplicate([doc.id]) },
+        { label: "태그", icon: <Tag size={18} />, onSelect: () => askTags([doc.id]) },
         { label: "표지", icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: [doc.id] }) },
         { label: "옮기기", icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", docIds: [doc.id], folderIds: [] }) },
         { label: "내보내기", icon: <Share2 size={18} />, onSelect: () => onExport(doc) },
@@ -650,8 +697,13 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           <div className="home-bar">
             {searching ? (
               <div className="crumbs">
-                <Search size={18} /> <strong>찾기 결과</strong>
+                <Search size={18} /> <strong>찾기 결과{tagFilter ? ` · #${tagFilter}` : ""}</strong>
                 <small>{shownFolders.length + shownDocs.length}개</small>
+              </div>
+            ) : tagFilter ? (
+              <div className="crumbs">
+                <Tag size={18} /> <strong>#{tagFilter}</strong>
+                <small>문서 {shownDocs.length}개 · 모든 폴더</small>
               </div>
             ) : (
               <nav className="crumbs" aria-label="폴더 경로">
@@ -726,6 +778,32 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
             </div>
           </div>
 
+          {/* 태그로 모아 보기 (v0.70): 누르면 그 태그를 단 문서만 (폴더와 상관없이), 한 번 더 누르면 끝 */}
+          {tagList.length > 0 && (
+            <div className="tag-bar" role="toolbar" aria-label="태그로 모아 보기">
+              <Tag size={16} aria-hidden="true" />
+              {tagList.map(({ tag, count }) => (
+                <button
+                  key={tag}
+                  className={`tag-filter${tagFilter === tag ? " on" : ""}`}
+                  aria-pressed={tagFilter === tag}
+                  onClick={() => {
+                    setTagFilter(tagFilter === tag ? null : tag);
+                    setSelected(new Set());
+                    mainRef.current?.scrollTo({ top: 0 });
+                  }}
+                >
+                  #{tag} <small>{count}</small>
+                </button>
+              ))}
+              {tagFilter && (
+                <button className="tag-filter clear" aria-label="태그 모아 보기 끝내기" onClick={() => setTagFilter(null)}>
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          )}
+
           {shownFolders.length > 0 && (
             <div className="folder-grid">
               {shownFolders.map((f) => {
@@ -760,6 +838,8 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               <p>
               {searching
                 ? `‘${query.trim()}’와(과) 맞는 문서·폴더가 없습니다.`
+                : tagFilter
+                ? `#${tagFilter} 태그를 단 문서가 없습니다.`
                 : folderId
                   ? "이 폴더는 비어 있습니다. 위의 카드로 새 문서를 만들거나, 다른 문서를 길게 눌러 이 폴더로 끌어 오거나, 문서 메뉴(⋮)의 ‘옮기기’를 쓰세요."
                   : "아직 문서가 없습니다. 위에서 PDF로 새 수업을 만들거나, 구글 드라이브를 연결해 다른 기기의 문서를 받아 오세요."}
@@ -778,7 +858,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                     aria-label={`${doc.title} ${selecting ? "선택" : "열기"}`}
                     // 펜 띄워 미리보기 (v0.69): 전체 제목 · 쪽수 · 고친 때 · 폴더, 페이지 그림이 있으면 그것도
                     data-hover-tip={doc.title}
-                    data-hover-sub={`${doc.pageCount}쪽 · ${relativeTime(doc.updatedAt)} 고침 · ${pathLabel(docFolderOf.get(doc.id) ?? null)}`}
+                    data-hover-sub={`${doc.pageCount}쪽 · ${relativeTime(doc.updatedAt)} 고침 · ${pathLabel(docFolderOf.get(doc.id) ?? null)}${tagsOf(view.lib, doc.id).map((t) => ` #${t}`).join("")}`}
                     data-hover-img={doc.thumb}
                   >
                     <DocCover doc={doc} choice={view.lib.covers[doc.id]} />
@@ -793,7 +873,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                         {doc.pageCount}쪽 · {relativeTime(doc.updatedAt)}
                         <SyncIcon badge={badgeOf(doc)} />
                       </small>
-                      {searching && <small className="doc-path">{pathLabel(docFolderOf.get(doc.id) ?? null)}</small>}
+                      {(searching || tagFilter) && <small className="doc-path">{pathLabel(docFolderOf.get(doc.id) ?? null)}</small>}
+                      {tagsOf(view.lib, doc.id).length > 0 && (
+                        <small className="doc-tags">{tagsOf(view.lib, doc.id).map((t) => `#${t}`).join(" ")}</small>
+                      )}
                     </span>
                   </button>
                   {cornerButton(item, doc.title)}
@@ -847,6 +930,12 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           </button>
           <button disabled={split(selectedItems()).docIds.length < 2} onClick={() => askMerge(selectedItems())}>
             <Layers size={18} /> 합치기
+          </button>
+          <button disabled={!split(selectedItems()).docIds.length} onClick={() => duplicate(split(selectedItems()).docIds)}>
+            <Copy size={18} /> 복제
+          </button>
+          <button disabled={!split(selectedItems()).docIds.length} onClick={() => askTags(split(selectedItems()).docIds)}>
+            <Tag size={18} /> 태그
           </button>
           <button className="danger" disabled={!nSelected} onClick={() => askDelete(selectedItems())}>
             <Trash2 size={18} /> 삭제
@@ -990,6 +1079,22 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               } else showToast(`${merged}. 원래 문서는 그대로 있습니다`);
               return id;
             });
+          }}
+        />
+      )}
+      {dialog?.type === "tags" && (
+        <TagDialog
+          titles={dialog.docIds.map((id) => docById.get(id)?.title ?? "문서")}
+          docTags={dialog.docIds.map((id) => tagsOf(view.lib, id))}
+          known={tagList.map((t) => t.tag)}
+          onClose={() => setDialog(null)}
+          onSave={(add, remove) => {
+            const ids = dialog.docIds;
+            setDialog(null);
+            setSelecting(false);
+            void editTags(ids, add, remove).then(() =>
+              showToast([add.length && `태그 ${add.map((t) => `#${t}`).join(" ")} 붙임`, remove.length && `${remove.map((t) => `#${t}`).join(" ")} 뗌`].filter(Boolean).join(" · ")),
+            );
           }}
         />
       )}

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Headphones,
   Mic,
   Activity,
@@ -47,6 +48,7 @@ import {
   Rows3,
   Share2,
   FileDown,
+  ImageDown,
   Trash2,
   Type,
   Undo2,
@@ -116,7 +118,7 @@ import {
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
 import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
-import { pageBaseImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
+import { pageBaseImage, pageExportImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
 import { eraserTakes } from "./ink/eraser";
 import { usePenSettings } from "./ink/usePenSettings";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "./ink/smoothing";
@@ -186,6 +188,7 @@ import { PenWheel } from "./ui/PenWheel";
 import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
 import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
+import { ScanDialog } from "./ui/ScanDialog";
 import { PagePanel } from "./ui/PagePanel";
 import { PenPalette } from "./ui/PenPalette";
 import { editSpans, normalizeSpans, paintSpans } from "./doc/textSpans";
@@ -459,6 +462,15 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   const fileRef = useRef<HTMLInputElement>(null);
   const fileTarget = useRef<FileTarget>({ kind: "pdf", index: 0 });
+  // 문서 스캔 (v0.70): 카메라 입력 · 앨범 입력 → 스캔 화면 → 그림 페이지
+  const scanCamRef = useRef<HTMLInputElement>(null);
+  const scanPickRef = useRef<HTMLInputElement>(null);
+  const scanIndex = useRef(0);
+  const [scan, setScan] = useState<{ file: File; index: number } | null>(null);
+  // 읽기 모드 (v0.70, SPEC 6장 "읽기 모드"): 펜·손가락으로 써지지 않고 고칠 수 없다 — 넘기기·확대·링크·팝업 그림 보기만. 저장하지 않는다 (문서를 열 때마다 쓰기)
+  const [reading, setReading] = useState(false);
+  const readingRef = useRef(false);
+  readingRef.current = reading;
   const [fileAccept, setFileAccept] = useState(ACCEPT.pdf);
 
   const pageIndex = Math.max(
@@ -742,6 +754,26 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     showToast(`PDF를 만들었습니다 (${pages.length}쪽)`);
   };
 
+  // 페이지를 그림으로 내보내기 (v0.70, 삼성노트의 "이미지 파일로 저장"처럼): 이 페이지 한 장을 PNG·JPEG로 공유·내려받기
+  const exportPageImage = async (pageId: string) => {
+    const page = docRef.current.pages.find((p) => p.id === pageId);
+    if (!page) return;
+    try {
+      await flushManifest();
+      const out = await pageExportImage(page, docRef.current, inkRef.current[page.id]?.present ?? []);
+      if (!out) {
+        showToast("이 페이지를 그림으로 만들지 못했습니다 (원본을 아직 받지 못했을 수 있습니다)");
+        return;
+      }
+      const n = docRef.current.pages.indexOf(page) + 1;
+      await shareOrDownload(out.blob, `${safeFileName(docRef.current.title)} ${n}쪽.${out.ext}`);
+      showToast(`${n}쪽을 그림으로 내보냈습니다`);
+    } catch (err) {
+      console.error(err);
+      showToast("그림으로 내보내지 못했습니다");
+    }
+  };
+
   // ── 페이지 넣기 ─────────────────────────────────────────
   const addAssetAndPages = (asset: Asset | null, index: number, pages: Page[]) => {
     setDoc((d) => ({
@@ -810,6 +842,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       setCurrentId(firstId);
       if (files.length > 1) showToast(`${at - index}개 페이지를 넣었습니다`);
     }
+    return at - index;
   };
 
   const pickFile = (kind: FileTarget["kind"], index: number, at?: { x: number; y: number }) => {
@@ -817,6 +850,21 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setFileAccept(ACCEPT[kind]);
     // accept가 바뀐 뒤에 열어야 파일 종류가 맞게 걸린다
     setTimeout(() => fileRef.current?.click());
+  };
+
+  /** 문서 스캔: 카메라(기본) 또는 앨범에서 사진 한 장 → 스캔 화면 */
+  const startScan = (index: number, camera = true) => {
+    scanIndex.current = index;
+    (camera ? scanCamRef : scanPickRef).current?.click();
+  };
+  const onScanFile = (list: FileList | null) => {
+    const file = list?.[0];
+    if (file) setScan({ file, index: scanIndex.current });
+  };
+  const closeScan = useCallback(() => setScan(null), []);
+  const insertScan = async (file: File, index: number) => {
+    setScan(null);
+    if (await insertMedia([file], index)) showToast("스캔한 문서를 페이지로 넣었습니다");
   };
 
   const onPickFiles = async (list: FileList | null) => {
@@ -1402,6 +1450,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   // ── 강의 모드 ──────────────────────────────────────────
   const enterLecture = useCallback(() => {
+    setReading(false);
     setPopover(null);
     setAddMenu(null);
     setTextMode(false);
@@ -1456,6 +1505,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const page = docRef.current.pages.find((p) => p.id === currentIdRef.current);
     if (!onAi || !page || aiBusy) return;
     setAiBusy(true);
+    setReading(false);
     setPopover(null);
     setAddMenu(null);
     setMenu(null);
@@ -1502,6 +1552,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     ai.onClose();
   }, [ai, opened]);
   useEffect(() => (ai ? onBackPress(closeAi) : undefined), [ai, closeAi]);
+  useEffect(() => (scan ? onBackPress(closeScan) : undefined), [scan, closeScan]);
   const sendToAi = async () => {
     const page = docRef.current.pages[0];
     if (!ai || !page || aiSending) return;
@@ -1544,6 +1595,25 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setEditingBox(null);
     setConnectFrom(null);
     setSelectedArrow(null);
+  };
+
+  const toggleReading = () => {
+    const on = !reading;
+    if (on) {
+      leaveTextMode();
+      setVeilMode(false);
+      setSelectedSticker(null);
+      setCropping(false);
+      setSelectedShape(null);
+      setSelection(null);
+      setSpacer(null);
+      setShapeTool(null);
+      setPopover(null);
+      setMenu(null);
+      setWheel(null);
+    }
+    setReading(on);
+    showToast(on ? "읽기 모드: 펜으로 써지지 않습니다 (링크·팝업 그림은 눌러 볼 수 있어요)" : "다시 쓸 수 있습니다");
   };
 
   // ── 상자 화살표 ──
@@ -2070,7 +2140,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 메뉴 이름: 무엇을 붙일지 (기기 클립보드는 읽기 전에는 모르므로 "복사한 그림·링크·글") */
   /** 메뉴 이름은 짧게 (무엇을 붙일지는 붙이고 나서 보인다). 페이지 안에서 복사한 페이지는 지금 페이지 뒤에 */
   // ── 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서"): 펜 바의 지금 펜·지우개 그대로, 굵기는 페이지에서 보이던 만큼 ──
-  const popupInkTool = tool !== "lasso";
+  const popupInkTool = tool !== "lasso" && !reading;
   const popupInk: PopupInk = {
     pen: popupInkTool,
     finger: popupInkTool && fingerDraw,
@@ -2379,6 +2449,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             canTemplateCopy(doc.pages[i]) && { label: "같은 바탕으로 새 페이지", icon: <FileStack size={18} />, onSelect: () => templateCopy(id) },
             doc.pages[i].kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(id, menu.x, menu.y) },
             { label: thumbPageId === id ? "썸네일에서 빼기" : "썸네일로 고르기", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(id) },
+            { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(id) },
           ],
           [
             { label: "앞에 붙여넣기", icon: <ClipboardPaste size={18} />, onSelect: () => void pasteAsNewPage(i) },
@@ -2481,6 +2552,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               icon: <BookImage size={18} />,
               onSelect: () => void chooseThumb(currentPage.id),
             },
+            currentPage && { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
             isWebPage(currentPage) && { label: "새로고침", icon: <RotateCw size={18} />, onSelect: reloadWebPage },
           ],
           !aiMode && [
@@ -2500,6 +2572,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: rename },
           { label: "내보내기", icon: <Share2 size={18} />, onSelect: exportDoc },
           { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setPdfOpen(true) },
+          currentPage && { label: "이 페이지 그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
         ],
         [
           { label: "도형 보정", icon: <Ruler size={18} />, checked: straighten, onSelect: () => setStraighten((v) => !v) },
@@ -2863,6 +2936,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
+      // 읽기 모드에서는 되돌리기·지우기 키도 쓰지 않는다 (넘기기·강의 모드 키는 그대로)
+      if (readingRef.current && (mod || e.key === "Delete" || e.key === "Backspace")) return;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
         inkAction({ type: e.shiftKey ? "redo" : "undo" });
@@ -3262,7 +3337,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             </div>
           )}
 
-          {paletteOpen && (
+          {paletteOpen && !reading && (
             <PenPalette
               presets={presets}
               activeId={erasing || textMode || tool === "laser" || tool === "lasso" ? null : activePresetId}
@@ -3355,6 +3430,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           >
             <Icon name="page-add" size={24} />
           </IconButton>
+          <IconButton label={reading ? "읽기 모드 끄기 (쓰기)" : "읽기 모드 (실수로 쓰지 않게)"} active={reading} disabled={!currentPage} onClick={toggleReading}>
+            <BookOpen size={23} />
+          </IconButton>
           <IconButton
             label={fingerDraw ? "손가락 필기 끄기" : "손가락으로도 필기"}
             active={fingerDraw}
@@ -3380,6 +3458,29 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       </>
       )}
       <input
+        ref={scanCamRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        data-scan="camera"
+        onChange={(e) => {
+          onScanFile(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={scanPickRef}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        hidden
+        data-scan="album"
+        onChange={(e) => {
+          onScanFile(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
         ref={fileRef}
         type="file"
         accept={fileAccept}
@@ -3391,6 +3492,24 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         }}
       />
 
+      {reading ? (
+        <nav className="toolrow reading-row" aria-label="읽기 모드">
+          <span className="reading-note">
+            <BookOpen size={18} /> 읽기 모드 <small>펜으로 써지지 않습니다 · 링크·팝업 그림은 눌러 보기</small>
+          </span>
+          {!aiMode && recordingItems.length > 0 && (
+            <IconButton label={`녹음 ${recordingItems.length}개 듣기`} active={recPanel} onClick={() => setRecPanel((v) => !v)}>
+              <Headphones size={22} />
+              <span className="rec-count" aria-hidden="true">
+                {recordingItems.length}
+              </span>
+            </IconButton>
+          )}
+          <button className="btn primary reading-exit" onClick={toggleReading}>
+            <PenLine size={18} /> 쓰기
+          </button>
+        </nav>
+      ) : (
       <nav className="toolrow" aria-label="필기 도구">
         <IconButton label="실행 취소" disabled={!pageInk?.past.length} onClick={() => inkAction({ type: "undo" })}>
           <Icon name="undo" />
@@ -3503,6 +3622,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           </>
         )}
       </nav>
+      )}
 
       {recordingHere && <RecordBar state={recState} onPause={pauseRecording} onResume={resumeRecording} onStop={() => void finishRecording()} />}
       {recPanel && !recordingHere && recordingItems.length > 0 && (
@@ -3551,7 +3671,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             currentId={currentId}
             strokesFor={(id) => (id === currentId ? canvasStrokes : (ink[id]?.present ?? NO_STROKES))}
             onShapeDrawn={setSelectedShape}
-            onPenDoubleTap={openWheel}
+            onPenDoubleTap={reading ? undefined : openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3567,7 +3687,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             stabilize={stabilize}
             penButton={penButton}
             buttonHighlighter={buttonHighlighter}
-            fingerDraw={fingerDraw}
+            fingerDraw={fingerDraw && !reading}
             lowLatency={lowLatency}
             straighten={straighten}
             shapeOnLift={shapeOnLift}
@@ -3578,10 +3698,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             onNavigate={goTo}
             onAddPage={addPageAtEnd}
             onPdfRendered={setPdfRenderMs}
-            inkOff={textMode || !!selectedSticker}
+            inkOff={reading || textMode || !!selectedSticker}
             webReloads={webReloads}
-            onLongPress={onLongPress}
-            penLongPress={!erasing}
+            onLongPress={reading ? undefined : onLongPress}
+            penLongPress={!erasing && !reading}
             onInkShift={onInkShift}
             pageUnderlay={renderUnderlay}
             pageOverlay={renderOverlay}
@@ -3594,7 +3714,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             pageIndex={pageIndex}
             strokes={canvasStrokes}
             onShapeDrawn={setSelectedShape}
-            onPenDoubleTap={openWheel}
+            onPenDoubleTap={reading ? undefined : openWheel}
             shapeTool={shapeTool}
             onLasso={onLasso}
             tool={tool}
@@ -3610,7 +3730,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             stabilize={stabilize}
             penButton={penButton}
             buttonHighlighter={buttonHighlighter}
-            fingerDraw={fingerDraw}
+            fingerDraw={fingerDraw && !reading}
             lowLatency={lowLatency}
             straighten={straighten}
             shapeOnLift={shapeOnLift}
@@ -3621,10 +3741,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             onPdfRendered={setPdfRenderMs}
             lecture={lecture}
             spotlight={lecture && spotOn ? SPOTLIGHT_SIZES[spotStep] : null}
-            inkOff={textMode || !!selectedSticker}
+            inkOff={reading || textMode || !!selectedSticker}
             webReloads={webReloads}
-            onLongPress={onLongPress}
-            penLongPress={!erasing}
+            onLongPress={reading ? undefined : onLongPress}
+            penLongPress={!erasing && !reading}
             onInkShift={onInkShift}
             onFingerTapWeb={() => {
               setWebMode("interact");
@@ -3786,6 +3906,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClose={closeLinkDialog}
         />
       )}
+      {scan && (
+        <ScanDialog
+          file={scan.file}
+          onInsert={(file) => void insertScan(file, scan.index)}
+          onRetake={(camera) => startScan(scan.index, camera)}
+          onClose={closeScan}
+        />
+      )}
       {addMenu && (
         <AddPageMenu
           left={addMenu.left}
@@ -3795,7 +3923,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             setAddMenu(null);
           }}
           onFile={(kind) => {
-            pickFile(kind, addMenu.index);
+            if (kind === "scan") startScan(addMenu.index);
+            else pickFile(kind, addMenu.index);
             setAddMenu(null);
           }}
           onLink={(text, kind) => {

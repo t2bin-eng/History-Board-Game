@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, CalendarDays, FileDown, FileUp, FolderPlus, Layers, Palette, Settings } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, FileDown, FileUp, FolderPlus, Layers, Minus, Palette, Plus, Settings, Tag } from "lucide-react";
+import { cleanTag, TAG_MAX_LEN, TAGS_PER_DOC } from "../store/folders";
 import { setHomeMenuStyle, useHomeMenuStyle } from "../lib/homePrefs";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, FolderTreePicker } from "./FolderDialogs";
@@ -353,6 +354,140 @@ export function ImportDialog({ files, hereId, hereName, onImport, onClose }: { f
           onClick={() => onImport({ order: order.map((f) => f.key), merge, title: name, target: dest ?? null })}
         >
           <FileUp size={18} /> {merge ? "합쳐서 불러오기" : many ? `${files.length}개 불러오기` : "불러오기"}
+        </button>
+      </footer>
+    </Dialog>
+  );
+}
+
+/** 태그 하나의 상태: 모두 붙음 · 일부만 · 안 붙음 */
+export type TagState = "all" | "some" | "none";
+
+/**
+ * 태그 창 (v0.70, SPEC 6장 "태그")의 처음 상태: 고른 문서들의 태그(붙은 수로) + 쓰는 태그(안 붙음).
+ * 순서: 고른 문서에 붙은 것(많이 붙은 것부터, 같으면 처음 나온 순) → 나머지 쓰는 태그(많이 쓴 것부터)
+ */
+export function initialTagStates(docTags: string[][], known: string[]): { tag: string; state: TagState }[] {
+  const n = new Map<string, number>();
+  for (const list of docTags) for (const t of list) n.set(t, (n.get(t) ?? 0) + 1);
+  const on = [...n].sort((a, b) => b[1] - a[1]).map(([tag, c]) => ({ tag, state: (c === docTags.length ? "all" : "some") as TagState }));
+  return [...on, ...known.filter((t) => !n.has(t)).map((tag) => ({ tag, state: "none" as TagState }))];
+}
+
+/** 바꾼 상태 → 붙일 것·뗄 것 ("일부만"은 그대로 둠) */
+export function tagChanges(before: { tag: string; state: TagState }[], after: { tag: string; state: TagState }[]): { add: string[]; remove: string[] } {
+  const was = new Map(before.map((t) => [t.tag, t.state]));
+  const add: string[] = [];
+  const remove: string[] = [];
+  for (const { tag, state } of after) {
+    const prev = was.get(tag) ?? "none";
+    if (state === prev) continue;
+    if (state === "all") add.push(tag);
+    else if (state === "none") remove.push(tag);
+  }
+  return { add, remove };
+}
+
+/** 태그 창 (v0.70): 고른 문서들에 태그 붙이고 떼기. 누를 때마다 붙임 ↔ 뗌 (일부만 붙은 것은 누르면 모두에) */
+export function TagDialog({
+  titles,
+  docTags,
+  known,
+  onClose,
+  onSave,
+}: {
+  titles: string[];
+  /** 고른 문서마다 지금 태그 */
+  docTags: string[][];
+  /** 다른 문서에서 쓰는 태그 (많이 쓴 것부터) */
+  known: string[];
+  onClose: () => void;
+  onSave: (add: string[], remove: string[]) => void;
+}) {
+  const [initial] = useState(() => initialTagStates(docTags, known));
+  const [states, setStates] = useState(initial);
+  const [draft, setDraft] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  const toggle = (tag: string) => setStates((list) => list.map((t) => (t.tag === tag ? { tag, state: t.state === "all" ? "none" : "all" } : t)));
+  const addDraft = () => {
+    const names = draft.split(/[,\n]/).map(cleanTag).filter(Boolean);
+    if (!names.length) return;
+    setStates((list) => {
+      let next = list;
+      for (const tag of names) {
+        if (next.some((t) => t.tag === tag)) next = next.map((t) => (t.tag === tag ? { tag, state: "all" } : t));
+        else {
+          // 붙은 것들 바로 뒤에 (적은 순서대로 — 저장되는 순서)
+          const at = next.findIndex((t) => t.state === "none");
+          next = at < 0 ? [...next, { tag, state: "all" }] : [...next.slice(0, at), { tag, state: "all" }, ...next.slice(at)];
+        }
+      }
+      return next;
+    });
+    setDraft("");
+  };
+  const { add, remove } = tagChanges(initial, states);
+  const on = states.filter((t) => t.state !== "none").length;
+  const many = titles.length > 1;
+
+  return (
+    <Dialog title="태그" icon={<Tag size={18} />} className="doc-dialog tag-dialog" onClose={onClose}>
+      <p className="dialog-text">
+        <small>
+          {many ? `문서 ${titles.length}개` : `‘${titles[0]}’`}에 붙일 태그를 누르세요. 같은 태그를 단 문서는 홈 위의 태그로 모아 봅니다.
+          {many && " 흐린 태그는 일부 문서에만 붙어 있습니다 (누르면 모두에)."}
+        </small>
+      </p>
+      <form
+        className="tag-add"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          addDraft();
+        }}
+      >
+        <span className="tag-hash">#</span>
+        <input
+          ref={input}
+          value={draft}
+          placeholder="새 태그 (예: 2학년, 근대)"
+          aria-label="새 태그"
+          maxLength={TAG_MAX_LEN * 3}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="submit" className="btn" disabled={!cleanTag(draft)}>
+          <Plus size={16} /> 더하기
+        </button>
+      </form>
+      {states.length > 0 ? (
+        <div className="tag-chips" role="group" aria-label="태그">
+          {states.map(({ tag, state }) => (
+            <button
+              key={tag}
+              type="button"
+              className={`tag-chip ${state}`}
+              aria-pressed={state === "all" ? true : state === "some" ? "mixed" : false}
+              onClick={() => toggle(tag)}
+            >
+              {state === "all" ? <Check size={14} /> : state === "some" ? <Minus size={14} /> : <Plus size={14} />}#{tag}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="dialog-text tag-none">
+          <small>아직 쓰는 태그가 없습니다. 위에 적어 더하세요.</small>
+        </p>
+      )}
+      <p className="dialog-text">
+        <small>문서 하나에 {TAGS_PER_DOC}개까지 · 이름은 {TAG_MAX_LEN}자까지</small>
+      </p>
+      <footer className="dialog-actions">
+        <button type="button" className="btn" onClick={onClose}>
+          취소
+        </button>
+        <button type="button" className="btn primary" disabled={!add.length && !remove.length} onClick={() => onSave(add, remove)}>
+          <Tag size={16} /> 저장{on ? ` (${on}개)` : ""}
         </button>
       </footer>
     </Dialog>

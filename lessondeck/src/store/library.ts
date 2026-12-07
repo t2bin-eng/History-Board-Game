@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { newId } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { deleteDoc, listDocs } from "./docStore";
-import { expiredTrash, libraryKey, mergeLibrary, parseLibrary, viewLibrary, type Library, type LibraryView, type Period, type TimetableSlot, DEFAULT_PERIODS } from "./folders";
+import { editTagList, expiredTrash, libraryKey, mergeLibrary, parseLibrary, viewLibrary, type Library, type LibraryView, type Period, type TimetableSlot, DEFAULT_PERIODS } from "./folders";
 
 // 홈의 폴더 정리 저장 (meta "library" 한 건). 문서 내용과 따로 두어 문서 updatedAt·동기화 충돌과 무관하다.
 
@@ -193,6 +193,7 @@ export async function purgeDocs(docIds: string[]) {
     for (const id of docIds) {
       delete lib.trash[id];
       delete lib.pins[id];
+      delete lib.tags?.[id];
     }
   });
 }
@@ -206,6 +207,29 @@ export async function purgeExpiredTrash(now = Date.now()): Promise<number> {
   // 이 기기에 없는 문서는 표시만 지운다
   await purgeDocs(ids);
   return ids.filter((id) => present.has(id)).length;
+}
+
+// ── 태그 (v0.70, SPEC 5장 tags) ──
+
+/** 문서들에 태그 붙이고 떼기 */
+export async function editTags(docIds: string[], add: string[], remove: string[]) {
+  await change((lib, _v, now) => {
+    for (const id of docIds) {
+      const next = editTagList(lib.tags?.[id]?.list ?? [], add, remove);
+      if (next) (lib.tags ??= {})[id] = { list: next, updatedAt: now };
+    }
+  });
+}
+
+/** 문서 복제 (v0.70): 원래 문서의 폴더·표지·태그를 사본에도 (즐겨찾기 고정은 빼고) */
+export async function copyOrganization(fromId: string, toId: string) {
+  await change((lib, view, now) => {
+    lib.placements[toId] = { folderId: view.folderOfDoc(fromId), updatedAt: now };
+    const cover = lib.covers[fromId];
+    if (cover) lib.covers[toId] = { ...cover, updatedAt: now };
+    const tags = lib.tags?.[fromId]?.list;
+    if (tags?.length) (lib.tags ??= {})[toId] = { list: [...tags], updatedAt: now };
+  });
 }
 
 // ── 수업 시간표 (v0.60, SPEC 5장 timetable) ──

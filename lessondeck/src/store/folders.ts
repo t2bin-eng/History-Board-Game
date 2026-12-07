@@ -58,6 +58,12 @@ export interface Timetable {
   slots: Record<string, TimetableSlot>;
 }
 
+/** 문서 태그 (v0.70): 목록을 통째로 바꾸고 문서마다 updatedAt이 큰 쪽으로 합친다. 모두 떼면 list: [] */
+export interface TagMark {
+  list: string[];
+  updatedAt: number;
+}
+
 export interface Library {
   version: 1;
   folders: Record<string, Folder>;
@@ -67,6 +73,8 @@ export interface Library {
   pins: Record<string, Pin>;
   trash: Record<string, TrashMark>;
   timetable?: Timetable;
+  /** v0.70 (없으면 빈 것 — 0.69까지 만든 정리) */
+  tags?: Record<string, TagMark>;
 }
 
 /** 시간표 기본 교시 (v0.60, SPEC 5장) */
@@ -83,12 +91,32 @@ export const MAX_PERIODS = 10;
 export const SLOT_LABEL_MAX = 40;
 /** 휴지통에 두는 기간 */
 export const TRASH_DAYS = 30;
+/** 태그 이름 길이 · 문서 하나의 태그 수 (v0.70) */
+export const TAG_MAX_LEN = 20;
+export const TAGS_PER_DOC = 10;
+
+/** 태그 이름 다듬기: 앞뒤 빈칸·맨 앞 #을 떼고 사이 빈칸은 하나로, 20자까지. 남는 것이 없으면 "" */
+export function cleanTag(raw: string): string {
+  return [...raw.replace(/^[\s#]+/, "").replace(/\s+/g, " ").trim()].slice(0, TAG_MAX_LEN).join("").trim();
+}
+
+/** 태그 목록 다듬기: 이름마다 cleanTag, 빈 것·같은 것 빼고(처음 것), 10개까지 */
+export function cleanTags(raw: readonly unknown[]): string[] {
+  const out: string[] = [];
+  for (const t of raw) {
+    if (typeof t !== "string") continue;
+    const c = cleanTag(t);
+    if (c && !out.includes(c)) out.push(c);
+    if (out.length >= TAGS_PER_DOC) break;
+  }
+  return out;
+}
 
 export const FOLDER_COLORS = ["#4dabf7", "#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#b197fc", "#f783ac"];
 export const DEFAULT_FOLDER_COLOR = "#8fa3b8";
 
 export function emptyLibrary(): Library {
-  return { version: 1, folders: {}, placements: {}, covers: {}, pins: {}, trash: {} };
+  return { version: 1, folders: {}, placements: {}, covers: {}, pins: {}, trash: {}, tags: {} };
 }
 
 /** 드라이브·저장소에서 읽은 값을 믿을 수 있는 모양으로 */
@@ -102,6 +130,7 @@ export function parseLibrary(raw: unknown): Library {
     pins?: Record<string, Partial<Pin>>;
     trash?: Record<string, Partial<TrashMark>>;
     timetable?: unknown;
+    tags?: Record<string, Partial<TagMark>>;
   };
   for (const [id, f] of Object.entries(r.folders ?? {})) {
     if (!f || typeof f.name !== "string") continue;
@@ -134,6 +163,10 @@ export function parseLibrary(raw: unknown): Library {
   }
   const tt = parseTimetable(r.timetable);
   if (tt) lib.timetable = tt;
+  for (const [docId, t] of Object.entries(r.tags ?? {})) {
+    if (!t || typeof t !== "object" || !Array.isArray(t.list)) continue;
+    lib.tags![docId] = { list: cleanTags(t.list), updatedAt: Number(t.updatedAt) || 0 };
+  }
   return lib;
 }
 
@@ -198,7 +231,12 @@ export function libraryKey(lib: Library): string {
           }),
       ]
     : null;
-  // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
+  const tagMap = lib.tags ?? {};
+  const tags = Object.keys(tagMap)
+    .sort()
+    .map((id) => [id, tagMap[id].list, tagMap[id].updatedAt]);
+  // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60, 태그 v0.70)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
+  if (tags.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags]);
   if (pins.length || trash.length || timetable) return JSON.stringify([folders, placements, covers, pins, trash, timetable]);
   return JSON.stringify(covers.length ? [folders, placements, covers] : [folders, placements]);
 }
@@ -258,18 +296,40 @@ export function mergeLibrary(a: Library, b: Library): Library {
   for (const id of new Set([...Object.keys(a.trash), ...Object.keys(b.trash)])) out.trash[id] = pickLatest(a.trash[id], b.trash[id]);
   const tt = mergeTimetable(a.timetable, b.timetable);
   if (tt) out.timetable = tt;
+  // 0.69까지 만든 정리(테스트·옛 값)에는 tags가 없을 수 있다
+  const at = a.tags ?? {};
+  const bt = b.tags ?? {};
+  const tags: Record<string, TagMark> = {};
+  for (const id of new Set([...Object.keys(at), ...Object.keys(bt)])) tags[id] = pickLatest(at[id], bt[id]);
+  out.tags = tags;
   return out;
 }
 
 /** 드라이브에 올릴 정리가 있나 (폴더를 만들었거나 표지를 고친 적이 있음) */
 export function hasOrganization(lib: Library): boolean {
-  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable;
+  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable || Object.keys(lib.tags ?? {}).length > 0;
 }
 
 /** 휴지통에 있는 문서인가 (v0.60) */
 export const isTrashed = (lib: Library, docId: string) => lib.trash[docId]?.at != null;
 /** 즐겨찾기로 고정했나 (v0.60) */
 export const isPinned = (lib: Library, docId: string) => lib.pins[docId]?.on === true;
+/** 문서의 태그 (v0.70) */
+export const tagsOf = (lib: Library, docId: string): string[] => lib.tags?.[docId]?.list ?? [];
+
+/** 태그 붙이고 떼기 (v0.70): 붙일 것은 뒤에 더하고(10개까지), 뗄 것은 뺀다. 바뀌지 않으면 null */
+export function editTagList(list: readonly string[], add: readonly string[], remove: readonly string[]): string[] | null {
+  const gone = new Set(remove.map(cleanTag));
+  const next = cleanTags([...list.filter((t) => !gone.has(t)), ...add]);
+  return next.length === list.length && next.every((t, i) => t === list[i]) ? null : next;
+}
+
+/** 쓰는 태그 모두 (휴지통 문서 빼고), 단 문서 수와 함께 — 많이 쓴 것부터, 같으면 이름 순 */
+export function allTags(lib: Library, docIds: Iterable<string>): { tag: string; count: number }[] {
+  const n = new Map<string, number>();
+  for (const id of docIds) for (const t of tagsOf(lib, id)) n.set(t, (n.get(t) ?? 0) + 1);
+  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "ko"));
+}
 
 /** 휴지통에서 지울 날이 지난 문서 (v0.60) */
 export function expiredTrash(lib: Library, now: number): string[] {

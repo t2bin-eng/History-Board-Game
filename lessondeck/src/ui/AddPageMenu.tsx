@@ -1,4 +1,4 @@
-import { ClipboardPaste, FileCode2, FileText, Film, Globe, Image, SquarePlay } from "lucide-react";
+import { ClipboardPaste, FileCode2, FileText, Film, Globe, Image, ScanLine, SquarePlay } from "lucide-react";
 import { TEMPLATES } from "../doc/templates";
 import { TemplateIcon } from "./TemplatePicker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -10,8 +10,8 @@ interface Props {
   left: number;
   top: number;
   onBlank: (background: BlankBackground) => void;
-  /** 파일 고르기 (PDF·HTML·이미지·동영상) */
-  onFile: (kind: "pdf" | "html" | "image" | "video") => void;
+  /** 파일 고르기 (PDF·HTML·이미지·동영상) · 문서 스캔 (카메라, v0.70) */
+  onFile: (kind: "pdf" | "html" | "image" | "video" | "scan") => void;
   /** 링크로 페이지 추가. 잘못된 링크면 안내 문구를 돌려준다 */
   onLink: (text: string, kind: LinkKind) => string | null;
   /** 복사한 페이지가 있으면: 이 자리에 붙여넣기 */
@@ -24,7 +24,7 @@ const PLACEHOLDER: Record<LinkKind, string> = {
   youtube: "유튜브 링크 붙여넣기",
 };
 
-// 페이지 추가 메뉴: 빈 페이지 템플릿(백지·줄·모눈·점·코넬)·PDF·이미지·동영상·HTML 파일·웹 주소·유튜브
+// 페이지 추가 메뉴: 빈 페이지 템플릿(백지·줄·모눈·점·코넬)·PDF·이미지·문서 스캔·동영상·HTML 파일·웹 주소·유튜브
 export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [linkKind, setLinkKind] = useState<LinkKind | null>(null);
@@ -57,7 +57,7 @@ export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose
   };
 
   // 화면 밖으로 넘치지 않게 (상단 오른쪽 버튼에서 열 때 등)
-  const maxTop = window.innerHeight - (linkKind ? 520 : 470) - (paste ? 50 : 0);
+  const maxTop = window.innerHeight - (linkKind ? 570 : 520) - (paste ? 50 : 0);
   const maxLeft = window.innerWidth - 276;
   return (
     <div
@@ -88,6 +88,10 @@ export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose
       <button role="menuitem" onClick={() => onFile("image")}>
         <Image size={20} /> 이미지…
         <small>여러 장 · HEIC·TIFF</small>
+      </button>
+      <button role="menuitem" onClick={() => onFile("scan")}>
+        <ScanLine size={20} /> 문서 스캔…
+        <small>카메라로 찍어 반듯하게</small>
       </button>
       <button role="menuitem" onClick={() => onFile("video")}>
         <Film size={20} /> 동영상…

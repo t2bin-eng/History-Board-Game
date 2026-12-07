@@ -1,9 +1,10 @@
 import { readTools } from "../doc/docTools";
 import { loadPdfAsset, pagesForAsset } from "../doc/load";
-import { planMerge, type MergeSource } from "../doc/merge";
+import { copyTitle, planMerge, type MergeSource } from "../doc/merge";
 import { A4_PORTRAIT, newId, newPageId, type BlankBackground } from "../doc/types";
 import { getMeta, setMeta } from "./db";
-import { assetMeta, getAsset, getDoc, loadInk, writeDoc } from "./docStore";
+import { assetMeta, getAsset, getDoc, listDocs, loadInk, writeDoc } from "./docStore";
+import { copyOrganization } from "./library";
 
 // 새 문서 만들기 (문서 목록 화면)
 
@@ -79,11 +80,28 @@ export async function createSampleDoc(): Promise<string> {
  * 원본을 아직 다 받지 못한 문서(드라이브)는 합치지 않는다 — 새 문서는 드라이브에서 그 원본을 받을 수 없으므로
  */
 export async function mergeDocs(docIds: string[], title: string): Promise<string> {
+  return combineDocs(docIds, title, "합칠");
+}
+
+/**
+ * 문서 복제 (v0.70, SPEC 5장 "문서 복제"): 사본을 새 문서로 — 페이지·필기·녹음·원본 모두, 제목 "(사본)",
+ * 원래 문서의 폴더·표지·태그도. 새 문서 id
+ */
+export async function duplicateDoc(docId: string): Promise<string> {
+  const rec = await getDoc(docId);
+  if (!rec) throw new Error("복제할 문서를 찾을 수 없습니다");
+  const title = copyTitle(rec.manifest.title, (await listDocs()).map((d) => d.title));
+  const id = await combineDocs([docId], title, "복제할");
+  await copyOrganization(docId, id);
+  return id;
+}
+
+async function combineDocs(docIds: string[], title: string, verb: "합칠" | "복제할"): Promise<string> {
   const sources: MergeSource[] = [];
   let tools;
   for (const [i, docId] of docIds.entries()) {
     const rec = await getDoc(docId);
-    if (!rec) throw new Error("합칠 문서를 찾을 수 없습니다");
+    if (!rec) throw new Error(`${verb} 문서를 찾을 수 없습니다`);
     if (i === 0) tools = readTools(rec.tools);
     sources.push({ docId, manifest: rec.manifest, ink: await loadInk(docId) });
   }
@@ -93,7 +111,7 @@ export async function mergeDocs(docIds: string[], title: string): Promise<string
     const blob = await getAsset(a.docId, a.assetId);
     if (!blob) {
       const name = sources.find((s) => s.docId === a.docId)?.manifest.title ?? "문서";
-      throw new Error(`‘${name}’의 원본을 아직 다 받지 못했습니다. 동기화가 끝난 뒤 합쳐 주세요`);
+      throw new Error(`‘${name}’의 원본을 아직 다 받지 못했습니다. 동기화가 끝난 뒤 ${verb === "합칠" ? "합쳐" : "복제해"} 주세요`);
     }
     assets[a.id] = blob;
   }

@@ -75,3 +75,14 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
   }
   return { manifest, ink, assets, pages };
 }
+
+/**
+ * 문서 복제 (v0.70, SPEC 5장 "문서 복제"): 사본 제목 — "제목 (사본)", 같은 이름이 있으면 "(사본 2)"·"(사본 3)"…
+ * 사본을 다시 복제하면 "(사본)"을 겹쳐 붙이지 않고 그 뒤 번호로
+ */
+export function copyTitle(title: string, existing: Iterable<string>): string {
+  const taken = new Set(existing);
+  const base = title.replace(/ \(사본(?: \d+)?\)$/, "").trim() || "문서";
+  if (!taken.has(`${base} (사본)`)) return `${base} (사본)`;
+  for (let n = 2; ; n++) if (!taken.has(`${base} (사본 ${n})`)) return `${base} (사본 ${n})`;
+}

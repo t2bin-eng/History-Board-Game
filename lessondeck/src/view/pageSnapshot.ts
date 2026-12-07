@@ -184,6 +184,28 @@ export function pageFullImage(page: Page, doc: DocState, strokes: Stroke[], widt
   return renderPage(page, doc, strokes, width, true).then((c) => canvasImage(c, 0.9));
 }
 
+/** 페이지를 그림으로 내보내기 (v0.70, SPEC 6장): 긴 변을 이만큼으로 */
+export const EXPORT_LONG_SIDE = 2400;
+
+/**
+ * 페이지를 그림 파일로 (v0.70): 바탕 + 스티커 + 필기 + 글상자, 긴 변 EXPORT_LONG_SIDE.
+ * 빈 페이지(손글씨·도형뿐)는 선이 또렷한 PNG, PDF·그림·웹 페이지는 크기가 작은 JPEG(0.92). 웹 페이지는 썸네일과 같은 대체 그림
+ */
+export async function pageExportImage(page: Page, doc: DocState, strokes: Stroke[]): Promise<{ blob: Blob; ext: "png" | "jpg" } | null> {
+  const aspect = pageAspect(page, doc.assets);
+  const width = aspect >= 1 ? EXPORT_LONG_SIDE : Math.round(EXPORT_LONG_SIDE * aspect);
+  const canvas = await renderPage(page, doc, strokes, width, true);
+  if (!canvas) return null;
+  const png = page.kind === "blank";
+  try {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, png ? "image/png" : "image/jpeg", 0.92));
+    return blob ? { blob, ext: png ? "png" : "jpg" } : null;
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 /** 홈 카드 썸네일로 쓸 페이지: 고른 페이지(지금 문서에 있으면), 아니면 처음 보이는 페이지 */
 export function thumbTarget(doc: Pick<DocState, "pages" | "hidden">, chosen: string | undefined): Page | undefined {
   return (chosen && doc.pages.find((p) => p.id === chosen)) || doc.pages.find((p) => !doc.hidden.includes(p.id)) || doc.pages[0];
