@@ -169,7 +169,8 @@ import { AI_SHOT_ID, type AiRequest } from "./doc/aiScratch";
 import { AiBar, AiIcon } from "./ui/AiBar";
 import { usePersistentFlag } from "./lib/usePersistentFlag";
 import { collectAssets, importAssets } from "./store/assetTransfer";
-import { appendRecording, deleteAsset, putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { appendRecording, deleteAsset, getDoc, putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
+import { duplicateDoc } from "./store/create";
 import { clearPending, pauseRecording, pendingRecording, recorderState, resumeRecording, startRecording, stopRecording, useRecorder, type RecResult } from "./lib/recorder";
 import { clock, recordingTitle } from "./lib/recordings";
 import { RecordBar, RecordingsPanel } from "./ui/RecordingPanel";
@@ -715,6 +716,22 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     await flushManifest();
     await refreshThumb();
     onOpenDoc(docId);
+  };
+
+  /** 문서 복제 (v0.71, ⋮ 더보기): 지금까지 쓴 것을 저장하고 홈의 "복제"와 같은 사본을 만든다 */
+  const duplicateThisDoc = async () => {
+    try {
+      await flushManifest();
+      const id = await duplicateDoc(doc.id);
+      const title = (await getDoc(id))?.manifest.title ?? "사본";
+      showToast(
+        `${josa(`‘${title}’`, "을", "를")} 만들었습니다`,
+        onOpenDoc ? { label: "열기", run: () => void switchDoc(id) } : undefined,
+      );
+    } catch (err) {
+      console.error(err);
+      showToast(err instanceof Error ? err.message : "복제하지 못했습니다");
+    }
   };
 
   // ── 홈 카드 썸네일 (v0.22) ──
@@ -2575,6 +2592,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           { label: "내보내기", icon: <Share2 size={18} />, onSelect: exportDoc },
           { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setPdfOpen(true) },
           currentPage && { label: "이 페이지 그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
+          !aiMode && { label: "문서 복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateThisDoc() },
         ],
         [
           { label: "도형 보정", icon: <Ruler size={18} />, checked: straighten, onSelect: () => setStraighten((v) => !v) },

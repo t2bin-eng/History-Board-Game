@@ -1,5 +1,6 @@
 import { snapLineEnd } from "./beautify";
 import { clearlyCurved, fitArc, recognizeCurve, smoothCurve } from "./curveFit";
+import { fairCurve } from "./curveFair";
 import { recognizeShape } from "./shapeRecognize";
 import { curveSpec, guessToSpec, lineEnds, lineSpec, nearlyStraight, shapeFits } from "./shapes";
 import type { ShapeSpec } from "./types";
@@ -43,18 +44,22 @@ export function guessHoldShape(px: P[], page: { width: number; height: number },
 export type HoldResult = Exclude<HoldGuess, null> | { type: "smooth"; pts: P[] } | null;
 
 /**
- * 멈춤 도형 보정 (v0.65, SPEC 6장 "도형 보정 — 작은 것도·0.75초"): 알아본 도형·곡선 하나 → 다듬은 곡선이 줄에서 뚜렷이 벗어나면 그 곡선 →
+ * 멈춤 도형 보정 (v0.65, SPEC 6장 "도형 보정 — 작은 것도·0.75초"): 알아본 도형·곡선 하나 → 원호 → 다듬은 곡선(v0.71 출렁임마다 베지어)이 줄에서 뚜렷이 벗어나면 그 곡선 →
  * 거의 곧으면 곧은 선(small: 작은 획은 줄 길이의 14%·smallDevPx 안) → 다듬을 수 있는 곡선 → 그대로.
- * 0.64까지는 작은 획(화면 28px 미만)은 곧은 선만, 다듬은 곡선은 없었다
+ * 0.64까지는 작은 획(화면 28px 미만)은 곧은 선만, 다듬은 곡선은 없었다.
+ * opts.wave: 고르게 출렁인 곡선을 사인 물결로 (v0.71, 기본 켬 — 뗄 때마다 하는 자동 도형은 끈다: 흘려 쓴 m·w가 물결이 되지 않게)
  */
-export function holdResult(px: P[], page: { width: number; height: number }, lineW: number, small: boolean, smallDevPx = 2): HoldResult {
+export function holdResult(px: P[], page: { width: number; height: number }, lineW: number, small: boolean, smallDevPx = 2, opts: { wave?: boolean } = {}): HoldResult {
   const g = guessHoldShape(px, page, lineW, false);
   if (g) return g;
   // 원호 (v0.67.2): C · ( 처럼 한쪽으로 고르게 돈 곡선은 원·세워진 타원의 일부로 반듯하게
   const arc = fitArc(px);
   if (arc) return { type: "smooth", pts: arc };
-  const smoothed = smoothCurve(px);
-  if (smoothed && clearlyCurved(smoothed)) return { type: "smooth", pts: smoothed };
+  // 곡선 다듬기 (v0.71): 쓴 대략의 모양대로 출렁임마다 베지어 하나로 반듯하게. 못 하면(작고 촘촘한 물결 등) 0.65처럼 떨림만 걷어 낸 곡선
+  const fair = fairCurve(px, undefined, opts);
+  const smoothed = fair?.pts ?? smoothCurve(px);
+  // 고른 물결은 납작해도(마루 높이가 길이의 6% 안) 곧은 선이 아니다 — 출렁임마다 25° 넘게 돌았고 간격·높이가 고르다
+  if (smoothed && (fair?.kind === "wave" || clearlyCurved(smoothed))) return { type: "smooth", pts: smoothed };
   if (small ? nearlyStraight(px, (len) => Math.max(smallDevPx, len * 0.14)) : nearlyStraight(px)) return { type: "line" };
   return smoothed ? { type: "smooth", pts: smoothed } : null;
 }

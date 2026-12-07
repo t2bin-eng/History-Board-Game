@@ -105,6 +105,8 @@ interface Gesture {
   smallLine: boolean;
   /** 멈춰서 곡선을 다듬음 (v0.65): 뗄 때 갈고리 자르기·필기 보정·튄 획 잇기를 하지 않는다 */
   smoothed?: boolean;
+  /** 멈춰서 다듬기 전 쓴 그대로의 획 (v0.71): 뗄 때 먼저 남겨 실행 취소 한 번이면 쓴 그대로 */
+  smoothedFrom?: Stroke;
   /** 지금까지 그은 자리 (화면 px) — 작은 획인지 (v0.54) */
   ext: { x0: number; y0: number; x1: number; y1: number };
   /** 떨림으로 거른 마지막 점 (v0.32): 화면에는 끝으로 그리고, 뗄 때 남긴다 */
@@ -815,6 +817,7 @@ export function InkCanvas(props: Props) {
         const curve = result.pts;
         g.shaped = true;
         g.smoothed = true;
+        g.smoothedFrom = { ...stroke, points: stroke.points.slice() };
         const pressures = stroke.points.map((q) => q[2]).sort((a, b) => a - b);
         const mid = pressures[Math.floor(pressures.length / 2)] ?? 0.5;
         // 펜은 고른 굵기(멈춰서 된 직선·곡선처럼). 도형이 아니라 손글씨 획
@@ -1141,7 +1144,8 @@ export function InkCanvas(props: Props) {
         const ys0 = px.map((q) => q[1]);
         const longSide = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0)) * z0;
         const autoSmall = longSide < SHAPE_MIN_PX;
-        const auto = longSide < TINY_PX ? null : holdResult(px, p0, unitsToPx(stroke.width, p0), autoSmall, SMALL_LINE_DEV_PX / z0);
+        // 고른 물결로 바꾸기는 멈춘 때만 (v0.71: 뗄 때마다 하면 흘려 쓴 m·w가 물결이 된다)
+        const auto = longSide < TINY_PX ? null : holdResult(px, p0, unitsToPx(stroke.width, p0), autoSmall, SMALL_LINE_DEV_PX / z0, { wave: false });
         if (auto && (auto.type === "curve" || (auto.type === "shape" && !autoSmall))) stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
         else if (auto?.type === "smooth") {
           // 곡선 다듬기·원호: 멈춤 도형 보정과 같게 고른 굵기 (필기 보정·튄 획 잇기는 하지 않는다)
@@ -1189,6 +1193,12 @@ export function InkCanvas(props: Props) {
         propsRef.current.onCommit([...renderedRef.current, drawn]);
         replaced = g.pair.prevIds;
         pushLog("두 획을 화살표로 바꿈");
+      }
+      // 멈춰서 다듬은 곡선 (v0.71): 두 획 화살표처럼 먼저 쓴 그대로를 남기고 그다음 다듬은 곡선으로 — 실행 취소 한 번이면 쓴 그대로
+      if (g.smoothedFrom && !g.pair) {
+        const drawn = g.smoothedFrom;
+        drawn.points = settlePoints(drawn, p0, z0);
+        propsRef.current.onCommit([...renderedRef.current, drawn]);
       }
       const kept = replaced.length ? renderedRef.current.filter((x) => !replaced.includes(x.id)) : renderedRef.current;
       if (replaced.length) {
