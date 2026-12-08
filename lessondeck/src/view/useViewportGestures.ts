@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { blocksGesture, fingerWritesOn } from "./gestureTarget";
-import { onPalm, palmActive, penRecentlyActive, pointerKind } from "../lib/inputState";
+import { pushLog } from "../lib/debugStore";
+import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from "../lib/inputState";
 import { clampView, identity, zoomAt, type Size, type View } from "./viewport";
 import { usePinnedScroll } from "./usePinnedScroll";
 import { setViewZoom, viewMoved } from "./viewMotion";
@@ -38,6 +39,7 @@ const DOUBLE_TAP_MS = 320;
 // - 한 손가락: 확대 상태면 이동, 아니면 좌우로 쓸어 페이지 넘김
 // - 두 번 탭: 확대 ↔ 원래 크기
 // 펜을 쓰는 중이거나 막 쓴 직후의 터치, 손바닥이 닿아 있는 동안(v0.32)의 터치는 손바닥으로 보고 무시한다.
+// 손바닥 지켜보기 (v0.71.2): 막 닿은 손은 잠깐 화면을 움직이지 않고, 늦게 손바닥이 되거나 취소되면 움직인 화면을 되돌린다.
 export function useViewportGestures(opts: Options) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -86,6 +88,10 @@ export function useViewportGestures(opts: Options) {
     let pinch = { d: 1, m: { x: 0, y: 0 }, view: identity };
     let lastTap: { p: Pt; t: number } | null = null;
     let zoomAtStart = 1;
+    /** 손바닥 지켜보기: 끌었지만 아직 화면이 따라가지 않음 */
+    let held = false;
+    /** 이 손이 닿기 전의 화면 (손바닥·취소된 접촉이면 되돌림) */
+    let gestureView = identity;
 
     const local = (e: PointerEvent): Pt => ({ x: e.clientX - areaRect.left, y: e.clientY - areaRect.top });
     const two = () => [...pointers.values()].slice(0, 2);
@@ -105,7 +111,24 @@ export function useViewportGestures(opts: Options) {
 
     const endGesture = () => {
       mode = "idle";
+      held = false;
       if (view.current.z !== zoomAtStart) optsRef.current.onZoomEnd(view.current.z);
+    };
+
+    /** 손바닥이었던 손: 그 손이 움직인 화면을 닿기 전으로 */
+    const undoGesture = (why: string) => {
+      const v = view.current;
+      const g = gestureView;
+      if (Math.abs(v.tx - g.tx) > 0.5 || Math.abs(v.ty - g.ty) > 0.5 || Math.abs(v.z - g.z) > 0.001) {
+        pushLog(`손바닥: ${why} — 움직인 화면 되돌림`);
+        setView(g, true);
+      }
+      endGesture();
+    };
+
+    const panTo = (p: Pt) => {
+      const { page, area: areaSize } = optsRef.current;
+      setView(clampView({ z: start.view.z, tx: start.view.tx + p.x - start.p.x, ty: start.view.ty + p.y - start.p.y }, page, areaSize));
     };
 
     const onDown = (e: PointerEvent) => {
@@ -131,6 +154,8 @@ export function useViewportGestures(opts: Options) {
       if (pointers.size === 0) {
         areaRect = area.getBoundingClientRect();
         zoomAtStart = view.current.z;
+        gestureView = view.current;
+        held = false;
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -153,14 +178,15 @@ export function useViewportGestures(opts: Options) {
       pointers.set(e.pointerId, p);
       const { page, area: areaSize } = optsRef.current;
       if (mode === "pan") {
-        setView(
-          clampView(
-            { z: start.view.z, tx: start.view.tx + p.x - start.p.x, ty: start.view.ty + p.y - start.p.y },
-            page,
-            areaSize,
-          ),
-        );
+        // 손바닥 지켜보기: 막 닿았거나 손가락치고 큰 접촉이면 아직 움직이지 않는다
+        if (palmWatch(pointers.keys()) !== "go") {
+          held = true;
+          return;
+        }
+        held = false;
+        panTo(p);
       } else if (mode === "pinch" && pointers.size >= 2) {
+        if (palmWatch(pointers.keys()) !== "go") return;
         const [a, b] = two();
         const z = pinch.view.z * (dist(a, b) / pinch.d);
         setView(zoomAt(pinch.view, pinch.m, mid(a, b), z, page, areaSize));
@@ -185,11 +211,18 @@ export function useViewportGestures(opts: Options) {
       const p = pointers.get(e.pointerId);
       if (!p) return;
       pointers.delete(e.pointerId);
+      // 취소된 접촉: 안드로이드가 손바닥으로 보고 거둔 손 — 움직인 화면을 되돌린다
+      if (cancelled && (mode === "pan" || mode === "pinch")) {
+        pointers.clear();
+        undoGesture("취소된 접촉");
+        return;
+      }
       if (mode === "pinch") {
         if (pointers.size === 1) {
           // 한 손가락만 남으면 이어서 이동
           const [rest] = pointers.values();
           start = { p: rest, t: performance.now(), view: view.current };
+          held = false;
           mode = view.current.z > 1.01 ? "pan" : "idle";
         } else if (pointers.size === 0) {
           endGesture();
@@ -197,6 +230,8 @@ export function useViewportGestures(opts: Options) {
         return;
       }
       if (pointers.size > 0) return;
+      // 지켜보던 손가락을 뗌: 손가락치고 큰 접촉이 아니면 끈 만큼 따라간다
+      if (mode === "pan" && held && !cancelled && palmWatch([e.pointerId]) !== "suspect") panTo(p);
       const dx = p.x - start.p.x;
       const dy = p.y - start.p.y;
       const dt = performance.now() - start.t;
@@ -214,10 +249,12 @@ export function useViewportGestures(opts: Options) {
     };
 
     // 손바닥으로 판정되면 (v0.32) 하던 넘기기·확대·이동을 그 자리에서 멈춘다 (탭·쓸어 넘기기도 없음)
-    const offPalm = onPalm(() => {
+    const offPalm = onPalm((ids) => {
       if (!pointers.size) return;
+      const mine = ids.some((id) => pointers.has(id));
       pointers.clear();
-      endGesture();
+      if (mine && (mode === "pan" || mode === "pinch")) undoGesture("손바닥 판정");
+      else endGesture();
     });
     const up = (e: PointerEvent) => onUp(e, false);
     const cancel = (e: PointerEvent) => onUp(e, true);

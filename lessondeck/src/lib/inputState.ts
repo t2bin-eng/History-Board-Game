@@ -1,4 +1,5 @@
 import { debugStats, pushLog, recordNativePen } from "./debugStore";
+import { palmWatchOf, worstWatch, type PalmWatch } from "./palmWatch";
 import { isNativeApp } from "./platform";
 
 // 화면 전체에서 공유하는 펜 입력 상태.
@@ -34,7 +35,9 @@ const touches = new Set<number>();
 /** 손바닥으로 판정한 포인터 (뗄 때까지) */
 const palms = new Set<number>();
 let palmUntil = -Infinity;
-const palmListeners = new Set<() => void>();
+const palmListeners = new Set<(ids: number[]) => void>();
+/** 닿아 있는 손가락마다: 닿은 시각과 지금까지 가장 큰 접촉(긴 쪽, CSS px) — 손바닥 지켜보기 (v0.71.2) */
+const touchInfo = new Map<number, { downAt: number; size: number }>();
 const listeners = new Set<(down: boolean) => void>();
 const penDownListeners = new Set<() => void>();
 
@@ -111,24 +114,38 @@ export function palmActive(): boolean {
   return palms.size > 0 || performance.now() < palmUntil;
 }
 
-/** 손바닥으로 판정되는 순간 (하던 손가락 동작을 멈추라고) */
-export function onPalm(fn: () => void): () => void {
+/** 손바닥으로 판정되는 순간 (하던 손가락 동작을 멈추라고). ids: 이번에 손바닥이 된 포인터 */
+export function onPalm(fn: (ids: number[]) => void): () => void {
   palmListeners.add(fn);
   return () => palmListeners.delete(fn);
 }
 
+/**
+ * 손바닥 지켜보기 (v0.71.2, palmWatch.ts): 이 손가락들로 지금 화면을 움직여도 되는가.
+ * 막 닿았거나(young) 접촉이 손가락치고 크면(suspect) 아직 움직이지 않고 지켜본다. 모르는 포인터는 go
+ */
+export function palmWatch(ids: Iterable<number>): PalmWatch {
+  const now = performance.now();
+  const watches: PalmWatch[] = [];
+  for (const id of ids) {
+    const t = touchInfo.get(id);
+    if (t) watches.push(palmWatchOf(now - t.downAt, t.size));
+  }
+  return worstWatch(watches);
+}
+
 function markPalm(ids: Iterable<number>, why: string) {
-  let added = false;
+  const added: number[] = [];
   for (const id of ids) {
     if (palms.has(id)) continue;
     palms.add(id);
-    added = true;
+    added.push(id);
   }
-  if (!added) return;
+  if (!added.length) return;
   debugStats.palms++;
   debugStats.lastPalm = why;
   pushLog(`손바닥 ${why}`);
-  for (const fn of palmListeners) fn();
+  for (const fn of palmListeners) fn(added);
 }
 
 /** 지금 화면에 닿아 있는 손가락 수 */
@@ -239,11 +256,18 @@ function track(e: PointerEvent) {
       if (e.isPrimary) {
         touches.clear();
         palms.clear();
+        touchInfo.clear();
       }
       touches.add(e.pointerId);
+      touchInfo.set(e.pointerId, { downAt: performance.now(), size: 0 });
     } else if (e.type === "pointerup" || e.type === "pointercancel") {
       touches.delete(e.pointerId);
       if (palms.delete(e.pointerId) && palms.size === 0) palmUntil = performance.now() + PALM_GRACE_MS;
+      // 뗌을 처리하는 곳(제스처)이 지켜보기를 물을 수 있게 그 뒤에 지운다
+      const info = touchInfo.get(e.pointerId);
+      setTimeout(() => {
+        if (touchInfo.get(e.pointerId) === info) touchInfo.delete(e.pointerId);
+      }, 0);
       return;
     }
     checkPalm(e, nativeSize);
@@ -265,6 +289,8 @@ function checkPalm(e: PointerEvent, nativeSizeCss = 0) {
   const h = e.height || 0;
   const size = Math.max(w, h, nativeSizeCss);
   if (size > debugStats.maxTouchSize) debugStats.maxTouchSize = size;
+  const info = touchInfo.get(e.pointerId);
+  if (info && size > info.size) info.size = size;
   // 짧은 쪽: 두 값을 다 주는 웹뷰면 작은 쪽, 하나만 알면(앱 크기) 따지지 않는다
   const minor = w > 1 && h > 1 ? Math.min(w, h) : Infinity;
   if (size >= PALM_SIZE_CSS && minor >= PALM_MINOR_CSS) markPalm([e.pointerId], `접촉 ${Math.round(w)}×${Math.round(h)}px${nativeSizeCss ? ` (앱 ${Math.round(nativeSizeCss)}px)` : ""}`);

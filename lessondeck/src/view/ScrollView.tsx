@@ -13,7 +13,8 @@ import type { ShapeTool } from "../ink/shapes";
 import { shiftedView } from "../ink/shift";
 import type { StabilizeLevel } from "../ink/smoothing";
 import type { PenNib, Stroke, Tool } from "../ink/types";
-import { onPalm, palmActive, penRecentlyActive, pointerKind } from "../lib/inputState";
+import { pushLog } from "../lib/debugStore";
+import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from "../lib/inputState";
 import { usePenNear } from "../lib/penNear";
 import { fingerOperatesWeb } from "../lib/platform";
 import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
@@ -303,6 +304,10 @@ export function ScrollView(props: Props) {
     /** 손을 뗀 뒤 미끄러지는 중 */
     let flinging = false;
     let moved = false;
+    /** 손바닥 지켜보기 (v0.71.2): 손가락이 끌었지만 아직 화면이 따라가지 않음 */
+    let held = false;
+    /** 이 손이 닿기 전의 화면 — 손바닥·취소된 접촉이면 여기로 되돌린다 (v0.71.2) */
+    let gestureView = view.current;
     let pull = 0;
     let zoomAtStart = 1;
 
@@ -365,8 +370,30 @@ export function ScrollView(props: Props) {
 
     const endGesture = () => {
       mode = "idle";
+      held = false;
       showPull(0);
       settle();
+    };
+
+    /** 손바닥이었던 손 (v0.71.2): 그 손이 움직인 화면을 닿기 전으로 되돌린다 */
+    const undoGesture = (why: string) => {
+      mode = "idle";
+      held = false;
+      showPull(0);
+      const v = view.current;
+      const g = gestureView;
+      if (Math.abs(v.x - g.x) * v.z > 0.5 || Math.abs(v.y - g.y) * v.z > 0.5 || Math.abs(v.z - g.z) > 0.001) {
+        pushLog(`손바닥: ${why} — 움직인 화면 되돌림`);
+        animateTo(g, 160);
+      } else settle();
+    };
+
+    /** 한 손가락이 p까지 끈 만큼 화면을 옮긴다 */
+    const panTo = (p: Pt) => {
+      const l = layoutRef.current;
+      const z = start.view.z;
+      const c = clampScroll({ z, x: start.view.x - (p.x - start.p.x) / z, y: 0 }, l, areaSizeRef.current);
+      setView({ z, x: c.x, y: rubberY(start.view.y - (p.y - start.p.y) / z, l, z) });
     };
 
     const onDown = (e: PointerEvent) => {
@@ -402,6 +429,7 @@ export function ScrollView(props: Props) {
         zoomAtStart = view.current.z;
         stopAnim();
         flinging = false;
+        gestureView = { ...view.current };
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -410,6 +438,7 @@ export function ScrollView(props: Props) {
         start = { p, t: performance.now(), view: { ...view.current }, target: e.target as Element };
         samples = [{ t: start.t, x: p.x, y: p.y }];
         moved = false;
+        held = false;
         if (propsRef.current.fingerDraw && onInk) {
           mode = "draw";
           takeCurrent(pageOf(e.target as Element));
@@ -432,13 +461,18 @@ export function ScrollView(props: Props) {
         const dy = p.y - start.p.y;
         if (!moved && Math.hypot(dx, dy) < TAP_SLOP) return;
         moved = true;
-        const z = start.view.z;
-        const c = clampScroll({ z, x: start.view.x - dx / z, y: 0 }, l, areaSizeRef.current);
-        setView({ z, x: c.x, y: rubberY(start.view.y - dy / z, l, z) });
         const now = performance.now();
         samples.push({ t: now, x: p.x, y: p.y });
         while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
+        // 손바닥 지켜보기 (v0.71.2): 막 닿았거나 손가락치고 큰 접촉이면 아직 화면을 움직이지 않는다 (손가락이면 다음 움직임에 끈 만큼 따라간다)
+        if (palmWatch(pointers.keys()) !== "go") {
+          held = true;
+          return;
+        }
+        held = false;
+        panTo(p);
       } else if (mode === "pinch" && pointers.size >= 2) {
+        if (palmWatch(pointers.keys()) !== "go") return;
         const [a, b] = two();
         setView(zoomScrollAt(pinch.view, pinch.m, mid(a, b), pinch.view.z * (dist(a, b) / pinch.d), l, areaSizeRef.current));
       }
@@ -465,18 +499,34 @@ export function ScrollView(props: Props) {
       const p = pointers.get(e.pointerId);
       if (!p) return;
       pointers.delete(e.pointerId);
+      // 취소된 접촉 (v0.71.2): 안드로이드가 손바닥으로 보고 거둔 손 — 그 손이 움직인 화면을 되돌린다
+      if (cancelled && (mode === "pan" || mode === "pinch")) {
+        pointers.clear();
+        undoGesture("취소된 접촉");
+        return;
+      }
       if (mode === "pinch") {
         if (pointers.size === 1) {
           const [rest] = pointers.values();
           start = { p: rest, t: performance.now(), view: { ...view.current }, target: null };
           samples = [{ t: start.t, x: rest.x, y: rest.y }];
           moved = true;
+          held = false;
           mode = "pan";
         } else if (pointers.size === 0) endGesture();
         return;
       }
       if (pointers.size > 0) return;
       if (mode === "pan" && !cancelled) {
+        // 지켜보던 손가락을 뗌: 손가락치고 큰 접촉이면 움직이지 않고, 막 닿은 빠른 튕기기면 끈 만큼 따라간 뒤 미끄러진다
+        if (held) {
+          held = false;
+          if (palmWatch([e.pointerId]) === "suspect") {
+            endGesture();
+            return;
+          }
+          panTo(p);
+        }
         if (!moved && performance.now() - start.t < 300) {
           onTap(p);
           endGesture();
@@ -530,10 +580,13 @@ export function ScrollView(props: Props) {
       }
     };
 
-    const offPalm = onPalm(() => {
+    // 손바닥으로 판정되면 하던 스크롤·확대를 멈추고, 그 손이 이 제스처의 손이면 움직인 화면을 되돌린다 (v0.71.2)
+    const offPalm = onPalm((ids) => {
       if (!pointers.size) return;
+      const mine = ids.some((id) => pointers.has(id));
       pointers.clear();
-      endGesture();
+      if (mine && (mode === "pan" || mode === "pinch")) undoGesture("손바닥 판정");
+      else endGesture();
     });
     const up = (e: PointerEvent) => onUp(e, false);
     const cancel = (e: PointerEvent) => onUp(e, true);
