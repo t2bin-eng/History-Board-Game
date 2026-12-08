@@ -15,6 +15,7 @@ import type { StabilizeLevel } from "../ink/smoothing";
 import type { PenNib, Stroke, Tool } from "../ink/types";
 import { pushLog } from "../lib/debugStore";
 import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from "../lib/inputState";
+import { liftFollows, PALM_SCROLL_LOCK_PX } from "../lib/palmWatch";
 import { usePenNear } from "../lib/penNear";
 import { fingerOperatesWeb } from "../lib/platform";
 import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
@@ -308,6 +309,8 @@ export function ScrollView(props: Props) {
     let held = false;
     /** 이 손이 닿기 전의 화면 — 손바닥·취소된 접촉이면 여기로 되돌린다 (v0.71.2) */
     let gestureView = view.current;
+    /** 이 손이 화면을 PALM_SCROLL_LOCK_PX 넘게 옮김 = 손가락 (v0.71.3: 그 뒤로는 접촉이 커져도 멈칫하지 않음) */
+    let scrolled = false;
     let pull = 0;
     let zoomAtStart = 1;
 
@@ -430,6 +433,7 @@ export function ScrollView(props: Props) {
         stopAnim();
         flinging = false;
         gestureView = { ...view.current };
+        scrolled = false;
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -465,15 +469,32 @@ export function ScrollView(props: Props) {
         samples.push({ t: now, x: p.x, y: p.y });
         while (samples.length > 2 && now - samples[0].t > 100) samples.shift();
         // 손바닥 지켜보기 (v0.71.2): 막 닿았거나 손가락치고 큰 접촉이면 아직 화면을 움직이지 않는다 (손가락이면 다음 움직임에 끈 만큼 따라간다)
-        if (palmWatch(pointers.keys()) !== "go") {
+        const w = scrolled ? "go" : palmWatch(pointers.keys());
+        if (w === "growing") {
+          // 접촉이 커지는 중 (v0.71.3): 손바닥이 눌리며 넓어져 닿은 자리가 옮겨진 것 — 움직임이 아니니 지금 자리에서 다시 시작
+          start = { ...start, p, view: { ...view.current } };
+          samples = [{ t: now, x: p.x, y: p.y }];
+          held = false;
+          return;
+        }
+        if (w !== "go") {
           held = true;
           return;
         }
         held = false;
         panTo(p);
+        if (Math.hypot(p.x - start.p.x, p.y - start.p.y) > PALM_SCROLL_LOCK_PX) scrolled = true;
       } else if (mode === "pinch" && pointers.size >= 2) {
-        if (palmWatch(pointers.keys()) !== "go") return;
+        const w = scrolled ? "go" : palmWatch(pointers.keys());
+        if (w === "growing") {
+          // 커지는 접촉(손바닥 위 부분이 따로 닿은 것 등)이 있으면 지금 두 점에서 다시 시작
+          const [a, b] = two();
+          pinch = { d: dist(a, b), m: mid(a, b), view: { ...view.current } };
+          return;
+        }
+        if (w !== "go") return;
         const [a, b] = two();
+        if (Math.hypot(mid(a, b).x - pinch.m.x, mid(a, b).y - pinch.m.y) > PALM_SCROLL_LOCK_PX || Math.abs(dist(a, b) / pinch.d - 1) > 0.1) scrolled = true;
         setView(zoomScrollAt(pinch.view, pinch.m, mid(a, b), pinch.view.z * (dist(a, b) / pinch.d), l, areaSizeRef.current));
       }
     };
@@ -521,7 +542,7 @@ export function ScrollView(props: Props) {
         // 지켜보던 손가락을 뗌: 손가락치고 큰 접촉이면 움직이지 않고, 막 닿은 빠른 튕기기면 끈 만큼 따라간 뒤 미끄러진다
         if (held) {
           held = false;
-          if (palmWatch([e.pointerId]) === "suspect") {
+          if (!liftFollows(palmWatch([e.pointerId]))) {
             endGesture();
             return;
           }

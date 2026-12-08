@@ -1,5 +1,5 @@
 import { debugStats, pushLog, recordNativePen } from "./debugStore";
-import { palmWatchOf, worstWatch, type PalmWatch } from "./palmWatch";
+import { grew, palmWatchOf, PALM_WATCH_MS, spreading, worstWatch, type PalmWatch } from "./palmWatch";
 import { isNativeApp } from "./platform";
 
 // 화면 전체에서 공유하는 펜 입력 상태.
@@ -36,8 +36,26 @@ const touches = new Set<number>();
 const palms = new Set<number>();
 let palmUntil = -Infinity;
 const palmListeners = new Set<(ids: number[]) => void>();
-/** 닿아 있는 손가락마다: 닿은 시각과 지금까지 가장 큰 접촉(긴 쪽, CSS px) — 손바닥 지켜보기 (v0.71.2) */
-const touchInfo = new Map<number, { downAt: number; size: number }>();
+/** 닿아 있는 손가락마다 — 손바닥 지켜보기 (v0.71.2~) */
+interface TouchInfo {
+  downAt: number;
+  /** 지금까지 가장 큰 접촉 (긴 쪽, CSS px) */
+  size: number;
+  /** 닿을 때 접촉 */
+  downSize: number;
+  /** 커졌는지 견주는 기준 (마지막으로 커졌을 때의 크기) */
+  base: number;
+  /** 마지막으로 넓어진 때 (커진 만큼 안에서만 옮겨짐) */
+  grewAt: number;
+  /** base를 잰 자리 */
+  bx: number;
+  by: number;
+  x0: number;
+  y0: number;
+  /** 닿은 자리에서 가장 멀리 간 거리 (CSS px, 입력 디버그) */
+  far: number;
+}
+const touchInfo = new Map<number, TouchInfo>();
 const listeners = new Set<(down: boolean) => void>();
 const penDownListeners = new Set<() => void>();
 
@@ -129,7 +147,7 @@ export function palmWatch(ids: Iterable<number>): PalmWatch {
   const watches: PalmWatch[] = [];
   for (const id of ids) {
     const t = touchInfo.get(id);
-    if (t) watches.push(palmWatchOf(now - t.downAt, t.size));
+    if (t) watches.push(palmWatchOf(now - t.downAt, t.size, now - t.grewAt));
   }
   return worstWatch(watches);
 }
@@ -259,12 +277,19 @@ function track(e: PointerEvent) {
         touchInfo.clear();
       }
       touches.add(e.pointerId);
-      touchInfo.set(e.pointerId, { downAt: performance.now(), size: 0 });
+      touchInfo.set(e.pointerId, { downAt: performance.now(), size: 0, downSize: 0, base: 0, grewAt: -Infinity, bx: e.clientX, by: e.clientY, x0: e.clientX, y0: e.clientY, far: 0 });
     } else if (e.type === "pointerup" || e.type === "pointercancel") {
       touches.delete(e.pointerId);
-      if (palms.delete(e.pointerId) && palms.size === 0) palmUntil = performance.now() + PALM_GRACE_MS;
+      const wasPalm = palms.delete(e.pointerId);
+      if (wasPalm && palms.size === 0) palmUntil = performance.now() + PALM_GRACE_MS;
       // 뗌을 처리하는 곳(제스처)이 지켜보기를 물을 수 있게 그 뒤에 지운다
       const info = touchInfo.get(e.pointerId);
+      // 입력 디버그 (v0.71.3): 손 접촉 하나의 크기·움직임 — 손바닥 기준(48·64px, 0.1·0.3초) 맞추기용
+      if (info)
+        pushLog(
+          `손 ${((performance.now() - info.downAt) / 1000).toFixed(2)}초 · ${Math.round(info.downSize)}→${Math.round(info.size)}px · ${Math.round(info.far)}px 움직임` +
+            `${wasPalm ? " · 손바닥" : ""}${e.type === "pointercancel" ? " · 취소됨" : ""}`,
+        );
       setTimeout(() => {
         if (touchInfo.get(e.pointerId) === info) touchInfo.delete(e.pointerId);
       }, 0);
@@ -290,7 +315,23 @@ function checkPalm(e: PointerEvent, nativeSizeCss = 0) {
   const size = Math.max(w, h, nativeSizeCss);
   if (size > debugStats.maxTouchSize) debugStats.maxTouchSize = size;
   const info = touchInfo.get(e.pointerId);
-  if (info && size > info.size) info.size = size;
+  if (info) {
+    if (e.type === "pointerdown" || info.base === 0) {
+      info.downSize = info.base = size;
+      info.bx = e.clientX;
+      info.by = e.clientY;
+    } else if (grew(info.base, size)) {
+      // 넓어지는 중 (v0.71.3): 손바닥이 눌리며 넓어져 닿은 자리가 옮겨진다(커진 만큼 안에서). 끌던 손가락은 커진 것보다 훨씬 많이 움직인다.
+      // 닿은 직후(지켜보는 0.1초)는 손가락도 눌리며 납작해지니 세지 않는다
+      const spread = spreading(Math.hypot(e.clientX - info.bx, e.clientY - info.by), size - info.base);
+      info.base = size;
+      info.bx = e.clientX;
+      info.by = e.clientY;
+      if (spread && performance.now() - info.downAt >= PALM_WATCH_MS) info.grewAt = performance.now();
+    }
+    if (size > info.size) info.size = size;
+    info.far = Math.max(info.far, Math.hypot(e.clientX - info.x0, e.clientY - info.y0));
+  }
   // 짧은 쪽: 두 값을 다 주는 웹뷰면 작은 쪽, 하나만 알면(앱 크기) 따지지 않는다
   const minor = w > 1 && h > 1 ? Math.min(w, h) : Infinity;
   if (size >= PALM_SIZE_CSS && minor >= PALM_MINOR_CSS) markPalm([e.pointerId], `접촉 ${Math.round(w)}×${Math.round(h)}px${nativeSizeCss ? ` (앱 ${Math.round(nativeSizeCss)}px)` : ""}`);

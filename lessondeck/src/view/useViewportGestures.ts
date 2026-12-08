@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 
 import { blocksGesture, fingerWritesOn } from "./gestureTarget";
 import { pushLog } from "../lib/debugStore";
 import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from "../lib/inputState";
+import { liftFollows, PALM_SCROLL_LOCK_PX } from "../lib/palmWatch";
 import { clampView, identity, zoomAt, type Size, type View } from "./viewport";
 import { usePinnedScroll } from "./usePinnedScroll";
 import { setViewZoom, viewMoved } from "./viewMotion";
@@ -92,6 +93,8 @@ export function useViewportGestures(opts: Options) {
     let held = false;
     /** 이 손이 닿기 전의 화면 (손바닥·취소된 접촉이면 되돌림) */
     let gestureView = identity;
+    /** 이 손이 화면을 크게 옮김 = 손가락 (v0.71.3: 그 뒤로는 접촉이 커져도 멈칫하지 않음) */
+    let scrolled = false;
 
     const local = (e: PointerEvent): Pt => ({ x: e.clientX - areaRect.left, y: e.clientY - areaRect.top });
     const two = () => [...pointers.values()].slice(0, 2);
@@ -156,6 +159,7 @@ export function useViewportGestures(opts: Options) {
         zoomAtStart = view.current.z;
         gestureView = view.current;
         held = false;
+        scrolled = false;
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -179,14 +183,31 @@ export function useViewportGestures(opts: Options) {
       const { page, area: areaSize } = optsRef.current;
       if (mode === "pan") {
         // 손바닥 지켜보기: 막 닿았거나 손가락치고 큰 접촉이면 아직 움직이지 않는다
-        if (palmWatch(pointers.keys()) !== "go") {
+        const w = scrolled ? "go" : palmWatch(pointers.keys());
+        if (w === "growing") {
+          // 접촉이 커지는 중 (v0.71.3): 손바닥이 넓어지며 옮겨진 자리는 움직임이 아니다 — 지금 자리에서 다시 시작
+          start = { ...start, p, view: view.current };
+          held = false;
+          return;
+        }
+        if (w !== "go") {
           held = true;
           return;
         }
         held = false;
         panTo(p);
+        if (Math.hypot(p.x - start.p.x, p.y - start.p.y) > PALM_SCROLL_LOCK_PX) scrolled = true;
       } else if (mode === "pinch" && pointers.size >= 2) {
-        if (palmWatch(pointers.keys()) !== "go") return;
+        const w = scrolled ? "go" : palmWatch(pointers.keys());
+        if (w === "growing") {
+          startPinch();
+          return;
+        }
+        if (w !== "go") return;
+        {
+          const [a, b] = two();
+          if (Math.hypot(mid(a, b).x - pinch.m.x, mid(a, b).y - pinch.m.y) > PALM_SCROLL_LOCK_PX || Math.abs(dist(a, b) / pinch.d - 1) > 0.1) scrolled = true;
+        }
         const [a, b] = two();
         const z = pinch.view.z * (dist(a, b) / pinch.d);
         setView(zoomAt(pinch.view, pinch.m, mid(a, b), z, page, areaSize));
@@ -231,7 +252,7 @@ export function useViewportGestures(opts: Options) {
       }
       if (pointers.size > 0) return;
       // 지켜보던 손가락을 뗌: 손가락치고 큰 접촉이 아니면 끈 만큼 따라간다
-      if (mode === "pan" && held && !cancelled && palmWatch([e.pointerId]) !== "suspect") panTo(p);
+      if (mode === "pan" && held && !cancelled && liftFollows(palmWatch([e.pointerId]))) panTo(p);
       const dx = p.x - start.p.x;
       const dy = p.y - start.p.y;
       const dt = performance.now() - start.t;
