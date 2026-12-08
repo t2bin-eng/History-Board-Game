@@ -8,8 +8,9 @@ import type { InkPoint, Stroke } from "./types";
 
 /** 펜을 뗀 뒤 이 시간(ms) 안에 다시 닿아야 이어 쓴 것으로 본다 (손으로 들었다 놓는 데는 이보다 오래 걸린다) */
 export const BOUNCE_JOIN_MS = 40;
-/** 닿는 순간 튄 점: 이 시간(ms) 안에 다시 닿으면 */
-export const BOUNCE_DOT_MS = 80;
+/** 닿는 순간 튄 점: 이 시간(ms) 안에 다시 닿으면 (v0.71.4: 80 → 150 — 확대해 쓸 때 100ms 넘게 떴다 닿은 점이 시작에 남았다.
+ *  그 자리(굵기 1.5배 안)에서 다시 시작해야 하므로 일부러 찍은 점 뒤 다른 자리 획은 그대로) */
+export const BOUNCE_DOT_MS = 150;
 /** 뗄 때 이만큼(화면 px/ms) 넘게 움직이고 있었어야 (멈춰서 뗀 것은 일부러 뗀 것) */
 const MIN_SPEED = 0.25;
 /** 다시 닿은 자리가 움직이던 방향에서 벗어나도 되는 각 */

@@ -15,7 +15,8 @@ export interface Size {
 }
 
 export const MIN_ZOOM = 1;
-export const MAX_ZOOM = 5;
+/** v0.71.4: 5 → 8 (작은 글씨·세밀한 판서) */
+export const MAX_ZOOM = 8;
 /** 확대한 페이지를 끌 때 가장자리 바깥으로 더 보여 줄 여백 */
 const EDGE = 24;
 
@@ -40,8 +41,13 @@ export function clampView(v: View, page: Size, area: Size): View {
   };
 }
 
-/** 화면의 한 점(focus, 페이지 영역 기준 좌표)을 고정한 채 배율을 바꾼다 */
-export function zoomAt(start: View, focusStart: { x: number; y: number }, focus: { x: number; y: number }, z: number, page: Size, area: Size): View {
+/**
+ * 화면의 한 점(focus, 페이지 영역 기준 좌표)을 고정한 채 배율을 바꾼다.
+ * 배율은 범위 안으로 먼저 자르고 자리를 계산한다 (v0.71.4): 최대 배율을 넘게 벌리면 넘친 배율로 자리를 잡은 뒤 배율만 잘려,
+ * 손가락 아래 점이 (넘친 배율 − 최대) × 그 점의 페이지 안 높이만큼 위로 밀려 화면이 갑자기 아래로 내려갔다 — 세로 문서는 페이지가 길어 더 크게
+ */
+export function zoomAt(start: View, focusStart: { x: number; y: number }, focus: { x: number; y: number }, z0: number, page: Size, area: Size): View {
+  const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0));
   const bx = (area.width - page.width) / 2;
   const by = (area.height - page.height) / 2;
   const px = (focusStart.x - bx - start.tx) / start.z;

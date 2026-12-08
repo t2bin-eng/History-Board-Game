@@ -47,7 +47,7 @@ describe("이어 보기 띠", () => {
     // 확대하면 가로로 끌 수 있다 (가장자리 여백까지)
     const e = clampScroll({ z: 2, x: 1e6, y: 0 }, l, area);
     expect(e.x).toBeCloseTo(800 - 500 + 12);
-    expect(clampScroll({ z: 9, x: 0, y: 0 }, l, area).z).toBe(4);
+    expect(clampScroll({ z: 9, x: 0, y: 0 }, l, area).z).toBe(8);
     expect(clampScroll({ z: 0.1, x: 0, y: 0 }, l, area).z).toBe(0.5);
   });
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { freehandOutline, strokeOptions, strokeOutline } from "./geometry";
 import { settlePoints } from "./liveInk";
 import { keepPoint, SMOOTH_V2, smoothPoints, strokeSigmaUnits, type Dropped } from "./smoothing";
-import { smoothPressureAlong, trimFoldBacks, trimTuckedEnds } from "./strokeWidth";
+import { capHeadPressure, smoothPressureAlong, trimFoldBacks, trimTuckedEnds } from "./strokeWidth";
 import type { InkPoint, Stroke } from "./types";
 
 const page = { width: 1000, height: 1414 };
@@ -274,5 +274,55 @@ describe("trimTuckedEnds", () => {
   it("짧은 획(점)도 점 둘은 남는다", () => {
     const dot: InkPoint[] = [[0, 0, 0.5], [0.2, 0.1, 0.5], [0.4, 0.1, 0.5], [0.5, 0.3, 0.5], [0.7, 0.2, 0.5]];
     expect(trimTuckedEnds(dot, rad, 0.7).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("capHeadPressure (v0.71.4)", () => {
+  const line = (ps: number[], step = 1): InkPoint[] => ps.map((p, i) => [0, i * step, p]);
+
+  it("댈 때 꾹 누른 머리는 몸통의 가장 센 필압까지만", () => {
+    // 굵기 4px: 머리 12px, 몸통 12~36px
+    const pts = line([0.95, 0.9, 0.8, 0.7, 0.6, ...Array(40).fill(0.5)]);
+    const out = capHeadPressure(pts, 4);
+    expect(out.slice(0, 5).map((q) => q[2])).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
+    expect(out[10]).toBe(pts[10]);
+  });
+
+  it("가늘게 시작한 머리·고른 필압·몸통이 더 센 획은 그대로", () => {
+    const thin = line([0.05, 0.2, 0.35, ...Array(40).fill(0.5)]);
+    expect(capHeadPressure(thin, 4)).toBe(thin);
+    const even = line(Array(40).fill(0.5));
+    expect(capHeadPressure(even, 4)).toBe(even);
+    // 몸통 어딘가(머리 뒤 2배 안)에서 머리만큼 세게 누르면 그 필압은 쓴 그대로
+    const strong = line([0.8, 0.7, ...Array(14).fill(0.5), 0.8, ...Array(30).fill(0.5)]);
+    expect(capHeadPressure(strong, 4)).toBe(strong);
+  });
+
+  it("점·짧은 획(굵기 2배 안)은 그대로, 조금 긴 획은 길이의 1/3이 머리", () => {
+    const dot = line([0.9, 0.8, 0.6, 0.5, 0.5, 0.5, 0.5], 1);
+    expect(capHeadPressure(dot, 4)).toBe(dot);
+    // 길이 12px(굵기 3배): 머리 4px
+    const short = line([0.9, 0.8, 0.7, 0.6, 0.55, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 1);
+    const out = capHeadPressure(short, 4);
+    expect(out.slice(0, 5).map((q) => q[2])).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
+    expect(out[5]).toBe(short[5]);
+  });
+
+  it("앱 외곽선: 꾹 눌러 시작한 세로획의 머리가 몸통보다 굵지 않다", () => {
+    const st: Stroke = {
+      id: "h",
+      tool: "pen",
+      color: "#000",
+      width: W,
+      smooth: SMOOTH_V2,
+      points: Array.from({ length: 40 }, (_, i): InkPoint => [100 / page.width, (100 + i * 1.5) / page.height, Math.max(0.5, 0.95 - i * 0.09)]),
+    };
+    const poly = outline(st);
+    const width = (y0: number, y1: number) => {
+      const r = rows(poly, y0, y1, 0.05).filter((x): x is [number, number] => !!x);
+      return Math.max(...r.map((x) => x[1] - x[0]));
+    };
+    // 머리(처음 굵기 안)의 가장 넓은 곳이 몸통 너비의 3% 안
+    expect(width(97, 103) / width(130, 150)).toBeLessThan(1.03);
   });
 });

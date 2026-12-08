@@ -8,9 +8,9 @@ describe("clampView", () => {
   it("배율 1에서는 항상 가운데", () => {
     expect(clampView({ z: 1, tx: 300, ty: -200 }, page, area)).toEqual({ z: 1, tx: 0, ty: 0 });
   });
-  it("배율은 1~5로 제한한다", () => {
+  it("배율은 1~8로 제한한다", () => {
     expect(clampView({ z: 0.5, tx: 0, ty: 0 }, page, area).z).toBe(1);
-    expect(clampView({ z: 9, tx: 0, ty: 0 }, page, area).z).toBe(5);
+    expect(clampView({ z: 9, tx: 0, ty: 0 }, page, area).z).toBe(8);
   });
   it("확대한 페이지는 가장자리 여백까지만 끌 수 있다", () => {
     // 세로 700×2 = 1400 > 800 → 위쪽 끝: -base + 24, base = 50
@@ -33,5 +33,23 @@ describe("zoomAt", () => {
     const v = zoomAt({ z: 2, tx: -250, ty: -350 }, { x: 500, y: 400 }, { x: 520, y: 420 }, 2, page, area);
     // 세로는 20px 따라 내려오고, 가로는 페이지 폭이 영역과 같아서 가운데에 고정된다
     expect(v).toEqual({ z: 2, tx: -250, ty: -330 });
+  });
+  it("최대 배율을 넘게 벌려도 손가락 아래 점이 그대로 (v0.71.4: 세로 문서에서 화면이 아래로 튀던 것)", () => {
+    // 세로 페이지(높이 맞춤)의 아래쪽을 7배에서 더 벌림: 페이지 안의 점 아래에 손가락 가운데가 그대로 있어야
+    const tall = { width: 560, height: 792 };
+    const box = { width: 1000, height: 800 };
+    const focus = { x: 500, y: 700 };
+    const start = zoomAt({ z: 1, tx: 0, ty: 0 }, focus, focus, 7, tall, box);
+    const bx = (box.width - tall.width) / 2;
+    const by = (box.height - tall.height) / 2;
+    const at = (v: { z: number; tx: number; ty: number }) => ({ x: (focus.x - bx - v.tx) / v.z, y: (focus.y - by - v.ty) / v.z });
+    const before = at(start);
+    for (const z of [8, 9, 12]) {
+      const v = zoomAt(start, focus, focus, z, tall, box);
+      expect(v.z).toBe(8);
+      const after = at(v);
+      expect(Math.abs(after.x - before.x)).toBeLessThan(1e-6);
+      expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6);
+    }
   });
 });

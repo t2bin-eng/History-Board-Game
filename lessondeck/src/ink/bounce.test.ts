@@ -27,6 +27,14 @@ describe("펜이 잠깐 튄 획 잇기 (v0.53)", () => {
     expect(bounceRelation(lift({ len: 1.2, vel: [0, 0] }), 1200, [101, 100], "pen", 3)).toBeNull();
   });
 
+  it("v0.71.4: 130ms 떴다 그 자리에서 다시 닿아도 튄 점 (80ms까지만 보던 것)", () => {
+    expect(bounceRelation(lift({ len: 0, vel: [0, 0] }), 1130, [101, 101], "pen", 8)).toBe("dropDot");
+    expect(bounceRelation(lift({ len: 0, vel: [0, 0] }), 1150, [101, 101], "pen", 8)).toBe("dropDot");
+    expect(bounceRelation(lift({ len: 0, vel: [0, 0] }), 1160, [101, 101], "pen", 8)).toBeNull();
+    // 일부러 찍은 점(ㅊ·ㅎ 윗점) 뒤 굵기 1.5배 넘게 떨어진 자리에서 시작한 획은 그대로
+    expect(bounceRelation(lift({ len: 3, vel: [0, 0] }), 1100, [114, 104], "pen", 8)).toBeNull();
+  });
+
   it("끝 속도는 마지막 12ms의 움직임", () => {
     const s = Array.from({ length: 10 }, (_, i) => ({ x: i * 2, y: 0, t: i * 4 }));
     const [vx, vy] = endVelocity(s);

@@ -131,3 +131,41 @@ export function trimTuckedEnds(pts: InkPoint[], radius: (p: number) => number, t
   }
   return start === 0 && end === n - 1 ? pts : pts.slice(start, end + 1);
 }
+
+/** 머리 길이: 펜 굵기(지름)의 이만큼 — 이 안의 필압은 그 뒤 몸통의 가장 센 필압을 넘지 않게 (v0.71.4) */
+export const HEAD_LEN = 3;
+/** 이보다(펜 굵기의 배) 짧은 획은 점·짧은 획이라 그대로 */
+export const HEAD_MIN_STROKE = 2;
+
+/**
+ * 획 머리의 필압을 몸통에 맞춘다 (v0.71.4, 새 배열, 바뀌지 않으면 같은 배열). size: 펜 굵기(지름, px).
+ * 펜을 대는 순간 꾹 누르거나(필압이 확 올랐다 내려옴) 대고 잠깐 머물며 누르면 처음 굵기의 몇 배 길이까지 필압이 몸통보다 세서,
+ * 길이 위에서 고르게 해도(smoothPressureAlong, σ = 굵기) 둥근 머리가 몸통보다 굵은 점으로 남았다 (확대해 쓰면 더 잘 보임).
+ * 머리(처음 HEAD_LEN × 굵기, 짧은 획은 길이의 1/3) 필압을 바로 뒤 몸통(머리 길이의 2배)에서 가장 센 필압으로 누른다.
+ * 몸통보다 약하게 닿은 머리(가늘게 시작)는 그대로.
+ */
+export function capHeadPressure(pts: InkPoint[], size: number): InkPoint[] {
+  const n = pts.length;
+  if (n < 3 || !(size > 0)) return pts;
+  const s = new Float64Array(n);
+  for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const total = s[n - 1];
+  if (total < HEAD_MIN_STROKE * size) return pts;
+  const head = Math.min(HEAD_LEN * size, total / 3);
+  let cap = 0;
+  let body = 0;
+  for (let i = 0; i < n; i++) {
+    if (s[i] <= head) continue;
+    if (s[i] > 3 * head) break;
+    cap = Math.max(cap, pts[i][2]);
+    body++;
+  }
+  if (!body) return pts;
+  let out: InkPoint[] | null = null;
+  for (let i = 0; i < n && s[i] <= head; i++) {
+    if (pts[i][2] <= cap) continue;
+    out ??= pts.slice();
+    out[i] = [pts[i][0], pts[i][1], cap];
+  }
+  return out ?? pts;
+}

@@ -1,7 +1,7 @@
 import { getStroke, getStrokeOutlinePoints, getStrokePoints, type StrokeOptions } from "perfect-freehand";
 import { hasShape, shapeDistance, shapeStrokePath } from "./shapes";
 import { SMOOTH_V2, smoothAlong, smoothPoints, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
-import { PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
+import { capHeadPressure, PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
 import { PAGE_UNITS, type InkPoint, type InkTool, type PenNib, type Stroke } from "./types";
 
 export interface PageSize {
@@ -144,7 +144,7 @@ export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra
 }
 
 /**
- * 굵기가 갑자기 바뀌지 않게 (v0.61.1, strokeWidth): 실제 필압 획은 필압을 획 길이 위에서 고르게(σ = 펜 굵기, 2px 이상),
+ * 굵기가 갑자기 바뀌지 않게 (v0.61.1, strokeWidth): 실제 필압 획은 머리 필압을 몸통에 맞추고(v0.71.4) 획 길이 위에서 고르게(σ = 펜 굵기, 2px 이상),
  * 끝이 가늘어지지 않는 획(만년필 아님)은 반지름보다 짧게 되꺾인 끝 꼬리와 둥근 끝 안에 숨은 처음·끝 점을 뗀다.
  * 필압을 흉내 내는 손가락·마우스 획은 그대로.
  */
@@ -152,8 +152,10 @@ function settleWidth(pts: InkPoint[], o: StrokeOptions): InkPoint[] {
   if (o.simulatePressure) return pts;
   const size = o.size ?? 16;
   const thin = o.thinning ?? 0;
-  const out = thin ? smoothPressureAlong(pts, Math.max(PRESSURE_SIGMA_MIN_PX, PRESSURE_SIGMA * size)) : pts;
   const tapered = (e: StrokeOptions["start"]) => !!e && (e.taper === true || (typeof e.taper === "number" && e.taper > 0));
+  // 머리 필압을 몸통에 맞춘 뒤 고르게 한다 (v0.71.4): 댈 때 꾹 눌러 시작에 점(혹)이 찍히지 않게. 끝이 가늘어지는 만년필은 그대로
+  const head = thin && !tapered(o.start) ? capHeadPressure(pts, size) : pts;
+  const out = thin ? smoothPressureAlong(head, Math.max(PRESSURE_SIGMA_MIN_PX, PRESSURE_SIGMA * size)) : pts;
   if (tapered(o.start) || tapered(o.end)) return out;
   return trimTuckedEnds(trimFoldBacks(out, size), (p) => size * (0.5 - thin * (0.5 - p)), TUCK_TOL * size);
 }

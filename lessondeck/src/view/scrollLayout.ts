@@ -36,7 +36,8 @@ export const STRIP_TAIL = 112;
 /** 페이지 폭 상한: 아주 넓은 화면에서 A4가 지나치게 커지지 않게 */
 export const STRIP_MAX_WIDTH = 1280;
 export const SCROLL_MIN_ZOOM = 0.5;
-export const SCROLL_MAX_ZOOM = 4;
+/** v0.71.4: 4 → 8 (한 장씩 보기와 같게) */
+export const SCROLL_MAX_ZOOM = 8;
 /** 확대했을 때 가로로 끌면 가장자리 밖으로 더 보여 줄 여백 (화면 px) */
 const EDGE = 24;
 
