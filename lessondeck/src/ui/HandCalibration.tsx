@@ -1,24 +1,34 @@
 import { Check, PenLine, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { BounceLevel } from "../ink/bounce";
 import type { PageSize } from "../ink/geometry";
 import {
+  BOUNCE_LABELS,
+  bounceSeconds,
   GAMMA_MAX,
   GAMMA_MIN,
   gammaWord,
+  HOOK_MIN_STROKES,
   jitterWord,
   pressureWord,
   previewStroke,
+  previewStrokes,
+  readEnds,
   readHand,
+  TRIM_LABELS,
+  type EndsReading,
   type HandReading,
+  type HandTune,
+  type PadWriting,
   type PreviewPen,
   type RawSample,
   type RawStroke,
 } from "../ink/handProfile";
 import { fillStroke } from "../ink/inkPaint";
-import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
+import { STABILIZE_LEVELS, type StabilizeLevel, type TrimLevel } from "../ink/smoothing";
 
 // 내 필기에 맞추기 (v0.72, SPEC 6장 "내 필기에 맞추기"): 보기 문장 세 장을 따라 쓰면 누르는 힘·떨림을 재서
-// 필압 곡선과 손떨림 보정 세기를 추천하고, 방금 쓴 같은 글씨를 지금 설정·맞춘 설정으로 위아래에 그려 견주게 한다.
+// 필압 곡선과 손떨림 보정 세기를 추천하고(v0.73: 시작·끝 갈고리·펜 튐도 세어 다듬기 세기·튐 잇는 시간까지), 방금 쓴 같은 글씨를 지금 설정·맞춘 설정으로 위아래에 그려 견주게 한다.
 // 원래 입력은 이 화면 안에서만 쓰고 저장하지 않는다.
 
 export const HAND_CARDS: readonly { title: string; text: string; hint: string }[] = [
@@ -36,15 +46,19 @@ interface Card {
 export interface HandApply {
   gamma: number;
   level: StabilizeLevel;
+  trim: TrimLevel;
+  bounce: BounceLevel;
   reading: HandReading;
 }
 
 interface Props {
   /** 견줄 때 쓸 펜 (펜 바의 지금 펜, 고른 굵기는 뺌) */
   pen: PreviewPen;
-  /** 지금 이 기기의 필압 곡선·손떨림 보정 세기 */
+  /** 지금 이 기기의 필압 곡선·손떨림 보정 세기·다듬기 세기·튐 잇는 시간 */
   gamma: number;
   level: StabilizeLevel;
+  trim: TrimLevel;
+  bounce: BounceLevel;
   onApply: (r: HandApply) => void;
   onClose: () => void;
 }
@@ -78,8 +92,19 @@ const fromSlider = (v: number) => {
   return Math.abs(g - 1) < 0.04 ? 1 : g;
 };
 
+const TRIMS: readonly TrimLevel[] = [0, 1, 2];
+const BOUNCES: readonly BounceLevel[] = [0, 1, 2];
+
+/** 설정 한 벌을 말로 (견주는 칸 이름 옆) */
+function tuneText(t: HandTune): string {
+  return `필압 ${gammaWord(t.gamma)} · 손떨림 보정 ${STABILIZE_LEVELS.find((l) => l.id === t.level)?.label ?? "보통"} · 다듬기 ${TRIM_LABELS[t.trim]} · 튐 잇기 ${BOUNCE_LABELS[t.bounce]}`;
+}
+
+/** 다 쓴 칸들 (크기를 잰 칸만) */
+const padsOf = (cards: Card[]): PadWriting[] => cards.flatMap((c) => (c.page && c.strokes.length ? [{ strokes: c.strokes, page: c.page }] : []));
+
 /** 따라 쓰는 칸: 펜·마우스만 쓴다 (손가락·손바닥은 무시) */
-function WritePad({ strokes, pen, gamma, level, onAdd, onPage, onTouch }: { strokes: RawStroke[]; pen: PreviewPen; gamma: number; level: StabilizeLevel; onAdd: (s: RawStroke) => void; onPage: (p: PageSize) => void; onTouch: () => void }) {
+function WritePad({ strokes, pen, tune, onAdd, onPage, onTouch }: { strokes: RawStroke[]; pen: PreviewPen; tune: HandTune; onAdd: (s: RawStroke) => void; onPage: (p: PageSize) => void; onTouch: () => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const baseRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
@@ -105,8 +130,8 @@ function WritePad({ strokes, pen, gamma, level, onAdd, onPage, onTouch }: { stro
   useEffect(() => {
     if (!size || !baseRef.current) return;
     const ctx = prepare(baseRef.current, size.width, size.height);
-    strokes.forEach((s, i) => fillStroke(ctx, previewStroke(s, `s${i}`, pen, size, gamma, level), size));
-  }, [strokes, size, pen, gamma, level]);
+    for (const s of previewStrokes(strokes, pen, size, tune)) fillStroke(ctx, s, size);
+  }, [strokes, size, pen, tune]);
 
   const drawLive = useCallback(() => {
     frame.current = 0;
@@ -114,8 +139,8 @@ function WritePad({ strokes, pen, gamma, level, onAdd, onPage, onTouch }: { stro
     if (!c || !size) return;
     const ctx = prepare(c, size.width, size.height);
     const g = cur.current;
-    if (g) fillStroke(ctx, previewStroke(g.stroke, "live", pen, size, gamma, level, false), size);
-  }, [size, pen, gamma, level]);
+    if (g) fillStroke(ctx, previewStroke(g.stroke, "live", pen, size, tune.gamma, tune.level, false), size);
+  }, [size, pen, tune]);
   const kick = () => {
     if (!frame.current) frame.current = requestAnimationFrame(drawLive);
   };
@@ -146,7 +171,7 @@ function WritePad({ strokes, pen, gamma, level, onAdd, onPage, onTouch }: { stro
     if (!g || e.pointerId !== g.id) return;
     cur.current = null;
     kick();
-    onAdd(g.stroke);
+    onAdd({ ...g.stroke, up: e.timeStamp });
   };
 
   return (
@@ -158,7 +183,7 @@ function WritePad({ strokes, pen, gamma, level, onAdd, onPage, onTouch }: { stro
 }
 
 /** 한 장에 쓴 글씨를 정한 설정으로 (쓴 자리만 잘라, 칸에 다 들어가게 줄여서) */
-function ComparePane({ card, pen, gamma, level }: { card: Card; pen: PreviewPen; gamma: number; level: StabilizeLevel }) {
+function ComparePane({ card, pen, tune }: { card: Card; pen: PreviewPen; tune: HandTune }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -194,8 +219,8 @@ function ComparePane({ card, pen, gamma, level }: { card: Card; pen: PreviewPen;
     const ctx = prepare(c, box.w * k, box.h * k);
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr * k, 0, 0, dpr * k, -box.x * dpr * k, -box.y * dpr * k);
-    card.strokes.forEach((s, i) => fillStroke(ctx, previewStroke(s, `c${i}`, pen, page, gamma, level), page));
-  }, [box, page, width, card, pen, gamma, level]);
+    for (const s of previewStrokes(card.strokes, pen, page, tune)) fillStroke(ctx, s, page);
+  }, [box, page, width, card, pen, tune]);
   return (
     <div className="hc-view" ref={wrapRef}>
       <canvas ref={canvasRef} />
@@ -203,7 +228,12 @@ function ComparePane({ card, pen, gamma, level }: { card: Card; pen: PreviewPen;
   );
 }
 
-export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, onApply, onClose }: Props) {
+/** 갈고리·튐을 센 결과 (추천한 필압 곡선·손떨림 보정으로 만든 앱 획에서) */
+function endsOf(cards: Card[], pen: PreviewPen, r: HandReading, gamma0: number, level0: StabilizeLevel): EndsReading {
+  return readEnds(padsOf(cards), pen, r.median === null ? gamma0 : r.gamma, r.level ?? level0);
+}
+
+export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, trim: trim0, bounce: bounce0, onApply, onClose }: Props) {
   // 여는 동안 펜은 그대로 (편집 화면이 다시 그려져도 칸을 다시 그리지 않게)
   const [pen] = useState(penProp);
   const [step, setStep] = useState(0);
@@ -211,8 +241,13 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
   const [touchHint, setTouchHint] = useState(false);
   const done = step >= HAND_CARDS.length;
   const reading = useMemo(() => (done ? readHand(cards.flatMap((c) => c.strokes)) : null), [done, cards]);
+  const ends = useMemo(() => (reading ? endsOf(cards, pen, reading, gamma0, level0) : null), [reading, cards, pen, gamma0, level0]);
   const [gamma, setGamma] = useState(gamma0);
   const [level, setLevel] = useState<StabilizeLevel>(level0);
+  const [trim, setTrim] = useState<TrimLevel>(trim0);
+  const [bounce, setBounce] = useState<BounceLevel>(bounce0);
+  const tune0 = useMemo<HandTune>(() => ({ gamma: gamma0, level: level0, trim: trim0, bounce: bounce0 }), [gamma0, level0, trim0, bounce0]);
+  const tune = useMemo<HandTune>(() => ({ gamma, level, trim, bounce }), [gamma, level, trim, bounce]);
   const [view, setView] = useState(0);
   const written = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.strokes.length > 0);
 
@@ -225,8 +260,11 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
   /** 결과로 넘어가면 추천값으로 시작 (못 읽은 것은 지금 설정 그대로) */
   const showResult = () => {
     const r = readHand(cards.flatMap((c) => c.strokes));
+    const e = endsOf(cards, pen, r, gamma0, level0);
     setGamma(r.median === null ? gamma0 : r.gamma);
     setLevel(r.level ?? level0);
+    setTrim(e.hookStrokes >= HOOK_MIN_STROKES ? e.trim : trim0);
+    setBounce(e.bounces > 0 ? e.bounce : bounce0);
     setView(cards.findIndex((c) => c.strokes.length > 0));
     setStep(HAND_CARDS.length);
   };
@@ -241,7 +279,8 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
   };
 
   const recGamma = reading && reading.median !== null ? reading.gamma : null;
-  const curLabel = STABILIZE_LEVELS.find((l) => l.id === level0)?.label ?? "보통";
+  const recTrim = ends && ends.hookStrokes >= HOOK_MIN_STROKES ? ends.trim : null;
+  const recBounce = ends && ends.bounces > 0 ? ends.bounce : null;
   const shown = written.find((w) => w.i === view)?.c ?? written[0]?.c;
 
   return (
@@ -269,7 +308,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
           <p className="hc-sample" aria-label="따라 쓸 문장">
             {HAND_CARDS[step].text}
           </p>
-          <WritePad key={step} strokes={card.strokes} pen={pen} gamma={gamma0} level={level0} onAdd={addStroke} onPage={setPage} onTouch={() => setTouchHint(true)} />
+          <WritePad key={step} strokes={card.strokes} pen={pen} tune={tune0} onAdd={addStroke} onPage={setPage} onTouch={() => setTouchHint(true)} />
           <p className="hc-hint">{touchHint && !card.strokes.length ? "손가락으로는 써지지 않습니다 — S펜으로 써 주세요." : HAND_CARDS[step].hint}</p>
         </main>
       )}
@@ -297,6 +336,30 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
                 <span className="hc-miss">천천히 쓴 곳이 적어 재지 못함 — 지금 세기 그대로</span>
               )}
             </p>
+            {ends && (
+              <p className="hc-fact">
+                <b>시작·끝 갈고리</b>
+                {ends.hookStrokes >= HOOK_MIN_STROKES ? (
+                  <span>
+                    보통이 {ends.hookNormal}획 · 강하게가 {ends.hookStrong}획 다듬음 <small>({ends.hookStrokes}획 중)</small>
+                  </span>
+                ) : (
+                  <span className="hc-miss">잴 획이 적어 재지 못함 — 지금 설정 그대로</span>
+                )}
+              </p>
+            )}
+            {ends && (
+              <p className="hc-fact">
+                <b>펜 튐</b>
+                {ends.bounces > 0 ? (
+                  <span>
+                    {ends.bounces}번 <small>(가장 오래 뜬 {(ends.bounceMaxMs / 1000).toFixed(2)}초)</small>
+                  </span>
+                ) : (
+                  <span className="hc-miss">찾지 못함 — 지금 설정 그대로</span>
+                )}
+              </p>
+            )}
           </div>
 
           {written.length > 1 && (
@@ -312,15 +375,15 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
             <div className="hc-compare">
               <figure className="hc-pane">
                 <figcaption>
-                  지금 설정 <small>필압 {gammaWord(gamma0)} · 손떨림 보정 {curLabel}</small>
+                  지금 설정 <small>{tuneText(tune0)}</small>
                 </figcaption>
-                <ComparePane card={shown} pen={pen} gamma={gamma0} level={level0} />
+                <ComparePane card={shown} pen={pen} tune={tune0} />
               </figure>
               <figure className="hc-pane mine">
                 <figcaption>
-                  맞춘 설정 <small>필압 {gammaWord(gamma)} · 손떨림 보정 {STABILIZE_LEVELS.find((l) => l.id === level)?.label}</small>
+                  맞춘 설정 <small>{tuneText(tune)}</small>
                 </figcaption>
-                <ComparePane card={shown} pen={pen} gamma={gamma} level={level} />
+                <ComparePane card={shown} pen={pen} tune={tune} />
               </figure>
             </div>
           )}
@@ -362,6 +425,28 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
                 ))}
               </div>
             </div>
+            <div className="hc-control">
+              <span className="hc-label">시작·끝 다듬기</span>
+              <div className="ts-row ts-targets" role="radiogroup" aria-label="시작·끝 다듬기">
+                {TRIMS.map((t) => (
+                  <button key={t} role="radio" aria-checked={trim === t} className={`ts-target${trim === t ? " active" : ""}`} onClick={() => setTrim(t)}>
+                    {TRIM_LABELS[t]}
+                    {recTrim === t && <em className="hc-rec">추천</em>}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="hc-control">
+              <span className="hc-label">펜 튐 잇기</span>
+              <div className="ts-row ts-targets" role="radiogroup" aria-label="펜 튐 잇기">
+                {BOUNCES.map((b) => (
+                  <button key={b} role="radio" aria-checked={bounce === b} className={`ts-target${bounce === b ? " active" : ""}`} onClick={() => setBounce(b)}>
+                    {BOUNCE_LABELS[b]} <small className="hc-sec">{bounceSeconds(b)}</small>
+                    {recBounce === b && <em className="hc-rec">추천</em>}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </main>
       )}
@@ -391,7 +476,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, on
             <button className="btn" onClick={onClose}>
               그대로 두기
             </button>
-            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, reading })}>
+            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, trim, bounce, reading })}>
               <Check size={16} /> 이걸로 쓰기
             </button>
           </>

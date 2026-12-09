@@ -1,6 +1,6 @@
 import type { PageSize } from "./geometry";
 import { unitsToPx } from "./geometry";
-import { trimHooks, trimSlips } from "./smoothing";
+import { trimHooks, trimSlips, type TrimLevel } from "./smoothing";
 import type { InkPoint, Stroke } from "./types";
 
 // 쓰는 동안 그리는 것과 뗀 뒤 남는 것 (v0.61, SPEC 6장 "깜빡임 없는 필기")
@@ -19,9 +19,12 @@ export function liveExtra(pending: InkPoint | null): InkPoint[] {
 export const LIVE_LAST = true;
 
 /** 펜을 뗀 뒤 남길 점: 댈 때·뗄 때 갈고리(v0.47.2)·미끄러짐 혹(v0.53)을 자른다. toScreen 배율은 화면 확대 */
-export function settlePoints(stroke: Stroke, page: PageSize, zoom: number): InkPoint[] {
+export function settlePoints(stroke: Stroke, page: PageSize, zoom: number, trim: TrimLevel = 1): InkPoint[] {
+  // 다듬기 끄기 (v0.73, 내 필기에 맞추기): 쓴 그대로
+  if (trim === 0) return stroke.points;
   const scr = (q: InkPoint): [number, number] => [q[0] * page.width * zoom, q[1] * page.height * zoom];
+  const strong = trim === 2;
   let points = stroke.points;
-  if (!stroke.simulatePressure) points = trimHooks(points, scr);
-  return trimSlips(points, scr, unitsToPx(stroke.width, page) * zoom);
+  if (!stroke.simulatePressure) points = trimHooks(points, scr, strong);
+  return trimSlips(points, scr, unitsToPx(stroke.width, page) * zoom, strong);
 }

@@ -191,7 +191,7 @@ import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ScanDialog } from "./ui/ScanDialog";
 import { HandCalibration, type HandApply } from "./ui/HandCalibration";
-import { gammaWord, loadHandProfile, saveHandProfile, type HandProfile } from "./ink/handProfile";
+import { BOUNCE_LABELS, gammaWord, loadHandProfile, saveHandProfile, TRIM_LABELS, type HandProfile } from "./ink/handProfile";
 import { PagePanel } from "./ui/PagePanel";
 import { PenPalette } from "./ui/PenPalette";
 import { editSpans, normalizeSpans, paintSpans } from "./doc/textSpans";
@@ -3030,27 +3030,33 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       setWheel(null);
       setHandCalib(true);
     },
-    gamma: handProfile?.gamma ?? 1,
-    onResetCurve: () => {
+    profile: handProfile,
+    onResetHand: () => {
       saveHandProfile(null);
       setHandProfileState(null);
-      showToast("필압 곡선을 지웠습니다 — 펜이 보낸 필압 그대로 씁니다");
+      showToast("맞춘 필기 설정을 지웠습니다 — 필압은 펜이 보낸 그대로 · 다듬기 보통 · 튐 잇기 기본");
     },
   };
-  /** 내 필기에 맞추기 결과 적용 (v0.72): 필압 곡선은 기기 필기 프로필에, 손떨림 보정은 기기 설정에. 이미 쓴 획은 그대로 */
-  const applyHand = ({ gamma, level, reading }: HandApply) => {
+  /**
+   * 내 필기에 맞추기 결과 적용 (v0.72): 필압 곡선·다듬기·튐 잇기(v0.73)는 기기 필기 프로필에, 손떨림 보정은 기기 설정에.
+   * 이미 쓴 획은 그대로
+   */
+  const applyHand = ({ gamma, level, trim, bounce, reading }: HandApply) => {
     const next: HandProfile = {
       v: 1,
       gamma,
       at: new Date().toISOString(),
       ...(reading.median !== null ? { median: Math.round(reading.median * 1000) / 1000 } : {}),
       ...(reading.jitter !== null ? { jitter: Math.round(reading.jitter * 1000) / 1000 } : {}),
+      ...(trim !== 1 ? { trim } : {}),
+      ...(bounce !== 0 ? { bounce } : {}),
     };
     saveHandProfile(next);
     setHandProfileState(next);
     setStabilize(level);
     setHandCalib(false);
-    showToast(`내 필기에 맞췄습니다 — 필압: ${gammaWord(gamma)} · 손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === level)?.label}`);
+    const extra = [trim !== 1 ? `다듬기: ${TRIM_LABELS[trim]}` : "", bounce !== 0 ? `튐 잇기: ${BOUNCE_LABELS[bounce]}` : ""].filter(Boolean).join(" · ");
+    showToast(`내 필기에 맞췄습니다 — 필압: ${gammaWord(gamma)} · 손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === level)?.label}${extra ? ` · ${extra}` : ""}`);
   };
   /** 견줄 때 쓸 펜: 펜 바의 지금 펜(형광펜이면 첫 펜), 필압이 보이게 고른 굵기는 뺀다 */
   const handPen = (() => {
@@ -3970,7 +3976,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClose={closeLinkDialog}
         />
       )}
-      {handCalib && <HandCalibration pen={handPen} gamma={handProfile?.gamma ?? 1} level={stabilize} onApply={applyHand} onClose={() => setHandCalib(false)} />}
+      {handCalib && <HandCalibration pen={handPen} gamma={handProfile?.gamma ?? 1} level={stabilize} trim={handProfile?.trim ?? 1} bounce={handProfile?.bounce ?? 0} onApply={applyHand} onClose={() => setHandCalib(false)} />}
       {scan && (
         <ScanDialog
           file={scan.file}

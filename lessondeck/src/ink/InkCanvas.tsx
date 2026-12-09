@@ -13,10 +13,10 @@ import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
-import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel } from "./smoothing";
-import { curvePressure, pressureGamma } from "./handProfile";
+import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
+import { curvePressure, handBounce, handTrim, pressureGamma } from "./handProfile";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
-import { bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
+import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
 import { LASSO_TAP_PX } from "./selection";
 import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL } from "./doubleTap";
@@ -116,6 +116,8 @@ interface Gesture {
   jitterTol: number;
   /** 필압 곡선 (v0.72, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 감마 — 펜 필압 p를 p^gamma로 */
   gamma: number;
+  /** 시작·끝 다듬기 세기 (v0.73, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 */
+  trim: TrimLevel;
   /** 마지막으로 남긴 점 뒤로 거른 점 중 가장 멀리 간 것 (화면 px, smoothing.keepPoint) */
   dropped: Dropped | null;
   /** 닫힌 도형·화살표가 된 뒤 (그대로 둔다) */
@@ -710,6 +712,7 @@ export function InkCanvas(props: Props) {
         lastErase: null,
         jitterTol: stabilizeOf(props0.stabilize).tol,
         gamma: pressureGamma(),
+        trim: handTrim(),
         samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
         bounce: null,
         pair: null,
@@ -764,7 +767,7 @@ export function InkCanvas(props: Props) {
       const lastStroke = renderedRef.current[renderedRef.current.length - 1];
       if (prevLift && gesture.pointerType === "pen" && !style.straight && lastStroke?.id === prevLift.id) {
         const widthScreen = unitsToPx(style.width, page()) * gesture.scale;
-        const kind = bounceRelation(prevLift, performance.now(), [e.clientX, e.clientY], penStyleKey(gesture.stroke), widthScreen);
+        const kind = bounceRelation(prevLift, performance.now(), [e.clientX, e.clientY], penStyleKey(gesture.stroke), widthScreen, BOUNCE_WINDOWS[handBounce()]);
         if (kind) gesture.bounce = { kind, prev: prevLift };
       }
       lastLift = null;
@@ -1158,7 +1161,7 @@ export function InkCanvas(props: Props) {
       }
       const raw = stroke.points.slice();
       // 댈 때·뗄 때 갈고리 자르기 (v0.47.2, 실제 필압이 있는 펜 획만)·미끄러짐 혹 (v0.53): 도형·곧게 긋기 제외
-      if (freehand) stroke.points = settlePoints(stroke, p0, z0);
+      if (freehand) stroke.points = settlePoints(stroke, p0, z0, g.trim);
       if (g.drag) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로
@@ -1216,12 +1219,12 @@ export function InkCanvas(props: Props) {
         let len = 0;
         for (let i = 1; i < raw.length; i++) len += Math.hypot((raw[i][0] - raw[i - 1][0]) * p0.width * z0, (raw[i][1] - raw[i - 1][1]) * p0.height * z0);
         const last = g.samples[g.samples.length - 1];
-        lastLift = { id: stroke.id, raw, t: performance.now(), end: [last.x, last.y], vel: endVelocity(g.samples), len, style: penStyleKey(stroke) };
+        lastLift = { id: stroke.id, raw, t: performance.now(), end: [last.x, last.y], vel: endVelocity(g.samples), len, style: penStyleKey(stroke), abrupt: abruptLift(raw, g.gamma) };
       }
       // 두 획 화살표 (v0.62): 먼저 쓴 그대로(앞 획 + 이 획)를 남기고 그다음 화살표로 — 실행 취소 한 번이면 쓴 그대로
       if (g.pair && g.pair.prevIds.every((id) => renderedRef.current.some((x) => x.id === id))) {
         const drawn = g.pair.drawn;
-        if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0);
+        if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0, g.trim);
         propsRef.current.onCommit([...renderedRef.current, drawn]);
         replaced = g.pair.prevIds;
         pushLog("두 획을 화살표로 바꿈");
@@ -1229,7 +1232,7 @@ export function InkCanvas(props: Props) {
       // 멈춰서 다듬은 곡선 (v0.71): 두 획 화살표처럼 먼저 쓴 그대로를 남기고 그다음 다듬은 곡선으로 — 실행 취소 한 번이면 쓴 그대로
       if (g.smoothedFrom && !g.pair) {
         const drawn = g.smoothedFrom;
-        drawn.points = settlePoints(drawn, p0, z0);
+        drawn.points = settlePoints(drawn, p0, z0, g.trim);
         propsRef.current.onCommit([...renderedRef.current, drawn]);
       }
       const kept = replaced.length ? renderedRef.current.filter((x) => !replaced.includes(x.id)) : renderedRef.current;

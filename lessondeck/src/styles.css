@@ -8772,10 +8772,21 @@ button.version-btn {
 }
 
 .hc-label {
-  width: 84px;
+  width: 92px;
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
+}
+
+.hc-sec {
+  margin-left: 2px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ts-target.active .hc-sec {
+  color: inherit;
+  opacity: 0.8;
 }
 
 .hc-value {

@@ -9,7 +9,7 @@ import { PEN_BUTTON_ACTIONS, type PenButtonAction } from "../ink/penButton";
 import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
-import { gammaWord } from "../ink/handProfile";
+import { handSummary, type HandProfile } from "../ink/handProfile";
 import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
 import type { PenNib, PenPreset } from "../ink/types";
 
@@ -146,26 +146,26 @@ export interface StabilizeProps {
   onChange: (level: StabilizeLevel) => void;
   /** 내 필기에 맞추기 화면 열기 */
   onCalibrate?: () => void;
-  /** 지금 필압 곡선 (맞춘 적 없으면 1) */
-  gamma?: number;
-  /** 필압 곡선 지우기 (펜이 보낸 그대로) */
-  onResetCurve?: () => void;
+  /** 지금 기기 필기 프로필 (맞춘 적 없으면 null) */
+  profile?: HandProfile | null;
+  /** 맞춘 필압 곡선·다듬기·튐 잇기 지우기 (펜이 보낸 그대로 · 보통 · 기본) */
+  onResetHand?: () => void;
 }
 
-/** 내 필기에 맞추기 단추 + 맞춘 필압 곡선 (v0.72) */
+/** 내 필기에 맞추기 단추 + 맞춘 설정 요약 (v0.72, v0.73: 다듬기·튐 잇기) */
 export function CalibrateRow({ stabilize }: { stabilize: StabilizeProps }) {
   if (!stabilize.onCalibrate) return null;
-  const gamma = stabilize.gamma ?? 1;
+  const parts = stabilize.profile ? handSummary(stabilize.profile) : [];
   return (
     <div className="ts-row hp-row">
       <button className="ts-target hp-open" onClick={stabilize.onCalibrate}>
         <PenLine size={15} /> 내 필기에 맞추기
       </button>
-      {gamma !== 1 && (
+      {parts.length > 0 && (
         <>
-          <small className="hp-state">맞춘 필압: {gammaWord(gamma)}</small>
-          {stabilize.onResetCurve && (
-            <button className="ts-target" style={{ flex: "0 0 auto", padding: "0 12px" }} onClick={stabilize.onResetCurve}>
+          <small className="hp-state">맞춤: {parts.join(" · ")}</small>
+          {stabilize.onResetHand && (
+            <button className="ts-target" style={{ flex: "0 0 auto", padding: "0 12px" }} onClick={stabilize.onResetHand}>
               되돌리기
             </button>
           )}

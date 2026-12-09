@@ -1,11 +1,13 @@
-import type { PageSize } from "./geometry";
+import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, type BounceLevel, type PenLift } from "./bounce";
+import { unitsToPx, type PageSize } from "./geometry";
 import { settlePoints } from "./liveInk";
-import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel } from "./smoothing";
+import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
 import type { InkPoint, PenNib, Stroke } from "./types";
 
 // 내 필기에 맞추기 (v0.72, SPEC 5장 "필압 곡선"·기기 설정 `lessondeck.handProfile`, 6장 "내 필기에 맞추기")
 // 보기 문장을 따라 쓴 원래 입력(펜이 보낸 자리·필압·시각)으로 이 사람이 누르는 힘과 떨림을 재고,
-// 필압 곡선(감마)과 손떨림 보정 세기를 고른다. 원래 입력은 맞추는 화면 안에서만 쓰고 저장하지 않는다 — 남는 것은 숫자 몇 개.
+// 필압 곡선(감마)과 손떨림 보정 세기를 고른다. v0.73: 시작·끝 갈고리와 펜 튐도 세어 다듬기 세기·튐 잇는 시간을 고른다.
+// 원래 입력은 맞추는 화면 안에서만 쓰고 저장하지 않는다 — 남는 것은 숫자 몇 개.
 
 /** 원래 입력 한 점: 써 보는 칸 기준 화면 px, 시각 ms, 펜이 보낸 필압 0~1 */
 export interface RawSample {
@@ -18,6 +20,8 @@ export interface RawSample {
 export interface RawStroke {
   pointerType: string;
   samples: RawSample[];
+  /** 펜을 뗀 시각 ms (v0.73, 펜 튐 — 없으면 마지막 점 시각) */
+  up?: number;
 }
 
 // ── 필압 곡선 ──
@@ -325,6 +329,136 @@ export function previewStroke(raw: RawStroke, id: string, pen: PreviewPen, page:
   return stroke;
 }
 
+/** 맞춘 설정 한 벌 (비교 그림·측정) */
+export interface HandTune {
+  gamma: number;
+  level: StabilizeLevel;
+  trim: TrimLevel;
+  bounce: BounceLevel;
+}
+
+/** 써 보는 칸의 펜은 하나 — 이을 수 있는 같은 펜 */
+const PAD_STYLE = "pad";
+
+/** 뗀 획의 기록 (InkCanvas의 lastLift와 같게, 칸 px) */
+function liftOf(raw: RawStroke, id: string, points: InkPoint[], page: PageSize, gamma: number): PenLift {
+  const s = raw.samples;
+  const last = s[s.length - 1];
+  let len = 0;
+  for (let i = 1; i < points.length; i++) len += Math.hypot((points[i][0] - points[i - 1][0]) * page.width, (points[i][1] - points[i - 1][1]) * page.height);
+  return { id, raw: points, t: raw.up ?? last.t, end: [last.x, last.y], vel: endVelocity(s), len, style: PAD_STYLE, abrupt: abruptLift(points, gamma) };
+}
+
+/** 앞 획(lift)과 이번 획(raw)의 관계 — InkCanvas처럼 펜 획끼리만 */
+function relationOf(lift: PenLift | null, raw: RawStroke, page: PageSize, pen: PreviewPen, bounce: BounceLevel) {
+  if (!lift || raw.pointerType !== "pen" || !raw.samples.length) return null;
+  const f = raw.samples[0];
+  return { kind: bounceRelation(lift, f.t, [f.x, f.y], PAD_STYLE, unitsToPx(pen.width, page), BOUNCE_WINDOWS[bounce]), dt: f.t - lift.t };
+}
+
+/**
+ * 한 칸에 쓴 획들을 앱이 남기는 획으로 (v0.73): previewStroke에 InkCanvas처럼 펜이 잠깐 튄 획 잇기(앞 획에 이음·닿는 순간 튄 점 버림)와
+ * 다듬기 세기를 더한다
+ */
+export function previewStrokes(raws: RawStroke[], pen: PreviewPen, page: PageSize, tune: HandTune): Stroke[] {
+  const out: Stroke[] = [];
+  let lift: PenLift | null = null;
+  raws.forEach((raw, i) => {
+    const st = previewStroke(raw, `s${i}`, pen, page, tune.gamma, tune.level, false);
+    const rel = relationOf(lift, raw, page, pen, tune.bounce);
+    if (rel?.kind && lift && out[out.length - 1]?.id === lift.id) {
+      out.pop();
+      if (rel.kind === "join") st.points = [...lift.raw, ...st.points];
+    }
+    const rawPts = st.points.slice();
+    st.points = settlePoints(st, page, 1, tune.trim);
+    out.push(st);
+    lift = raw.pointerType === "pen" && raw.samples.length ? liftOf(raw, st.id, rawPts, page, tune.gamma) : null;
+  });
+  return out;
+}
+
+// ── 시작·끝 갈고리, 펜 튐 (v0.73, SPEC 5장 "다듬기 세기"·"잇는 시간") ──
+
+/** 이보다 짧은 획(칸 px)은 갈고리를 세지 않는다 (trimHooks가 건드리지 않는 점·짧은 삐침) */
+const HOOK_COUNT_MIN_PX = 12;
+/** 갈고리를 믿으려면 잰 획이 이만큼 */
+export const HOOK_MIN_STROKES = 6;
+/** 강하게가 보통보다 이만큼(잰 획의 비율, 적어도 HOOK_EXTRA_MIN획) 더 다듬으면 강하게를 추천 */
+export const HOOK_EXTRA_SHARE = 0.2;
+const HOOK_EXTRA_MIN = 3;
+
+export interface EndsReading {
+  /** 갈고리를 잰 펜 획 수 (HOOK_MIN_STROKES보다 적으면 못 잼) */
+  hookStrokes: number;
+  /** 보통·강하게로 다듬어지는 획 수 */
+  hookNormal: number;
+  hookStrong: number;
+  /** 추천 다듬기 세기 (못 쟀으면 1 보통 — 끄기는 추천하지 않는다) */
+  trim: TrimLevel;
+  /** 펜 튐 (가장 긴 잇는 시간으로 찾은 것): 횟수·가장 오래 뜬 시간 ms */
+  bounces: number;
+  bounceMaxMs: number;
+  /** 추천 잇는 시간: 찾은 튐을 모두 잇는 가장 짧은 것 */
+  bounce: BounceLevel;
+}
+
+/** 칸 하나에 쓴 것 */
+export interface PadWriting {
+  strokes: RawStroke[];
+  page: PageSize;
+}
+
+/**
+ * 시작·끝 갈고리와 펜 튐을 센다 (v0.73). gamma·level: 이 값으로 앱 획을 만들어 잰다(추천한 필압 곡선·손떨림 보정).
+ * 갈고리: 획마다 보통·강하게로 다듬어지는지 — 강하게만 다듬는 획이 많으면, 펜을 대고 뗄 때 보통이 놓치는 긴(덜 빠진) 갈고리를 내는 손.
+ * 튐: 잇달아 쓴 펜 획 둘이 가장 긴 잇는 시간(더 길게)으로 이어지는(점이면 버려지는) 것 — 그 떴던 시간을 모두 덮는 가장 짧은 시간을 추천
+ */
+export function readEnds(pads: PadWriting[], pen: PreviewPen, gamma: number, level: StabilizeLevel): EndsReading {
+  let hookStrokes = 0;
+  let hookNormal = 0;
+  let hookStrong = 0;
+  let bounces = 0;
+  let bounceMaxMs = 0;
+  let bounce: BounceLevel = 0;
+  const longest = (BOUNCE_WINDOWS.length - 1) as BounceLevel;
+  for (const { strokes, page } of pads) {
+    let lift: PenLift | null = null;
+    strokes.forEach((raw, i) => {
+      const st = previewStroke(raw, `e${i}`, pen, page, gamma, level, false);
+      const isPen = raw.pointerType === "pen" && raw.samples.length > 0;
+      if (isPen) {
+        let len = 0;
+        for (let k = 1; k < st.points.length; k++) len += Math.hypot((st.points[k][0] - st.points[k - 1][0]) * page.width, (st.points[k][1] - st.points[k - 1][1]) * page.height);
+        if (len >= HOOK_COUNT_MIN_PX) {
+          hookStrokes++;
+          if (settlePoints(st, page, 1, 1) !== st.points) hookNormal++;
+          if (settlePoints(st, page, 1, 2) !== st.points) hookStrong++;
+        }
+      }
+      const rel = relationOf(lift, raw, page, pen, longest);
+      if (rel?.kind) {
+        bounces++;
+        bounceMaxMs = Math.max(bounceMaxMs, rel.dt);
+        const need = BOUNCE_WINDOWS.findIndex((w) => rel.dt <= (rel.kind === "join" ? w.joinMs : w.dotMs));
+        bounce = Math.max(bounce, need < 0 ? longest : need) as BounceLevel;
+      }
+      lift = isPen ? liftOf(raw, st.id, st.points, page, gamma) : null;
+    });
+  }
+  const enough = hookStrokes >= HOOK_MIN_STROKES;
+  const strong = enough && hookStrong - hookNormal >= Math.max(HOOK_EXTRA_MIN, Math.ceil(hookStrokes * HOOK_EXTRA_SHARE));
+  return { hookStrokes, hookNormal, hookStrong, trim: strong ? 2 : 1, bounces, bounceMaxMs: Math.round(bounceMaxMs), bounce };
+}
+
+export const TRIM_LABELS: Record<TrimLevel, string> = { 0: "끄기", 1: "보통", 2: "강하게" };
+export const BOUNCE_LABELS: Record<BounceLevel, string> = { 0: "기본", 1: "길게", 2: "더 길게" };
+
+/** 잇는 시간을 초로 (0.04초) */
+export function bounceSeconds(b: BounceLevel): string {
+  return `${(BOUNCE_WINDOWS[b].joinMs / 1000).toFixed(2)}초`;
+}
+
 // ── 기기에 기억 (SPEC 5장 기기 설정 `lessondeck.handProfile`) ──
 
 export const HAND_PROFILE_KEY = "lessondeck.handProfile";
@@ -338,6 +472,10 @@ export interface HandProfile {
   /** 그때 잰 몸통 필압 중간값·떨림(화면 px) — 설정 창에 보여 주기만 */
   median?: number;
   jitter?: number;
+  /** 시작·끝 다듬기 (v0.73): 0 끄기 · 2 강하게 (없으면 1 보통) */
+  trim?: 0 | 2;
+  /** 펜 튐 잇는 시간 (v0.73): 1 길게 · 2 더 길게 (없으면 0 기본) */
+  bounce?: 1 | 2;
 }
 
 export function parseHandProfile(raw: unknown): HandProfile | null {
@@ -347,6 +485,8 @@ export function parseHandProfile(raw: unknown): HandProfile | null {
   const out: HandProfile = { v: 1, gamma: o.gamma, at: typeof o.at === "string" ? o.at : "" };
   if (typeof o.median === "number" && o.median > 0 && o.median <= 1) out.median = o.median;
   if (typeof o.jitter === "number" && o.jitter >= 0 && Number.isFinite(o.jitter)) out.jitter = o.jitter;
+  if (o.trim === 0 || o.trim === 2) out.trim = o.trim;
+  if (o.bounce === 1 || o.bounce === 2) out.bounce = o.bounce;
   return out;
 }
 
@@ -383,4 +523,25 @@ export function forgetHandProfileCache() {
 /** 지금 이 기기의 필압 곡선 (맞춘 적 없으면 1) */
 export function pressureGamma(): number {
   return loadHandProfile()?.gamma ?? 1;
+}
+
+/** 지금 이 기기의 시작·끝 다듬기 세기 (v0.73, 맞춘 적 없으면 1 보통) */
+export function handTrim(): TrimLevel {
+  return loadHandProfile()?.trim ?? 1;
+}
+
+/** 지금 이 기기의 펜 튐 잇는 시간 (v0.73, 맞춘 적 없으면 0 기본) */
+export function handBounce(): BounceLevel {
+  return loadHandProfile()?.bounce ?? 0;
+}
+
+/** 맞춘 설정 중 기본값과 다른 것을 말로 (설정 창 요약, v0.73) */
+export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce">): string[] {
+  const out: string[] = [];
+  if (p.gamma !== 1) out.push(`필압 ${gammaWord(p.gamma)}`);
+  const trim = p.trim ?? 1;
+  if (trim !== 1) out.push(`다듬기 ${TRIM_LABELS[trim]}`);
+  const bounce = p.bounce ?? 0;
+  if (bounce !== 0) out.push(`튐 잇기 ${BOUNCE_LABELS[bounce]}`);
+  return out;
 }

@@ -11,6 +11,23 @@ export const BOUNCE_JOIN_MS = 40;
 /** 닿는 순간 튄 점: 이 시간(ms) 안에 다시 닿으면 (v0.71.4: 80 → 150 — 확대해 쓸 때 100ms 넘게 떴다 닿은 점이 시작에 남았다.
  *  그 자리(굵기 1.5배 안)에서 다시 시작해야 하므로 일부러 찍은 점 뒤 다른 자리 획은 그대로) */
 export const BOUNCE_DOT_MS = 150;
+/**
+ * 잇는 시간 (v0.73, 내 필기에 맞추기 — 기기 필기 프로필 `bounce`): 0 기본 · 1 길게 · 2 더 길게.
+ * BOUNCE_JOIN_MS를 넘는 잇기는 앞 획을 힘이 빠지지 않은 채 뗐을 때만 (PenLift.abrupt)
+ */
+export type BounceLevel = 0 | 1 | 2;
+export interface BounceWindow {
+  joinMs: number;
+  dotMs: number;
+}
+export const BOUNCE_WINDOWS: readonly BounceWindow[] = [
+  { joinMs: BOUNCE_JOIN_MS, dotMs: BOUNCE_DOT_MS },
+  { joinMs: 80, dotMs: 200 },
+  { joinMs: 120, dotMs: 250 },
+];
+/** 힘이 빠지지 않은 채 뗌: 마지막 점 필압(필압 곡선 전)이 그 획 필압 가운데값의 이 비율 이상 */
+export const ABRUPT_RATIO = 0.5;
+
 /** 뗄 때 이만큼(화면 px/ms) 넘게 움직이고 있었어야 (멈춰서 뗀 것은 일부러 뗀 것) */
 const MIN_SPEED = 0.25;
 /** 다시 닿은 자리가 움직이던 방향에서 벗어나도 되는 각 */
@@ -29,6 +46,22 @@ export interface PenLift {
   len: number;
   /** 같은 펜인지 */
   style: string;
+  /** 힘이 빠지지 않은 채 뗐는지 (v0.73): 튀어 떨어진 펜은 누르던 힘 그대로 — BOUNCE_JOIN_MS 넘게 떴다 닿은 것을 이으려면 */
+  abrupt?: boolean;
+}
+
+/**
+ * 힘이 빠지지 않은 채 뗐는지 (v0.73): 마지막 점의 필압이 그 획 필압 가운데값의 ABRUPT_RATIO 이상.
+ * 점 필압은 필압 곡선(p^gamma)을 지난 값이라 1/gamma제곱으로 펜이 보낸 값의 비율로 되돌린다
+ */
+export function abruptLift(points: InkPoint[], gamma = 1): boolean {
+  const n = points.length;
+  if (n < 3) return false;
+  const sorted = points.map((p) => p[2]).sort((a, b) => a - b);
+  const median = sorted[Math.floor(n / 2)];
+  if (!(median > 0)) return false;
+  const ratio = points[n - 1][2] / median;
+  return (gamma === 1 ? ratio : Math.pow(ratio, 1 / gamma)) >= ABRUPT_RATIO;
 }
 
 /** 이을 수 있는 같은 펜 */
@@ -39,8 +72,16 @@ export function penStyleKey(s: Stroke): string {
 /**
  * 이번 획(시작 시각 t, 첫 자리 first — 화면 px)과 바로 앞 획(prev)의 관계.
  * "join": 앞 획에 이어 하나로, "dropDot": 앞의 점을 버림, null: 따로.
+ * win: 잇는 시간 (v0.73, 기본 BOUNCE_WINDOWS[0] = 0.72까지 그대로)
  */
-export function bounceRelation(prev: PenLift | null, t: number, first: [number, number], style: string, widthPx: number): "join" | "dropDot" | null {
+export function bounceRelation(
+  prev: PenLift | null,
+  t: number,
+  first: [number, number],
+  style: string,
+  widthPx: number,
+  win: BounceWindow = BOUNCE_WINDOWS[0],
+): "join" | "dropDot" | null {
   if (!prev || prev.style !== style) return null;
   const dt = t - prev.t;
   if (dt < 0) return null;
@@ -48,8 +89,10 @@ export function bounceRelation(prev: PenLift | null, t: number, first: [number, 
   const gy = first[1] - prev.end[1];
   const gap = Math.hypot(gx, gy);
   // 닿는 순간 튄 점: 아주 짧은 앞 획이 이번 시작 자리 가까이
-  if (dt <= BOUNCE_DOT_MS && prev.len <= Math.max(2, widthPx * 1.2) && gap <= Math.max(3, widthPx * 1.5)) return "dropDot";
-  if (dt > BOUNCE_JOIN_MS) return null;
+  if (dt <= win.dotMs && prev.len <= Math.max(2, widthPx * 1.2) && gap <= Math.max(3, widthPx * 1.5)) return "dropDot";
+  if (dt > win.joinMs) return null;
+  // 기본보다 오래 떴으면 앞 획을 힘이 빠지지 않은 채 뗐어야 (손으로 들어 같은 방향으로 이어 쓴 것은 잇지 않게, v0.73)
+  if (dt > BOUNCE_JOIN_MS && !prev.abrupt) return null;
   const speed = Math.hypot(prev.vel[0], prev.vel[1]);
   if (speed < MIN_SPEED) return null;
   // 그동안 움직였을 자리에서 가까워야

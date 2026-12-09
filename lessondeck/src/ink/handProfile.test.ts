@@ -1,22 +1,29 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { abruptLift, BOUNCE_WINDOWS, bounceRelation, type PenLift } from "./bounce";
 import {
   bodyPressure,
   curvePressure,
   forgetHandProfileCache,
   gammaFor,
   HAND_PROFILE_KEY,
+  handBounce,
+  handSummary,
+  handTrim,
   jitterOf,
   levelFor,
   loadHandProfile,
   parseHandProfile,
   pressureGamma,
   previewStroke,
+  previewStrokes,
+  readEnds,
   readHand,
   saveHandProfile,
   type RawSample,
   type RawStroke,
 } from "./handProfile";
 import { strokeOutline } from "./geometry";
+import { settlePoints } from "./liveInk";
 import { strokeSigmaUnits } from "./smoothing";
 
 // vitest는 node 환경: localStorage 흉내
@@ -258,5 +265,170 @@ describe("필기 프로필 기억 (v0.72, lessondeck.handProfile)", () => {
     expect(parseHandProfile({ v: 1, gamma: 0.8, median: 7, jitter: -1 })).toEqual({ v: 1, gamma: 0.8, at: "" });
     mem.set(HAND_PROFILE_KEY, "{망가진");
     expect(loadHandProfile()).toBeNull();
+  });
+});
+
+// ── 2단계 (v0.73): 시작·끝 다듬기 세기, 펜 튐 잇는 시간 ──
+
+/**
+ * 머리에 갈고리가 달린 가로획: (x, y + hook)에서 위로 hook px 올라와 꺾여 오른쪽으로 len px.
+ * 갈고리 필압 hookP, 몸통 body, 끝 fade점은 힘이 빠짐(뗄 때). 점 간격 1.4px · 4ms
+ */
+function hooked(x: number, y: number, hook: number, hookP: number, body = 0.5, len = 60, t0 = 0, fade = 3): RawStroke {
+  const samples: RawSample[] = [];
+  let t = t0;
+  const nh = Math.round(hook / 1.4);
+  for (let i = 0; i < nh; i++) samples.push({ x, y: y + hook - (i * hook) / nh, t: (t += 4), p: hookP });
+  const nb = Math.round(len / 1.4);
+  for (let i = 0; i <= nb; i++) samples.push({ x: x + (i * len) / nb, y, t: (t += 4), p: i > nb - fade ? body * (0.5 - 0.15 * (i - (nb - fade))) : body });
+  return { pointerType: "pen", samples, up: t + 4 };
+}
+
+/** 가로획 (오른쪽으로 0.35px/ms): steady면 끝까지 누르던 힘 그대로(튀어 떨어짐), 아니면 끝 3점 힘이 빠짐 */
+function dash(x: number, y: number, len: number, t0: number, steady: boolean): RawStroke {
+  const samples: RawSample[] = [];
+  const n = Math.round(len / 1.4);
+  for (let i = 0; i <= n; i++) samples.push({ x: x + (i * len) / n, y, t: t0 + i * 4, p: !steady && i > n - 3 ? 0.5 * (0.5 - 0.15 * (i - (n - 3))) : 0.5 });
+  return { pointerType: "pen", samples, up: t0 + n * 4 + 2 };
+}
+
+describe("시작·끝 다듬기 세기 (v0.73)", () => {
+  const page = { width: 600, height: 400 };
+  const pen = { color: "#222222", width: 3 };
+  const st = (raw: RawStroke) => previewStroke(raw, "a", pen, page, 1, 2, false);
+  it("보통은 6px 안의 갈고리만, 강하게는 8px 갈고리·덜 빠진 필압(0.8배)까지 자른다", () => {
+    const short = st(hooked(100, 100, 4.2, 0.3));
+    expect(settlePoints(short, page, 1, 1).length).toBeLessThan(short.points.length);
+    const long = st(hooked(100, 100, 8.4, 0.3));
+    expect(settlePoints(long, page, 1, 1)).toBe(long.points);
+    const cut = settlePoints(long, page, 1, 2);
+    expect(cut.length).toBeLessThan(long.points.length);
+    // 꺾인 자리(가로획 시작)부터 남긴다
+    expect(cut[0][1] * page.height).toBeCloseTo(100, 0);
+    const firm = st(hooked(100, 100, 4.2, 0.4));
+    expect(settlePoints(firm, page, 1, 1)).toBe(firm.points);
+    expect(settlePoints(firm, page, 1, 2).length).toBeLessThan(firm.points.length);
+  });
+  it("강하게도 눌러 쓴(몸통 필압 그대로) 꺾임은 자르지 않는다 — 일부러 꺾은 획", () => {
+    const pressedHook = st(hooked(100, 100, 8.4, 0.5));
+    expect(settlePoints(pressedHook, page, 1, 2)).toBe(pressedHook.points);
+  });
+  it("끄기는 쓴 그대로", () => {
+    const short = st(hooked(100, 100, 4.2, 0.3));
+    expect(settlePoints(short, page, 1, 0)).toBe(short.points);
+  });
+});
+
+describe("펜 튐 잇는 시간 (v0.73)", () => {
+  const lift = (steady: boolean): PenLift => {
+    const pts = dash(100, 100, 40, 0, steady).samples.map((q): [number, number, number] => [q.x, q.y, q.p]);
+    return { id: "a", raw: pts, t: 1000, end: [140, 100], vel: [0.35, 0], len: 40, style: "s", abrupt: abruptLift(pts) };
+  };
+  const at = (dt: number): [number, number] => [140 + 0.35 * dt, 100];
+  it("뗄 때 힘이 빠졌는지: 끝까지 누르던 힘이면 튀어 떨어진 것", () => {
+    const steady = dash(0, 0, 40, 0, true).samples.map((q): [number, number, number] => [q.x, q.y, q.p]);
+    const fading = dash(0, 0, 40, 0, false).samples.map((q): [number, number, number] => [q.x, q.y, q.p]);
+    expect(abruptLift(steady)).toBe(true);
+    expect(abruptLift(fading)).toBe(false);
+    // 필압 곡선을 지난 값은 1/γ제곱으로 되돌려 잰다: 펜이 보낸 비율 0.3 → 감마 0.4로 0.62가 되어도 힘이 빠진 것
+    const curved = fading.map((p, i, a): [number, number, number] => [p[0], p[1], i === a.length - 1 ? Math.pow(0.15, 0.4) : Math.pow(0.5, 0.4)]);
+    expect(curved[curved.length - 1][2] / curved[0][2]).toBeGreaterThan(0.5);
+    expect(abruptLift(curved, 0.4)).toBe(false);
+  });
+  it("기본(0.04초)은 0.72까지 그대로: 힘과 상관없이 40ms 안만 잇는다", () => {
+    expect(bounceRelation(lift(false), 1030, at(30), "s", 2)).toBe("join");
+    expect(bounceRelation(lift(true), 1070, at(70), "s", 2)).toBeNull();
+  });
+  it("길게(0.08초)는 70ms 뜬 것을 잇되, 힘이 빠진 채 뗀 획은 잇지 않는다", () => {
+    expect(bounceRelation(lift(true), 1070, at(70), "s", 2, BOUNCE_WINDOWS[1])).toBe("join");
+    expect(bounceRelation(lift(false), 1070, at(70), "s", 2, BOUNCE_WINDOWS[1])).toBeNull();
+    expect(bounceRelation(lift(true), 1100, at(100), "s", 2, BOUNCE_WINDOWS[1])).toBeNull();
+    expect(bounceRelation(lift(true), 1100, at(100), "s", 2, BOUNCE_WINDOWS[2])).toBe("join");
+  });
+  it("닿는 순간 튄 점: 기본 0.15초 · 길게 0.2초 · 더 길게 0.25초", () => {
+    const dot: PenLift = { id: "d", raw: [], t: 1000, end: [100, 100], vel: [0, 0], len: 1, style: "s" };
+    expect(bounceRelation(dot, 1180, [101, 100], "s", 2)).toBeNull();
+    expect(bounceRelation(dot, 1180, [101, 100], "s", 2, BOUNCE_WINDOWS[1])).toBe("dropDot");
+    expect(bounceRelation(dot, 1240, [101, 100], "s", 2, BOUNCE_WINDOWS[1])).toBeNull();
+    expect(bounceRelation(dot, 1240, [101, 100], "s", 2, BOUNCE_WINDOWS[2])).toBe("dropDot");
+  });
+});
+
+describe("비교 그림·측정: 갈고리와 펜 튐 (v0.73)", () => {
+  const page = { width: 600, height: 400 };
+  const pen = { color: "#222222", width: 3 };
+  /** 줄마다: 70ms 튄 한 쌍 + 손으로 들어 300ms 뒤 쓴 획 */
+  const bouncy = (rows: number) => {
+    const out: RawStroke[] = [];
+    let t = 0;
+    for (let r = 0; r < rows; r++) {
+      const y = 50 + r * 30;
+      const a = dash(50, y, 40, t, true);
+      out.push(a);
+      const t2 = a.up! + 70;
+      out.push(dash(90 + 0.35 * 72, y, 40, t2, false));
+      t = t2 + 600;
+    }
+    return out;
+  };
+  const tune = { gamma: 1, level: 2 as const, trim: 1 as const, bounce: 0 as const };
+  it("비교 그림도 앱처럼 튄 획을 잇는다 (잇는 시간에 따라)", () => {
+    const raws = bouncy(2);
+    expect(previewStrokes(raws, pen, page, tune)).toHaveLength(4);
+    const joined = previewStrokes(raws, pen, page, { ...tune, bounce: 1 });
+    expect(joined).toHaveLength(2);
+    // 이은 획은 앞 획 시작에서 뒤 획 끝까지
+    expect(joined[0].points[0][0] * page.width).toBeCloseTo(50, 0);
+    expect(joined[0].points[joined[0].points.length - 1][0] * page.width).toBeGreaterThan(150);
+  });
+  it("튄 것을 세어 모두 잇는 가장 짧은 시간을 추천한다", () => {
+    const e = readEnds([{ strokes: bouncy(3), page }], pen, 1, 2);
+    expect(e.bounces).toBe(3);
+    expect(e.bounceMaxMs).toBeGreaterThanOrEqual(70);
+    expect(e.bounceMaxMs).toBeLessThanOrEqual(80);
+    expect(e.bounce).toBe(1);
+  });
+  it("갈고리를 보통이 놓치고 강하게가 잡는 획이 많으면 강하게를 추천한다", () => {
+    const strokes = Array.from({ length: 10 }, (_, i) => hooked(50, 40 + i * 30, 8.4, 0.3, 0.5, 60, i * 1000));
+    const e = readEnds([{ strokes, page }], pen, 1, 2);
+    expect(e.hookStrokes).toBe(10);
+    expect(e.hookNormal).toBe(0);
+    expect(e.hookStrong).toBe(10);
+    expect(e.trim).toBe(2);
+    expect(e.bounces).toBe(0);
+    expect(e.bounce).toBe(0);
+  });
+  it("깨끗하게 쓴 손은 보통 · 기본", () => {
+    const strokes = Array.from({ length: 10 }, (_, i) => line(50, 40 + i * 30, 0, 60, 1.4, pressed(0.5), 0, i + 1));
+    strokes.forEach((s, i) => s.samples.forEach((q) => (q.t += i * 1000)));
+    const e = readEnds([{ strokes, page }], pen, 1, 2);
+    expect(e.hookStrokes).toBe(10);
+    expect(e.trim).toBe(1);
+    expect(e.bounce).toBe(0);
+  });
+  it("갈고리를 잴 획이 모자라면 보통", () => {
+    const strokes = Array.from({ length: 4 }, (_, i) => hooked(50, 40 + i * 30, 8.4, 0.3, 0.5, 60, i * 1000));
+    expect(readEnds([{ strokes, page }], pen, 1, 2).trim).toBe(1);
+  });
+});
+
+describe("필기 프로필 기억: 다듬기·잇는 시간 (v0.73)", () => {
+  it("없으면 보통 · 기본, 저장한 값을 읽는다", () => {
+    expect(handTrim()).toBe(1);
+    expect(handBounce()).toBe(0);
+    saveHandProfile({ v: 1, gamma: 1, at: "", trim: 2, bounce: 1 });
+    forgetHandProfileCache();
+    expect(handTrim()).toBe(2);
+    expect(handBounce()).toBe(1);
+  });
+  it("모르는 값은 없는 것으로 (보통·기본)", () => {
+    expect(parseHandProfile({ v: 1, gamma: 1, trim: 1, bounce: 0 })).toEqual({ v: 1, gamma: 1, at: "" });
+    expect(parseHandProfile({ v: 1, gamma: 1, trim: 3, bounce: "1" })).toEqual({ v: 1, gamma: 1, at: "" });
+    expect(parseHandProfile({ v: 1, gamma: 1, trim: 0, bounce: 2 })).toEqual({ v: 1, gamma: 1, at: "", trim: 0, bounce: 2 });
+  });
+  it("설정 창 요약: 기본값과 다른 것만", () => {
+    expect(handSummary({ gamma: 1 })).toEqual([]);
+    expect(handSummary({ gamma: 1, trim: 2 })).toEqual(["다듬기 강하게"]);
+    expect(handSummary({ gamma: 0.7, trim: 0, bounce: 1 })).toEqual(["필압 가볍게 눌러도 굵게", "다듬기 끄기", "튐 잇기 길게"]);
   });
 });

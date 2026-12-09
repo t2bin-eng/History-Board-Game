@@ -327,12 +327,29 @@ const HOOK_MIN_STROKE_PX = 12;
  */
 const HOOK_STRAIGHT_DEG = 25;
 
+/** 다듬기 세기 (v0.73, 내 필기에 맞추기 — 기기 필기 프로필 `trim`): 0 끄기 · 1 보통 · 2 강하게 */
+export type TrimLevel = 0 | 1 | 2;
+
+/** 갈고리로 볼 길이·점 수·필압 (보통 = 위 값, 강하게 = 더 길고 덜 빠진 것까지) */
+interface HookTune {
+  endPx: number;
+  endPts: number;
+  startPx: number;
+  startPts: number;
+  pressure: number;
+  turnPressure: number;
+}
+const HOOK_NORMAL: HookTune = { endPx: HOOK_END_PX, endPts: HOOK_END_PTS, startPx: HOOK_START_PX, startPts: HOOK_START_PTS, pressure: HOOK_PRESSURE, turnPressure: HOOK_TURN_PRESSURE };
+const HOOK_STRONG: HookTune = { endPx: 8, endPts: 8, startPx: 9, startPts: 8, pressure: 0.85, turnPressure: 0.8 };
+
 /**
  * 펜을 대고 뗄 때 생긴 갈고리를 잘라 낸 점 (바뀌지 않으면 같은 배열). toScreen: 점 → 화면 px.
  * 끝(뗄 때): 끝에서 5px·5점 안의 꼬리가 앞의 진행 방향에서 45° 넘게 꺾이고 필압이 떨어졌으면 그 꼬리를 뗀다.
  * 시작(댈 때): 처음 6px·5점 안의 머리가 뒤의 진행 방향에서 60° 넘게 꺾이고 필압이 낮으면, 진행 줄로 돌아온 점부터 남긴다.
+ * strong (v0.73 다듬기 강하게): 끝 8px·8점, 머리 9px·8점, 필압 85%(꺾인 뒤 첫 점 80%)까지
  */
-export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number, number]): InkPoint[] {
+export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], strong = false): InkPoint[] {
+  const T = strong ? HOOK_STRONG : HOOK_NORMAL;
   const n = points.length;
   if (n < 6) return points;
   const s = points.map(toScreen);
@@ -344,7 +361,7 @@ export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number
   const lowPressure = (from: number, to: number) => {
     let sum = 0;
     for (let i = from; i <= to; i++) sum += points[i][2];
-    return sum / (to - from + 1) < median * HOOK_PRESSURE;
+    return sum / (to - from + 1) < median * T.pressure;
   };
   /** a → b 와 c → d 방향 사이 각(도) */
   const angle = (a: number, b: number, c: number, d: number) => {
@@ -365,9 +382,9 @@ export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number
   // 끝: 가장 긴 꼬리부터 (b = 꼬리가 시작하는 점, 남길 마지막 점)
   let end = n - 1;
   let tail = 0;
-  for (let b = n - 2; b >= Math.max(1, n - 1 - HOOK_END_PTS); b--) {
+  for (let b = n - 2; b >= Math.max(1, n - 1 - T.endPts); b--) {
     tail += Math.hypot(s[b + 1][0] - s[b][0], s[b + 1][1] - s[b][1]);
-    if (tail > HOOK_END_PX) break;
+    if (tail > T.endPx) break;
     const a = reach(b, -1);
     const a2 = a < 0 ? -1 : reach(a, -1);
     if (a2 < 0 || tail < 0.8) continue;
@@ -381,16 +398,16 @@ export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number
       onStem &&
       angle(a, b, b, n - 1) > HOOK_END_DEG &&
       lowPressure(b + 1, n - 1) &&
-      points[b + 1][2] < median * HOOK_TURN_PRESSURE
+      points[b + 1][2] < median * T.turnPressure
     )
       end = b;
   }
   // 시작: 가장 긴 머리부터 (h = 머리가 끝나는 점, 남길 첫 점)
   let start = 0;
   let head = 0;
-  for (let h = 1; h <= Math.min(HOOK_START_PTS, end - 2); h++) {
+  for (let h = 1; h <= Math.min(T.startPts, end - 2); h++) {
     head += Math.hypot(s[h][0] - s[h - 1][0], s[h][1] - s[h - 1][1]);
-    if (head > HOOK_START_PX) break;
+    if (head > T.startPx) break;
     const c = reach(h, 1);
     const c2 = c < 0 ? -1 : reach(c, 1);
     if (c2 < 0 || c2 > end || head < 0.8) continue;
@@ -426,6 +443,9 @@ const SLIP_LAT = 0.3;
 const SLIP_MAX_PTS = 4;
 /** 머리에서 꺾인 각이 이만큼 넘고, 뒤이은 휨(같은 길이)의 두 배 + 15°보다 커야 혹 — 곡선(괄호·ㅇ)의 시작은 고르게 휜다 */
 const SLIP_TURN_DEG = 35;
+/** 강하게 (v0.73): R의 이만큼 안·처음 이만큼 점까지 혹으로 본다 */
+const SLIP_STRONG_REACH = 2;
+const SLIP_STRONG_PTS = 6;
 
 const turn = (ax: number, ay: number, bx: number, by: number) => {
   const l = Math.hypot(ax, ay) * Math.hypot(bx, by);
@@ -433,7 +453,7 @@ const turn = (ax: number, ay: number, bx: number, by: number) => {
 };
 
 /** s[0]에서 시작하는 혹의 길이(남길 첫 점 번호, 없으면 0) */
-function slipHead(s: [number, number][], R: number): number {
+function slipHead(s: [number, number][], R: number, reach = SLIP_REACH, maxPts = SLIP_MAX_PTS): number {
   const dist = (i: number, j: number) => Math.hypot(s[i][0] - s[j][0], s[i][1] - s[j][1]);
   const ahead = (from: number, len: number) => {
     for (let i = from + 1; i < s.length; i++) if (dist(i, from) >= len) return i;
@@ -442,8 +462,8 @@ function slipHead(s: [number, number][], R: number): number {
   // 미끄러짐이 끝나고 줄기가 시작하는 자리(꺾인 곳): 첫 점에서 가까운 처음 몇 점 중 가장 크게 꺾인 점
   let c = 0;
   let best = 0;
-  for (let i = 1; i <= SLIP_MAX_PTS && i < s.length - 2; i++) {
-    if (dist(i, 0) > SLIP_REACH * R) break;
+  for (let i = 1; i <= maxPts && i < s.length - 2; i++) {
+    if (dist(i, 0) > reach * R) break;
     const m = ahead(i, R);
     if (m < 0 || dist(i, 0) < 0.5) continue;
     const t = turn(s[i][0] - s[0][0], s[i][1] - s[0][1], s[m][0] - s[i][0], s[m][1] - s[i][1]);
@@ -475,7 +495,7 @@ function slipHead(s: [number, number][], R: number): number {
  * 빠르게 꾹 눌러 쓴 글씨(필압을 끈 펜 포함)에 남았다. 끝은 건드리지 않는다(일부러 날려 쓴 끝과 구별할 수 없음, v0.51).
  * widthPx: 화면에 보이는 펜 굵기
  */
-export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], widthPx: number): InkPoint[] {
+export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], widthPx: number, strong = false): InkPoint[] {
   const n = points.length;
   if (n < 6) return points;
   const s = points.map(toScreen);
@@ -484,6 +504,6 @@ export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number
   for (let i = 1; i < n; i++) total += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
   // 짧은 획(점·짧은 삐침)은 그대로
   if (total < R * 6) return points;
-  const start = slipHead(s, R);
+  const start = strong ? slipHead(s, R, SLIP_STRONG_REACH, SLIP_STRONG_PTS) : slipHead(s, R);
   return start === 0 || n - start < 4 ? points : points.slice(start);
 }
