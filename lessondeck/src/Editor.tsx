@@ -191,7 +191,8 @@ import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ScanDialog } from "./ui/ScanDialog";
 import { HandCalibration, type HandApply } from "./ui/HandCalibration";
-import { BOUNCE_LABELS, gammaWord, loadHandProfile, saveHandProfile, TRIM_LABELS, type HandProfile } from "./ink/handProfile";
+import { BOUNCE_LABELS, gammaWord, loadHandProfile, onHandProfile, palmText, saveHandProfile, SMALL_PX, TRIM_LABELS, type HandProfile } from "./ink/handProfile";
+import { clearLearn } from "./ink/handLearn";
 import { PagePanel } from "./ui/PagePanel";
 import { PenPalette } from "./ui/PenPalette";
 import { editSpans, normalizeSpans, paintSpans } from "./doc/textSpans";
@@ -335,6 +336,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 내 필기에 맞추기 (v0.72): 화면 열림 · 이 기기의 필기 프로필(필압 곡선) */
   const [handCalib, setHandCalib] = useState(false);
   const [handProfile, setHandProfileState] = useState<HandProfile | null>(loadHandProfile);
+  // 평소 필기로 맞춘 필압 곡선이 설정 창 요약에 바로 보이게 (v0.74)
+  useEffect(() => onHandProfile(setHandProfileState), []);
   // 도구·페이지가 바뀌면 닫는다 (다시 펜으로 왔을 때 저절로 열려 있지 않게)
   useEffect(() => setWheel(null), [tool, currentId]);
   const [addMenu, setAddMenu] = useState<{ index: number; left: number; top: number } | null>(null);
@@ -3033,15 +3036,16 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     profile: handProfile,
     onResetHand: () => {
       saveHandProfile(null);
+      clearLearn();
       setHandProfileState(null);
-      showToast("맞춘 필기 설정을 지웠습니다 — 필압은 펜이 보낸 그대로 · 다듬기 보통 · 튐 잇기 기본");
+      showToast("맞춘 필기 설정을 지웠습니다 — 필압은 펜이 보낸 그대로 · 다듬기 보통 · 튐 잇기 기본 · 손바닥·작은 획 기준 기본");
     },
   };
   /**
-   * 내 필기에 맞추기 결과 적용 (v0.72): 필압 곡선·다듬기·튐 잇기(v0.73)는 기기 필기 프로필에, 손떨림 보정은 기기 설정에.
-   * 이미 쓴 획은 그대로
+   * 내 필기에 맞추기 결과 적용 (v0.72): 필압 곡선·다듬기·튐 잇기(v0.73)·손바닥 기준·작은 획 기준·평소 필기로 맞추기(v0.74)는
+   * 기기 필기 프로필에, 손떨림 보정은 기기 설정에. 이미 쓴 획은 그대로. 평소 필기로 맞추기를 끄면 모아 둔 필압 숫자도 지운다
    */
-  const applyHand = ({ gamma, level, trim, bounce, reading }: HandApply) => {
+  const applyHand = ({ gamma, level, trim, bounce, palm, small, learn, reading }: HandApply) => {
     const next: HandProfile = {
       v: 1,
       gamma,
@@ -3050,12 +3054,25 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       ...(reading.jitter !== null ? { jitter: Math.round(reading.jitter * 1000) / 1000 } : {}),
       ...(trim !== 1 ? { trim } : {}),
       ...(bounce !== 0 ? { bounce } : {}),
+      ...(palm ? { palm } : {}),
+      ...(small !== SMALL_PX ? { small } : {}),
+      ...(learn ? { learn: true as const } : {}),
     };
+    // 다시 맞추면 모아 둔 숫자는 새 곡선 기준이 아니다
+    clearLearn();
     saveHandProfile(next);
     setHandProfileState(next);
     setStabilize(level);
     setHandCalib(false);
-    const extra = [trim !== 1 ? `다듬기: ${TRIM_LABELS[trim]}` : "", bounce !== 0 ? `튐 잇기: ${BOUNCE_LABELS[bounce]}` : ""].filter(Boolean).join(" · ");
+    const extra = [
+      trim !== 1 ? `다듬기: ${TRIM_LABELS[trim]}` : "",
+      bounce !== 0 ? `튐 잇기: ${BOUNCE_LABELS[bounce]}` : "",
+      palm ? `손바닥: ${palmText(palm)}` : "",
+      small !== SMALL_PX ? `작은 획: ${small}px` : "",
+      learn ? "평소 필기로 맞춤" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     showToast(`내 필기에 맞췄습니다 — 필압: ${gammaWord(gamma)} · 손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === level)?.label}${extra ? ` · ${extra}` : ""}`);
   };
   /** 견줄 때 쓸 펜: 펜 바의 지금 펜(형광펜이면 첫 펜), 필압이 보이게 고른 굵기는 뺀다 */
@@ -3976,7 +3993,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClose={closeLinkDialog}
         />
       )}
-      {handCalib && <HandCalibration pen={handPen} gamma={handProfile?.gamma ?? 1} level={stabilize} trim={handProfile?.trim ?? 1} bounce={handProfile?.bounce ?? 0} onApply={applyHand} onClose={() => setHandCalib(false)} />}
+      {handCalib && <HandCalibration pen={handPen} gamma={handProfile?.gamma ?? 1} level={stabilize} trim={handProfile?.trim ?? 1} bounce={handProfile?.bounce ?? 0} palm={handProfile?.palm ?? null} small={handProfile?.small ?? SMALL_PX} learn={!!handProfile?.learn} onApply={applyHand} onClose={() => setHandCalib(false)} />}
       {scan && (
         <ScanDialog
           file={scan.file}

@@ -10,11 +10,13 @@ import {
   gammaWord,
   HOOK_MIN_STROKES,
   jitterWord,
+  palmText,
   pressureWord,
   previewStroke,
   previewStrokes,
   readEnds,
   readHand,
+  SMALL_PX,
   TRIM_LABELS,
   type EndsReading,
   type HandReading,
@@ -24,12 +26,17 @@ import {
   type RawSample,
   type RawStroke,
 } from "../ink/handProfile";
+import { FINGER_MIN_CONTACTS, PALM_MIN_CONTACTS, readPalm, readWritingSize, type PalmReading, type SizeReading, type TouchTrace } from "../ink/handPalm";
 import { fillStroke } from "../ink/inkPaint";
 import { STABILIZE_LEVELS, type StabilizeLevel, type TrimLevel } from "../ink/smoothing";
+import { pointerKind, touchContact } from "../lib/inputState";
+import { DEFAULT_PALM, type PalmTuning } from "../lib/palmWatch";
 
 // 내 필기에 맞추기 (v0.72, SPEC 6장 "내 필기에 맞추기"): 보기 문장 세 장을 따라 쓰면 누르는 힘·떨림을 재서
 // 필압 곡선과 손떨림 보정 세기를 추천하고(v0.73: 시작·끝 갈고리·펜 튐도 세어 다듬기 세기·튐 잇는 시간까지), 방금 쓴 같은 글씨를 지금 설정·맞춘 설정으로 위아래에 그려 견주게 한다.
-// 원래 입력은 이 화면 안에서만 쓰고 저장하지 않는다.
+// v0.74: 쓰는 동안 닿은 손바닥과 넷째 장 "손가락으로 끌어 보기"의 손가락 크기로 손바닥 기준을, 글씨 크기로 작은 획 기준을 추천하고
+// 평소 필기로 조금씩 맞추기(필압 곡선만)를 켜고 끌 수 있다.
+// 원래 입력(획·손 접촉)은 이 화면 안에서만 쓰고 저장하지 않는다.
 
 export const HAND_CARDS: readonly { title: string; text: string; hint: string }[] = [
   { title: "평소 속도로", text: "다람쥐 헌 쳇바퀴에 타고파", hint: "자모가 고루 든 문장입니다. 손바닥을 대고 평소처럼 쓰세요." },
@@ -48,6 +55,10 @@ export interface HandApply {
   level: StabilizeLevel;
   trim: TrimLevel;
   bounce: BounceLevel;
+  /** 손바닥 기준 (v0.74, null이면 기본) · 작은 획 기준 (px) · 평소 필기로 맞추기 */
+  palm: PalmTuning | null;
+  small: number;
+  learn: boolean;
   reading: HandReading;
 }
 
@@ -59,6 +70,10 @@ interface Props {
   level: StabilizeLevel;
   trim: TrimLevel;
   bounce: BounceLevel;
+  /** 지금 이 기기의 손바닥 기준(null이면 기본)·작은 획 기준·평소 필기로 맞추기 (v0.74) */
+  palm: PalmTuning | null;
+  small: number;
+  learn: boolean;
   onApply: (r: HandApply) => void;
   onClose: () => void;
 }
@@ -228,18 +243,141 @@ function ComparePane({ card, pen, tune }: { card: Card; pen: PreviewPen; tune: H
   );
 }
 
+/** 손가락 장: 이만큼(px) 넘게 끈 접촉만 손가락으로 센다 (얹어 둔 손바닥은 거의 움직이지 않는다) */
+const FINGER_DRAG_PX = 16;
+
+/**
+ * 손 접촉 기록 (v0.74): 화면 어디에 닿든 손(터치) 접촉의 크기를 이벤트마다 적어 둔다.
+ * 따라 쓰는 장에서는 펜이 닿아 있는 동안 함께 닿아 있던 접촉만 손바닥으로 (버튼을 누른 손가락은 빼고),
+ * 손가락 장에서는 끈 접촉만 손가락으로 모은다. 크기는 inputState.checkPalm과 같게 (긴 쪽, 앱이 닿을 때 알려 준 크기 포함).
+ * 기록은 이 화면을 닫으면 버린다.
+ */
+function useTouchTraces(mode: () => "palm" | "finger" | null, onTrace: (kind: "palm" | "finger", t: TouchTrace) => void) {
+  const modeRef = useRef(mode);
+  const traceRef = useRef(onTrace);
+  modeRef.current = mode;
+  traceRef.current = onTrace;
+  useEffect(() => {
+    type Live = { mode: "palm" | "finger"; t0: number; base: number; x0: number; y0: number; far: number; withPen: boolean; pts: [number, number, number][] };
+    const live = new Map<number, Live>();
+    let pens = 0;
+    const on = (e: PointerEvent) => {
+      const kind = pointerKind(e);
+      if (kind === "pen") {
+        if (e.type === "pointerdown") {
+          pens++;
+          for (const g of live.values()) g.withPen = true;
+        } else if ((e.type === "pointerup" || e.type === "pointercancel") && pens > 0) pens--;
+        return;
+      }
+      if (kind !== "touch") return;
+      if (e.type === "pointerdown") {
+        const mode = modeRef.current();
+        if (!mode) return;
+        // 닿을 때 앱이 알려 준 크기 (inputState가 이 이벤트를 먼저 받아 둔다)
+        live.set(e.pointerId, { mode, t0: e.timeStamp, base: touchContact(e.pointerId)?.size ?? 0, x0: e.clientX, y0: e.clientY, far: 0, withPen: pens > 0, pts: [] });
+      }
+      const g = live.get(e.pointerId);
+      if (!g) return;
+      if (e.type === "pointerup" || e.type === "pointercancel") {
+        live.delete(e.pointerId);
+        // 결과로 넘어간 뒤 뗀 것은 버린다 (이미 읽었다)
+        if (!g.pts.length || !modeRef.current()) return;
+        if (g.mode === "palm" ? g.withPen : g.far >= FINGER_DRAG_PX) traceRef.current(g.mode, { dur: e.timeStamp - g.t0, pts: g.pts });
+        return;
+      }
+      const w = e.width || 0;
+      const h = e.height || 0;
+      g.far = Math.max(g.far, Math.hypot(e.clientX - g.x0, e.clientY - g.y0));
+      g.pts.push([Math.round(e.timeStamp - g.t0), Math.max(w, h, g.base), w > 1 && h > 1 ? Math.min(w, h) : 0]);
+    };
+    const opts = { capture: true, passive: true } as const;
+    const types = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
+    for (const t of types) window.addEventListener(t, on, opts);
+    return () => {
+      for (const t of types) window.removeEventListener(t, on, opts);
+    };
+  }, []);
+}
+
+/** 손가락으로 끌어 보는 칸 (v0.74): 끈 자리에 옅은 자국만 남긴다 (펜·마우스는 무시) */
+function FingerPad({ count }: { count: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const last = useRef(new Map<number, [number, number]>());
+  const at = (e: ReactPointerEvent<HTMLCanvasElement>): [number, number] => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType !== "touch") return;
+    const c = e.currentTarget;
+    const r = c.getBoundingClientRect();
+    if (c.width !== Math.round(r.width * (window.devicePixelRatio || 1))) prepare(c, r.width, r.height);
+    last.current.set(e.pointerId, at(e));
+  };
+  const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const p0 = last.current.get(e.pointerId);
+    const ctx = ref.current?.getContext("2d");
+    if (!p0 || !ctx) return;
+    const p1 = at(e);
+    ctx.strokeStyle = "rgba(37, 99, 235, 0.35)";
+    ctx.lineWidth = Math.max(8, Math.min(40, e.width || 16));
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.stroke();
+    last.current.set(e.pointerId, p1);
+  };
+  const up = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    last.current.delete(e.pointerId);
+  };
+  return (
+    <div className="hc-pad hc-finger">
+      <canvas ref={ref} aria-label="손가락으로 끌어 보는 칸" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      <span className="hc-count" aria-live="polite">
+        {count ? `${count}번 끌었습니다` : "여기를 손가락으로 끌어 보세요"}
+      </span>
+    </div>
+  );
+}
+
 /** 갈고리·튐을 센 결과 (추천한 필압 곡선·손떨림 보정으로 만든 앱 획에서) */
 function endsOf(cards: Card[], pen: PreviewPen, r: HandReading, gamma0: number, level0: StabilizeLevel): EndsReading {
   return readEnds(padsOf(cards), pen, r.median === null ? gamma0 : r.gamma, r.level ?? level0);
 }
 
-export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, trim: trim0, bounce: bounce0, onApply, onClose }: Props) {
+/** 넷째 장: 손가락으로 끌어 보기 (v0.74) */
+const FINGER_STEP = HAND_CARDS.length;
+const STEP_COUNT = HAND_CARDS.length + 1;
+
+export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, trim: trim0, bounce: bounce0, palm: palm0, small: small0, learn: learn0, onApply, onClose }: Props) {
   // 여는 동안 펜은 그대로 (편집 화면이 다시 그려져도 칸을 다시 그리지 않게)
   const [pen] = useState(penProp);
   const [step, setStep] = useState(0);
   const [cards, setCards] = useState<Card[]>(() => HAND_CARDS.map(() => ({ strokes: [], page: null })));
   const [touchHint, setTouchHint] = useState(false);
-  const done = step >= HAND_CARDS.length;
+  const done = step > FINGER_STEP;
+  // 손 접촉 (v0.74): 따라 쓰는 장의 손바닥 · 손가락 장의 손가락
+  const palmTraces = useRef<TouchTrace[]>([]);
+  const fingerTraces = useRef<TouchTrace[]>([]);
+  const [fingerCount, setFingerCount] = useState(0);
+  const [fingerKey, setFingerKey] = useState(0);
+  useTouchTraces(
+    () => (step < FINGER_STEP ? "palm" : step === FINGER_STEP ? "finger" : null),
+    (kind, t) => {
+      if (kind === "palm") palmTraces.current.push(t);
+      else {
+        fingerTraces.current.push(t);
+        setFingerCount(fingerTraces.current.length);
+      }
+    },
+  );
+  const [palmR, setPalmR] = useState<PalmReading | null>(null);
+  const [sizeR, setSizeR] = useState<SizeReading | null>(null);
+  const [palmPick, setPalmPick] = useState<PalmTuning | null>(palm0);
+  const [small, setSmall] = useState(small0);
+  const [learn, setLearn] = useState(learn0);
   const reading = useMemo(() => (done ? readHand(cards.flatMap((c) => c.strokes)) : null), [done, cards]);
   const ends = useMemo(() => (reading ? endsOf(cards, pen, reading, gamma0, level0) : null), [reading, cards, pen, gamma0, level0]);
   const [gamma, setGamma] = useState(gamma0);
@@ -265,16 +403,32 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
     setLevel(r.level ?? level0);
     setTrim(e.hookStrokes >= HOOK_MIN_STROKES ? e.trim : trim0);
     setBounce(e.bounces > 0 ? e.bounce : bounce0);
+    const pr = readPalm(palmTraces.current, fingerTraces.current);
+    const sr = readWritingSize(cards.flatMap((c) => c.strokes));
+    setPalmR(pr);
+    setSizeR(sr);
+    setPalmPick(pr.tune ?? palm0);
+    setSmall(sr.small ?? small0);
+    setLearn(learn0);
     setView(cards.findIndex((c) => c.strokes.length > 0));
-    setStep(HAND_CARDS.length);
+    setStep(STEP_COUNT);
   };
 
-  const card = done ? null : cards[step];
+  const card = step < FINGER_STEP ? cards[step] : null;
   const addStroke = useCallback((s: RawStroke) => setCards((cs) => cs.map((c, i) => (i === step ? { ...c, strokes: [...c.strokes, s] } : c))), [step]);
   const setPage = useCallback((p: PageSize) => setCards((cs) => cs.map((c, i) => (i === step && (c.page?.width !== p.width || c.page?.height !== p.height) ? { ...c, page: p } : c))), [step]);
-  const clearCard = () => setCards((cs) => cs.map((c, i) => (i === step ? { ...c, strokes: [] } : c)));
+  const clearCard = () => {
+    if (step === FINGER_STEP) {
+      fingerTraces.current = [];
+      setFingerCount(0);
+      setFingerKey((k) => k + 1);
+    } else setCards((cs) => cs.map((c, i) => (i === step ? { ...c, strokes: [] } : c)));
+  };
   const restart = () => {
     setCards(HAND_CARDS.map(() => ({ strokes: [], page: null })));
+    palmTraces.current = [];
+    fingerTraces.current = [];
+    setFingerCount(0);
     setStep(0);
   };
 
@@ -282,6 +436,12 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
   const recTrim = ends && ends.hookStrokes >= HOOK_MIN_STROKES ? ends.trim : null;
   const recBounce = ends && ends.bounces > 0 ? ends.bounce : null;
   const shown = written.find((w) => w.i === view)?.c ?? written[0]?.c;
+  // 손바닥·작은 획: 기본과 맞춤 둘 중에서 (맞춤은 추천, 없으면 지금 맞춰 둔 값)
+  const palmRec = palmR?.tune ?? null;
+  const palmCand = palmRec ?? palm0;
+  const smallRec = sizeR?.small ?? null;
+  const smallCand = smallRec ?? (small0 > SMALL_PX ? small0 : null);
+  const palmSize = (palmPick ?? palmRec ?? DEFAULT_PALM).size;
 
   return (
     <div className="hc-screen" role="dialog" aria-label="내 필기에 맞추기">
@@ -289,8 +449,8 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
         <strong>
           <PenLine size={18} /> 내 필기에 맞추기
         </strong>
-        <span className="hc-steps" aria-label={done ? "결과" : `${step + 1} / ${HAND_CARDS.length}`}>
-          {HAND_CARDS.map((_, i) => (
+        <span className="hc-steps" aria-label={done ? "결과" : `${step + 1} / ${STEP_COUNT}`}>
+          {Array.from({ length: STEP_COUNT }, (_, i) => (
             <i key={i} className={i < step ? "done" : i === step ? "on" : ""} />
           ))}
         </span>
@@ -310,6 +470,15 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
           </p>
           <WritePad key={step} strokes={card.strokes} pen={pen} tune={tune0} onAdd={addStroke} onPage={setPage} onTouch={() => setTouchHint(true)} />
           <p className="hc-hint">{touchHint && !card.strokes.length ? "손가락으로는 써지지 않습니다 — S펜으로 써 주세요." : HAND_CARDS[step].hint}</p>
+        </main>
+      )}
+
+      {step === FINGER_STEP && (
+        <main className="hc-body">
+          <p className="hc-title">{STEP_COUNT}. 손가락으로 끌어 보기</p>
+          <p className="hc-lead">화면을 넘길 때처럼 손가락으로 아래 칸을 몇 번 끌어 보세요. 손가락 크기를 재서 손가락은 손바닥으로 보지 않게 맞춥니다.</p>
+          <FingerPad key={fingerKey} count={fingerCount} />
+          <p className="hc-hint">엄지·검지 등 화면을 넘길 때 쓰는 손가락으로 — 건너뛰어도 됩니다.</p>
         </main>
       )}
 
@@ -357,6 +526,48 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                   </span>
                 ) : (
                   <span className="hc-miss">찾지 못함 — 지금 설정 그대로</span>
+                )}
+              </p>
+            )}
+            {palmR && (
+              <p className="hc-fact">
+                <b>손바닥</b>
+                {palmR.palms >= PALM_MIN_CONTACTS ? (
+                  <span>
+                    {palmR.palms}번 닿음 · 가장 클 때 {palmR.palmMax}px
+                    {palmR.growMs !== null && (
+                      <small>
+                        {" "}
+                        ({palmSize}px까지 {(palmR.growMs / 1000).toFixed(2)}초)
+                      </small>
+                    )}
+                  </span>
+                ) : (
+                  <span className="hc-miss">닿은 것이 적어 재지 못함 — 손바닥을 대고 쓰면 잴 수 있어요</span>
+                )}
+              </p>
+            )}
+            {palmR && (
+              <p className="hc-fact">
+                <b>손가락</b>
+                {palmR.fingers >= FINGER_MIN_CONTACTS ? (
+                  <span>
+                    가장 큰 접촉 {palmR.fingerMax}px <small>({palmR.fingers}번{palmR.overlap ? " · 손바닥과 크기가 겹쳐 손가락 쪽으로" : ""})</small>
+                  </span>
+                ) : (
+                  <span className="hc-miss">재지 않음</span>
+                )}
+              </p>
+            )}
+            {sizeR && (
+              <p className="hc-fact">
+                <b>글씨 크기</b>
+                {sizeR.common !== null ? (
+                  <span>
+                    획 대부분 {sizeR.common}px 안 <small>({sizeR.strokes}획)</small>
+                  </span>
+                ) : (
+                  <span className="hc-miss">획이 적어 재지 못함 — 지금 설정 그대로</span>
                 )}
               </p>
             )}
@@ -447,6 +658,47 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                 ))}
               </div>
             </div>
+            {palmCand && (
+              <div className="hc-control">
+                <span className="hc-label">손바닥 기준</span>
+                <div className="ts-row ts-targets" role="radiogroup" aria-label="손바닥 기준">
+                  <button role="radio" aria-checked={palmPick === null} className={`ts-target${palmPick === null ? " active" : ""}`} onClick={() => setPalmPick(null)}>
+                    기본 <small className="hc-sec">{palmText(DEFAULT_PALM)}</small>
+                  </button>
+                  <button role="radio" aria-checked={palmPick !== null} className={`ts-target${palmPick !== null ? " active" : ""}`} onClick={() => setPalmPick(palmCand)}>
+                    맞춤 <small className="hc-sec">{palmText(palmCand)}</small>
+                    {palmRec && <em className="hc-rec">추천</em>}
+                  </button>
+                </div>
+              </div>
+            )}
+            {smallCand !== null && (
+              <div className="hc-control">
+                <span className="hc-label">작은 획 기준</span>
+                <div className="ts-row ts-targets" role="radiogroup" aria-label="작은 획 기준">
+                  <button role="radio" aria-checked={small === SMALL_PX} className={`ts-target${small === SMALL_PX ? " active" : ""}`} onClick={() => setSmall(SMALL_PX)}>
+                    기본 <small className="hc-sec">{SMALL_PX}px</small>
+                  </button>
+                  <button role="radio" aria-checked={small !== SMALL_PX} className={`ts-target${small !== SMALL_PX ? " active" : ""}`} onClick={() => setSmall(smallCand)}>
+                    맞춤 <small className="hc-sec">{smallCand}px</small>
+                    {smallRec !== null && <em className="hc-rec">추천</em>}
+                  </button>
+                </div>
+              </div>
+            )}
+            {smallCand !== null && <p className="hc-note">이보다 작은 획은 글씨로 보고 도형으로 바꾸지 않습니다.</p>}
+            <div className="hc-control">
+              <span className="hc-label">평소 필기로 맞추기</span>
+              <div className="ts-row ts-targets" role="radiogroup" aria-label="평소 필기로 맞추기">
+                <button role="radio" aria-checked={!learn} className={`ts-target${!learn ? " active" : ""}`} onClick={() => setLearn(false)}>
+                  끄기
+                </button>
+                <button role="radio" aria-checked={learn} className={`ts-target${learn ? " active" : ""}`} onClick={() => setLearn(true)}>
+                  켜기
+                </button>
+              </div>
+            </div>
+            <p className="hc-note">켜면 펜으로 쓸 때마다 누르는 힘(숫자)만 이 기기에 모아 필압 곡선을 조금씩 옮깁니다. 글씨는 모으지 않아요.</p>
           </div>
         </main>
       )}
@@ -454,7 +706,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
       <footer className="hc-bar">
         {!done ? (
           <>
-            <button className="btn" onClick={clearCard} disabled={!card?.strokes.length}>
+            <button className="btn" onClick={clearCard} disabled={step === FINGER_STEP ? !fingerCount : !card?.strokes.length}>
               <RotateCcw size={16} /> 지우고 다시
             </button>
             <span className="hc-gap" />
@@ -463,9 +715,15 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                 앞 장
               </button>
             )}
-            <button className="btn primary" onClick={() => (step === HAND_CARDS.length - 1 ? showResult() : setStep(step + 1))} disabled={!card?.strokes.length}>
-              {step === HAND_CARDS.length - 1 ? "결과 보기" : "다음"}
-            </button>
+            {step === FINGER_STEP ? (
+              <button className="btn primary" onClick={showResult}>
+                {fingerCount >= FINGER_MIN_CONTACTS ? "결과 보기" : "건너뛰고 결과 보기"}
+              </button>
+            ) : (
+              <button className="btn primary" onClick={() => setStep(step + 1)} disabled={!card?.strokes.length}>
+                다음
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -476,7 +734,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
             <button className="btn" onClick={onClose}>
               그대로 두기
             </button>
-            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, trim, bounce, reading })}>
+            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, trim, bounce, palm: palmPick, small, learn, reading })}>
               <Check size={16} /> 이걸로 쓰기
             </button>
           </>

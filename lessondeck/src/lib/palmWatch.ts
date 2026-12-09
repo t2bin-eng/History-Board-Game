@@ -18,6 +18,36 @@ export const PALM_SUSPECT_CSS = 48;
 export const PALM_GROW_STEP_CSS = 4;
 /** 마지막으로 커진 뒤 이 시간(ms) 동안은 커지는 중으로 본다 */
 export const PALM_GROW_HOLD_MS = 120;
+/** 손바닥으로 보는 접촉 (긴 쪽, CSS px — 짧은 쪽은 그 절반 넘게). inputState·frameInput이 쓴다 */
+export const PALM_SIZE_CSS = 64;
+
+/**
+ * 손바닥 기준 (v0.74, 내 필기에 맞추기 — 기기 필기 프로필 `palm`): 이 사람의 손바닥·손가락 크기와 손바닥이 커지는 시간으로 맞춘 값.
+ * size 손바닥 크기, young 막 닿은 손가락을 지켜보는 시간, watch 큰 접촉(size의 75%)을 지켜보는 한도
+ */
+export interface PalmTuning {
+  size: number;
+  young: number;
+  watch: number;
+}
+export const DEFAULT_PALM: PalmTuning = { size: PALM_SIZE_CSS, young: PALM_WATCH_MS, watch: PALM_WATCH_MAX_MS };
+let tuning: PalmTuning = DEFAULT_PALM;
+
+/** 지금 손바닥 기준 (맞춘 적 없으면 0.73까지 그대로) */
+export function palmTuning(): PalmTuning {
+  return tuning;
+}
+
+/** 손바닥 기준 바꾸기 (필기 프로필을 읽고 저장할 때). null이면 기본 */
+export function setPalmTuning(t: PalmTuning | null) {
+  tuning = t ?? DEFAULT_PALM;
+}
+
+/** 손바닥일지 몰라 더 지켜보는 큰 접촉 (긴 쪽, CSS px): 손바닥 크기의 75% (기본 48) */
+export function suspectSize(t: PalmTuning = tuning): number {
+  return Math.round(t.size * (PALM_SUSPECT_CSS / PALM_SIZE_CSS));
+}
+
 /** 화면을 이만큼(화면 px) 넘게 옮긴 손은 손가락 — 그 뒤로는 커지는 것을 보지 않는다 (스크롤하며 눌린 손가락이 멈칫하지 않게) */
 export const PALM_SCROLL_LOCK_PX = 24;
 
@@ -28,10 +58,10 @@ export const PALM_SCROLL_LOCK_PX = 24;
 export type PalmWatch = "go" | "young" | "suspect" | "growing";
 
 /** 닿은 지 ageMs, 지금까지 가장 큰 접촉 sizeCss(긴 쪽), 마지막으로 커진 뒤 sinceGrowMs인 손가락을 지금 따라가도 되는가 */
-export function palmWatchOf(ageMs: number, sizeCss: number, sinceGrowMs = Infinity): PalmWatch {
+export function palmWatchOf(ageMs: number, sizeCss: number, sinceGrowMs = Infinity, t: PalmTuning = tuning): PalmWatch {
   if (sinceGrowMs < PALM_GROW_HOLD_MS) return "growing";
-  if (sizeCss >= PALM_SUSPECT_CSS && ageMs < PALM_WATCH_MAX_MS) return "suspect";
-  if (ageMs < PALM_WATCH_MS) return "young";
+  if (sizeCss >= suspectSize(t) && ageMs < t.watch) return "suspect";
+  if (ageMs < t.young) return "young";
   return "go";
 }
 

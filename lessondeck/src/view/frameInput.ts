@@ -5,6 +5,8 @@
 //   (WebGestures.java: lessondeckpinch·lessondeckpointer, 웹뷰 CSS px = 앱 화면 좌표). 브라우저(웹 버전)에서는 안 된다.
 // 두 손가락 → 페이지 확대·축소(PageView), 펜·손가락 자리 → 스포트라이트(부탁했을 때만).
 
+import { palmTuning } from "../lib/palmWatch";
+
 /** 앱 화면(client) 좌표 */
 export interface ClientPoint {
   x: number;
@@ -40,8 +42,6 @@ export function parsePointerMessage(data: unknown): Raw | null {
   return d.lessondeck === "pointer" && isRaw(d.s) ? d.s : null;
 }
 
-/** 손바닥으로 보는 접촉 크기 (지름, 앱 CSS px) — inputState와 같은 값 */
-const PALM_SIZE_CSS = 64;
 
 export interface FramePinch {
   pageId: string;
@@ -109,7 +109,8 @@ if (typeof window !== "undefined") {
     if (pinch.phase === "end") return end();
     // 손바닥이 섞인 두 손가락은 확대가 아니다
     const k = frame.offsetWidth ? frame.getBoundingClientRect().width / frame.offsetWidth : 1;
-    if (pinch.r * 2 * k >= PALM_SIZE_CSS) return end();
+    // 손바닥으로 보는 접촉 크기 (지름, 앱 CSS px) — inputState와 같은 값 (v0.74: 맞춘 손바닥 기준)
+    if (pinch.r * 2 * k >= palmTuning().size) return end();
     const phase = pinching === pageId ? "move" : "start";
     pinching = pageId;
     const a = toClient(frame, pinch.a!);

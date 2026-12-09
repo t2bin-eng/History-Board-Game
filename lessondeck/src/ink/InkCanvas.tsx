@@ -14,7 +14,8 @@ import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
 import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
-import { curvePressure, handBounce, handTrim, pressureGamma } from "./handProfile";
+import { learnStroke } from "./handLearn";
+import { curvePressure, handBounce, handSmall, handTrim, pressureGamma } from "./handProfile";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
@@ -118,6 +119,8 @@ interface Gesture {
   gamma: number;
   /** 시작·끝 다듬기 세기 (v0.73, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 */
   trim: TrimLevel;
+  /** 작은 획 기준 (화면 px, v0.74 내 필기에 맞추기 — 없으면 SHAPE_MIN_PX) */
+  small: number;
   /** 마지막으로 남긴 점 뒤로 거른 점 중 가장 멀리 간 것 (화면 px, smoothing.keepPoint) */
   dropped: Dropped | null;
   /** 닫힌 도형·화살표가 된 뒤 (그대로 둔다) */
@@ -713,6 +716,7 @@ export function InkCanvas(props: Props) {
         jitterTol: stabilizeOf(props0.stabilize).tol,
         gamma: pressureGamma(),
         trim: handTrim(),
+        small: handSmall(),
         samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
         bounce: null,
         pair: null,
@@ -804,7 +808,7 @@ export function InkCanvas(props: Props) {
       const xs = all.map((q) => q[0]);
       const ys = all.map((q) => q[1]);
       const longSide = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * zoom;
-      const small = longSide < SHAPE_MIN_PX;
+      const small = longSide < g.small;
       // 멈춘 자리에서 떨린 점은 빼고 모양을 본다 (v0.55): 짧은 줄은 그 떨림(1~2px)만으로 "곧지 않음"이 되었다
       const slopPage = (small ? HOLD_SLOP_SMALL : HOLD_SLOP) / zoom;
       const last = all[all.length - 1];
@@ -1026,7 +1030,7 @@ export function InkCanvas(props: Props) {
         if (ev.clientY < ext.y0) ext.y0 = ev.clientY;
         if (ev.clientY > ext.y1) ext.y1 = ev.clientY;
       }
-      const slop = Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) < SHAPE_MIN_PX ? HOLD_SLOP_SMALL : HOLD_SLOP;
+      const slop = Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) < gesture.small ? HOLD_SLOP_SMALL : HOLD_SLOP;
       if (Math.hypot(e.clientX - gesture.holdAt.x, e.clientY - gesture.holdAt.y) > slop) {
         gesture.holdAt = { x: e.clientX, y: e.clientY };
         armHold(gesture);
@@ -1177,7 +1181,7 @@ export function InkCanvas(props: Props) {
         const xs0 = px.map((q) => q[0]);
         const ys0 = px.map((q) => q[1]);
         const longSide = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0));
-        const autoSmall = longSide < SHAPE_MIN_PX;
+        const autoSmall = longSide < g.small;
         // 고른 물결로 바꾸기는 멈춘 때만 (v0.71: 뗄 때마다 하면 흘려 쓴 m·w가 물결이 된다)
         const auto = longSide < TINY_PX ? null : holdResult(px, sp0, unitsToPx(stroke.width, sp0), autoSmall, SMALL_LINE_DEV_PX, { wave: false });
         if (auto && (auto.type === "curve" || (auto.type === "shape" && !autoSmall))) stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
@@ -1205,7 +1209,7 @@ export function InkCanvas(props: Props) {
       if (propsRef.current.beautify && !stroke.shape && !g.smoothed && stroke.tool === "pen") {
         // 화면 크기로 판단 (v0.71.1, screenPage): 반듯하게 펴는 길이·꺾임 기준이 확대와 상관없이 화면에 쓴 크기 그대로
         const sp = screenPage(g.scale);
-        const tidy = beautifyStroke(stroke.points, sp, unitsToPx(stroke.width, sp), { minSizePx: SMALL_WRITING_PX });
+        const tidy = beautifyStroke(stroke.points, sp, unitsToPx(stroke.width, sp), { minSizePx: Math.round((g.small * SMALL_WRITING_PX) / SHAPE_MIN_PX) });
         if (tidy !== stroke.points) {
           stroke.points = tidy;
           // 다듬은 점은 고른 간격으로 다시 찍은 것이라 예전 방식으로 그린다 (SPEC 5장). 다듬지 않은 획은 v0.32 방식 그대로 (v0.37)
@@ -1220,6 +1224,9 @@ export function InkCanvas(props: Props) {
         for (let i = 1; i < raw.length; i++) len += Math.hypot((raw[i][0] - raw[i - 1][0]) * p0.width * z0, (raw[i][1] - raw[i - 1][1]) * p0.height * z0);
         const last = g.samples[g.samples.length - 1];
         lastLift = { id: stroke.id, raw, t: performance.now(), end: [last.x, last.y], vel: endVelocity(g.samples), len, style: penStyleKey(stroke), abrupt: abruptLift(raw, g.gamma) };
+        // 평소 필기로 조금씩 맞추기 (v0.74): 켜져 있으면 이 펜 획의 몸통 필압 숫자 하나를 모은다 (펜 도구만)
+        // 튄 획을 이은 것은 앞 획을 이미 셌다
+        if (stroke.tool === "pen" && g.bounce?.kind !== "join") learnStroke(raw, (q) => [q[0] * p0.width * z0, q[1] * p0.height * z0], g.gamma);
       }
       // 두 획 화살표 (v0.62): 먼저 쓴 그대로(앞 획 + 이 획)를 남기고 그다음 화살표로 — 실행 취소 한 번이면 쓴 그대로
       if (g.pair && g.pair.prevIds.every((id) => renderedRef.current.some((x) => x.id === id))) {

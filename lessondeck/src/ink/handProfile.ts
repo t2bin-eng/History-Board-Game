@@ -1,3 +1,4 @@
+import { setPalmTuning, type PalmTuning } from "../lib/palmWatch";
 import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, type BounceLevel, type PenLift } from "./bounce";
 import { unitsToPx, type PageSize } from "./geometry";
 import { settlePoints } from "./liveInk";
@@ -64,28 +65,23 @@ function arcLengths(s: RawSample[]): number[] {
  * 펜 획 몸통의 필압 중간값 — 점 수가 아니라 획 길이로 센다(천천히 쓴 곳의 촘촘한 점이 더 세지지 않게, 보이는 잉크 길이만큼).
  * 펜 필압이 없거나(마우스·손가락) 너무 적게 썼으면 null
  */
-export function bodyPressure(strokes: RawStroke[]): number | null {
-  const items: { p: number; w: number }[] = [];
-  let used = 0;
-  let total = 0;
-  for (const st of strokes) {
-    if (st.pointerType !== "pen") continue;
-    const s = st.samples;
-    const cum = arcLengths(s);
-    const len = cum[cum.length - 1] ?? 0;
-    if (len < BODY_MIN_PX) continue;
-    let any = false;
-    for (let i = 0; i < s.length; i++) {
-      if (cum[i] < BODY_TRIM * len || cum[i] > (1 - BODY_TRIM) * len || !(s[i].p > 0)) continue;
-      const w = ((i < s.length - 1 ? cum[i + 1] : cum[i]) - (i > 0 ? cum[i - 1] : cum[i])) / 2;
-      if (!(w > 0)) continue;
-      items.push({ p: Math.min(1, s[i].p), w });
-      total += w;
-      any = true;
-    }
-    if (any) used++;
+/** 획 하나의 몸통 점들 (필압, 획 길이 무게). 짧은 획(BODY_MIN_PX 안)이면 빈 목록 */
+function bodyItems(s: RawSample[]): { p: number; w: number }[] {
+  const out: { p: number; w: number }[] = [];
+  const cum = arcLengths(s);
+  const len = cum[cum.length - 1] ?? 0;
+  if (len < BODY_MIN_PX) return out;
+  for (let i = 0; i < s.length; i++) {
+    if (cum[i] < BODY_TRIM * len || cum[i] > (1 - BODY_TRIM) * len || !(s[i].p > 0)) continue;
+    const w = ((i < s.length - 1 ? cum[i + 1] : cum[i]) - (i > 0 ? cum[i - 1] : cum[i])) / 2;
+    if (w > 0) out.push({ p: Math.min(1, s[i].p), w });
   }
-  if (used < BODY_MIN_STROKES || total < BODY_MIN_TOTAL_PX) return null;
+  return out;
+}
+
+/** 무게 가운데 값 */
+function weightedMedian(items: { p: number; w: number }[]): number {
+  const total = items.reduce((a, it) => a + it.w, 0);
   items.sort((a, b) => a.p - b.p);
   let acc = 0;
   for (const it of items) {
@@ -93,6 +89,30 @@ export function bodyPressure(strokes: RawStroke[]): number | null {
     if (acc >= total / 2) return it.p;
   }
   return items[items.length - 1].p;
+}
+
+export function bodyPressure(strokes: RawStroke[]): number | null {
+  const items: { p: number; w: number }[] = [];
+  let used = 0;
+  let total = 0;
+  for (const st of strokes) {
+    if (st.pointerType !== "pen") continue;
+    const own = bodyItems(st.samples);
+    if (!own.length) continue;
+    used++;
+    for (const it of own) {
+      items.push(it);
+      total += it.w;
+    }
+  }
+  if (used < BODY_MIN_STROKES || total < BODY_MIN_TOTAL_PX) return null;
+  return weightedMedian(items);
+}
+
+/** 펜 획 하나의 몸통 필압 (v0.74 평소 필기로 맞추기): 짧은 획이면 null */
+export function strokeBodyPressure(s: RawSample[]): number | null {
+  const items = bodyItems(s);
+  return items.length ? weightedMedian(items) : null;
 }
 
 // ── 떨림 ──
@@ -476,7 +496,21 @@ export interface HandProfile {
   trim?: 0 | 2;
   /** 펜 튐 잇는 시간 (v0.73): 1 길게 · 2 더 길게 (없으면 0 기본) */
   bounce?: 1 | 2;
+  /** 손바닥 기준 (v0.74, 없으면 64px · 0.1초 · 0.3초) */
+  palm?: PalmTuning;
+  /** 작은 획 기준 (v0.74, 화면 px, 없으면 28) */
+  small?: number;
+  /** 평소 필기로 조금씩 맞추기 (v0.74, 필압 곡선만 — handLearn.ts) */
+  learn?: true;
 }
+
+/** 작은 획 기준 (화면 px): 이보다 작은 펜 획은 글씨 — 뗄 때마다 도형 보정이 도형으로 보지 않는다 (0.73까지 늘 28) */
+export const SMALL_PX = 28;
+export const SMALL_MAX_PX = 60;
+/** 손바닥 기준의 범위 (맞춘 값이 이 밖이면 버린다) */
+export const PALM_RANGE = { size: [40, 100], young: [100, 200], watch: [300, 600] } as const;
+
+const inRange = (v: unknown, [lo, hi]: readonly [number, number]): v is number => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
 export function parseHandProfile(raw: unknown): HandProfile | null {
   if (!raw || typeof raw !== "object") return null;
@@ -487,6 +521,11 @@ export function parseHandProfile(raw: unknown): HandProfile | null {
   if (typeof o.jitter === "number" && o.jitter >= 0 && Number.isFinite(o.jitter)) out.jitter = o.jitter;
   if (o.trim === 0 || o.trim === 2) out.trim = o.trim;
   if (o.bounce === 1 || o.bounce === 2) out.bounce = o.bounce;
+  const palm = o.palm as Record<string, unknown> | undefined;
+  if (palm && typeof palm === "object" && inRange(palm.size, PALM_RANGE.size) && inRange(palm.young, PALM_RANGE.young) && inRange(palm.watch, PALM_RANGE.watch))
+    out.palm = { size: palm.size, young: palm.young, watch: palm.watch };
+  if (typeof o.small === "number" && o.small > SMALL_PX && o.small <= SMALL_MAX_PX) out.small = o.small;
+  if (o.learn === true) out.learn = true;
   return out;
 }
 
@@ -501,18 +540,30 @@ export function loadHandProfile(): HandProfile | null {
   } catch {
     cached = null;
   }
+  // 손바닥 기준은 입력 판정(lib)이 늘 쓰므로 읽을 때 넘긴다 (v0.74)
+  setPalmTuning(cached?.palm ?? null);
   return cached;
+}
+
+const profileListeners = new Set<(p: HandProfile | null) => void>();
+
+/** 프로필이 바뀔 때 (평소 필기로 맞춘 감마가 설정 창에 보이게, v0.74) */
+export function onHandProfile(fn: (p: HandProfile | null) => void): () => void {
+  profileListeners.add(fn);
+  return () => profileListeners.delete(fn);
 }
 
 /** null이면 지운다 (펜이 보낸 그대로) */
 export function saveHandProfile(p: HandProfile | null) {
   cached = p;
+  setPalmTuning(p?.palm ?? null);
   try {
     if (p) localStorage.setItem(HAND_PROFILE_KEY, JSON.stringify(p));
     else localStorage.removeItem(HAND_PROFILE_KEY);
   } catch {
     // 저장하지 못해도 이번에는 쓴다
   }
+  for (const fn of profileListeners) fn(p);
 }
 
 /** 시험용: 다음에 다시 읽게 */
@@ -535,13 +586,26 @@ export function handBounce(): BounceLevel {
   return loadHandProfile()?.bounce ?? 0;
 }
 
+/** 지금 이 기기의 작은 획 기준 (v0.74, 화면 px, 맞춘 적 없으면 28) */
+export function handSmall(): number {
+  return loadHandProfile()?.small ?? SMALL_PX;
+}
+
+/** 손바닥 기준을 말로 ("64px · 0.3초", "58px · 0.35초") — 지켜보는 시간은 50ms 단위 */
+export function palmText(t: PalmTuning): string {
+  return `${t.size}px · ${(t.watch / 1000).toFixed(t.watch % 100 ? 2 : 1)}초`;
+}
+
 /** 맞춘 설정 중 기본값과 다른 것을 말로 (설정 창 요약, v0.73) */
-export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce">): string[] {
+export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce" | "palm" | "small" | "learn">): string[] {
   const out: string[] = [];
   if (p.gamma !== 1) out.push(`필압 ${gammaWord(p.gamma)}`);
   const trim = p.trim ?? 1;
   if (trim !== 1) out.push(`다듬기 ${TRIM_LABELS[trim]}`);
   const bounce = p.bounce ?? 0;
   if (bounce !== 0) out.push(`튐 잇기 ${BOUNCE_LABELS[bounce]}`);
+  if (p.palm) out.push(`손바닥 ${palmText(p.palm)}`);
+  if (p.small) out.push(`작은 획 ${p.small}px`);
+  if (p.learn) out.push("평소 필기로 맞추는 중");
   return out;
 }

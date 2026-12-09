@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App";
+import { loadHandProfile } from "./ink/handProfile";
 import { installInputTracking } from "./lib/inputState";
 import { applyTheme } from "./lib/theme";
 import { setupNativeShell } from "./lib/nativeShell";
@@ -14,6 +15,8 @@ import "./styles.css";
 // 테마 (v0.49): 첫 화면을 그리기 전에 (깜빡이지 않게)
 applyTheme();
 installInputTracking();
+// 기기 필기 프로필의 손바닥 기준 (v0.74): 첫 손 접촉부터
+loadHandProfile();
 requestPersistentStorage();
 
 if (isNativeApp) {

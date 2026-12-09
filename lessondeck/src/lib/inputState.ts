@@ -1,5 +1,5 @@
 import { debugStats, pushLog, recordNativePen } from "./debugStore";
-import { grew, palmWatchOf, PALM_WATCH_MS, spreading, worstWatch, type PalmWatch } from "./palmWatch";
+import { grew, palmTuning, palmWatchOf, spreading, worstWatch, type PalmWatch } from "./palmWatch";
 import { isNativeApp } from "./platform";
 
 // 화면 전체에서 공유하는 펜 입력 상태.
@@ -13,13 +13,9 @@ import { isNativeApp } from "./platform";
  * 화면 위에 띄워 들고 있기만 해도 시간이 계속 늘어나 판서 뒤 손가락 스크롤이 되지 않았다. 손바닥은 접촉 크기·손가락 수·앱 판정으로 거른다)
  */
 const PALM_GUARD_MS = 300;
-/**
- * 손바닥 (v0.32): 손가락 접촉(PointerEvent width·height = 안드로이드 touchMajor·Minor)의 긴 쪽이 이만큼(CSS px) 넘으면 손바닥
- * (갤럭시탭 배율 2에서 약 12mm, 손가락 끝은 이보다 작다). 입력 디버그 "가장 큰 손 접촉"으로 맞춘다
- */
-const PALM_SIZE_CSS = 64;
-/** 짧은 쪽도 알면 이만큼 넘어야 손바닥 (눕힌 손가락은 길쭉하고 손바닥은 넓다) */
-const PALM_MINOR_CSS = 32;
+// 손바닥 (v0.32): 손가락 접촉(PointerEvent width·height = 안드로이드 touchMajor·Minor)의 긴 쪽이 palmTuning().size(기본 64 CSS px,
+// 갤럭시탭 배율 2에서 약 12mm, 손가락 끝은 이보다 작다) 넘으면 손바닥 — 짧은 쪽도 알면 그 절반(기본 32) 넘어야 (눕힌 손가락은 길쭉하고 손바닥은 넓다).
+// v0.74: 내 필기에 맞추기로 이 사람의 손바닥·손가락 크기에 맞춘 값 (lib/palmWatch.ts)
 /** 손가락이 이만큼 넘게 한꺼번에 닿으면 손을 올려놓은 것 (레슨덱은 세 손가락 동작이 없다) */
 const PALM_TOUCHES = 3;
 /** 손바닥을 뗀 뒤에도 이 시간 동안은 손바닥으로 본다 (떨어지며 남는 손끝 접촉) */
@@ -164,6 +160,12 @@ function markPalm(ids: Iterable<number>, why: string) {
   debugStats.lastPalm = why;
   pushLog(`손바닥 ${why}`);
   for (const fn of palmListeners) fn(added);
+}
+
+/** 닿아 있는 손 접촉 하나 (v0.74 내 필기에 맞추기가 잰다): 닿은 시각, 지금까지 가장 큰 접촉(긴 쪽, 앱이 알려 준 크기 포함) */
+export function touchContact(id: number): { downAt: number; size: number } | null {
+  const t = touchInfo.get(id);
+  return t ? { downAt: t.downAt, size: t.size } : null;
 }
 
 /** 지금 화면에 닿아 있는 손가락 수 */
@@ -327,14 +329,15 @@ function checkPalm(e: PointerEvent, nativeSizeCss = 0) {
       info.base = size;
       info.bx = e.clientX;
       info.by = e.clientY;
-      if (spread && performance.now() - info.downAt >= PALM_WATCH_MS) info.grewAt = performance.now();
+      if (spread && performance.now() - info.downAt >= palmTuning().young) info.grewAt = performance.now();
     }
     if (size > info.size) info.size = size;
     info.far = Math.max(info.far, Math.hypot(e.clientX - info.x0, e.clientY - info.y0));
   }
   // 짧은 쪽: 두 값을 다 주는 웹뷰면 작은 쪽, 하나만 알면(앱 크기) 따지지 않는다
   const minor = w > 1 && h > 1 ? Math.min(w, h) : Infinity;
-  if (size >= PALM_SIZE_CSS && minor >= PALM_MINOR_CSS) markPalm([e.pointerId], `접촉 ${Math.round(w)}×${Math.round(h)}px${nativeSizeCss ? ` (앱 ${Math.round(nativeSizeCss)}px)` : ""}`);
+  const palm = palmTuning().size;
+  if (size >= palm && minor >= palm / 2) markPalm([e.pointerId], `접촉 ${Math.round(w)}×${Math.round(h)}px${nativeSizeCss ? ` (앱 ${Math.round(nativeSizeCss)}px)` : ""}`);
   else if (e.type === "pointerdown" && touches.size >= PALM_TOUCHES) markPalm(touches, `손가락 ${touches.size}개`);
 }
 

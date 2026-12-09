@@ -8637,6 +8637,41 @@ button.version-btn {
   cursor: crosshair;
 }
 
+/* 손가락으로 끌어 보는 칸 (v0.74): 밑줄 없이, 끈 자국만 */
+.hc-pad.hc-finger {
+  background: #fff;
+}
+
+.hc-pad.hc-finger canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.hc-count {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  color: var(--text-muted);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.hc-lead {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+/* 고르기 줄 밑 풀이 (v0.74) */
+.hc-note {
+  margin: -2px 0 6px 104px;
+  color: var(--text-muted);
+  font-size: 12px;
+  word-break: keep-all;
+}
+
 .hc-hint {
   margin: 10px 2px 0;
   color: var(--text-muted);
@@ -8774,6 +8809,7 @@ button.version-btn {
 .hc-label {
   width: 92px;
   color: var(--text-muted);
+  word-break: keep-all;
   font-size: 13px;
   font-weight: 600;
 }
@@ -8857,7 +8893,8 @@ button.version-btn {
     width: 100%;
   }
 
-  .hc-ends {
+  .hc-ends,
+  .hc-note {
     margin-left: 0;
   }
 }
