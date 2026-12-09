@@ -1,7 +1,7 @@
 import { art } from "./art";
 import { Dial } from "./Dial";
 import { useTheme } from "../lib/theme";
-import { Check, Pipette, Trash2 } from "lucide-react";
+import { Check, PenLine, Pipette, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RICH_COLORS, RICH_HIGHLIGHTERS } from "../doc/swatches";
 import { ERASER_MODES, ERASER_TARGETS, type EraserMode, type EraserTarget } from "../ink/eraser";
@@ -9,6 +9,7 @@ import { PEN_BUTTON_ACTIONS, type PenButtonAction } from "../ink/penButton";
 import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
+import { gammaWord } from "../ink/handProfile";
 import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
 import type { PenNib, PenPreset } from "../ink/types";
 
@@ -44,7 +45,7 @@ type Props =
       /** 펜 두 번 톡 → 펜 원형 메뉴 (v0.70.1) */
       penDoubleTap?: { on: boolean; onChange: (on: boolean) => void };
       /** 손떨림 보정 세기 (v0.42, 기기 설정) */
-      stabilize?: { level: StabilizeLevel; onChange: (level: StabilizeLevel) => void };
+      stabilize?: StabilizeProps;
       onClose: () => void;
     }
   | {
@@ -136,6 +137,41 @@ function HexInput({ color, onColor }: { color: string; onColor: (c: string) => v
         onBlur={apply}
       />
     </label>
+  );
+}
+
+/** 손떨림 보정 세기 (v0.42)와 내 필기에 맞추기 (v0.72) — 펜 설정 창·펜 원형 메뉴가 같이 쓴다 */
+export interface StabilizeProps {
+  level: StabilizeLevel;
+  onChange: (level: StabilizeLevel) => void;
+  /** 내 필기에 맞추기 화면 열기 */
+  onCalibrate?: () => void;
+  /** 지금 필압 곡선 (맞춘 적 없으면 1) */
+  gamma?: number;
+  /** 필압 곡선 지우기 (펜이 보낸 그대로) */
+  onResetCurve?: () => void;
+}
+
+/** 내 필기에 맞추기 단추 + 맞춘 필압 곡선 (v0.72) */
+export function CalibrateRow({ stabilize }: { stabilize: StabilizeProps }) {
+  if (!stabilize.onCalibrate) return null;
+  const gamma = stabilize.gamma ?? 1;
+  return (
+    <div className="ts-row hp-row">
+      <button className="ts-target hp-open" onClick={stabilize.onCalibrate}>
+        <PenLine size={15} /> 내 필기에 맞추기
+      </button>
+      {gamma !== 1 && (
+        <>
+          <small className="hp-state">맞춘 필압: {gammaWord(gamma)}</small>
+          {stabilize.onResetCurve && (
+            <button className="ts-target" style={{ flex: "0 0 auto", padding: "0 12px" }} onClick={stabilize.onResetCurve}>
+              되돌리기
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -338,6 +374,7 @@ export function ToolSettings(props: Props) {
                   </button>
                 ))}
               </div>
+              <CalibrateRow stabilize={props.stabilize} />
             </>
           )}
           {props.penButton && (

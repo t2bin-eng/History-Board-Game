@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { RICH_COLORS, RICH_HIGHLIGHTERS } from "../doc/swatches";
 import { HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
-import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
+import { STABILIZE_LEVELS } from "../ink/smoothing";
 import type { PenPreset } from "../ink/types";
 import { Dial } from "./Dial";
 import { PenGlyph, penName } from "./PenPalette";
-import { HL_DIAL, OPACITY_CHOICES, PEN_DIAL } from "./ToolSettings";
+import { CalibrateRow, HL_DIAL, OPACITY_CHOICES, PEN_DIAL, type StabilizeProps } from "./ToolSettings";
 
 // 펜 원형 메뉴 (v0.67, SPEC 6장 "펜 원형 메뉴"): 쓰던 자리에 지금 펜을 가운데 두고 둘레에 굵기·필압·도형 보정·필기 보정·
 // 손떨림 보정·투명도·색. 켜고 끄는 것은 누르면 바로, 값을 고르는 것은 링 아래(자리가 없으면 위)에 작은 창.
@@ -20,7 +20,7 @@ interface Props {
   preset: PenPreset;
   onChange: (patch: Partial<PenPreset>) => void;
   correction: { straighten: boolean; beautify: boolean; onBeautify: (on: boolean) => void; shape: ShapeCorrection; onShape: (m: ShapeCorrection) => void };
-  stabilize: { level: StabilizeLevel; onChange: (level: StabilizeLevel) => void };
+  stabilize: StabilizeProps;
   /** 이 도구의 최근 색 */
   recent?: string[];
   /** 가운데 펜을 누르면: 모든 설정 (펜 설정 창) */
@@ -255,13 +255,16 @@ export function PenWheel(props: Props) {
             </>
           )}
           {panel === "stabilize" && (
-            <div className="ts-row ts-targets" role="radiogroup" aria-label="손떨림 보정">
-              {STABILIZE_LEVELS.map((l) => (
-                <button key={l.id} role="radio" aria-checked={props.stabilize.level === l.id} className={`ts-target${props.stabilize.level === l.id ? " active" : ""}`} onClick={() => props.stabilize.onChange(l.id)}>
-                  {l.label}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="ts-row ts-targets" role="radiogroup" aria-label="손떨림 보정">
+                {STABILIZE_LEVELS.map((l) => (
+                  <button key={l.id} role="radio" aria-checked={props.stabilize.level === l.id} className={`ts-target${props.stabilize.level === l.id ? " active" : ""}`} onClick={() => props.stabilize.onChange(l.id)}>
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+              <CalibrateRow stabilize={props.stabilize} />
+            </>
           )}
           {panel === "opacity" && (
             <div className="ts-row ts-targets" role="radiogroup" aria-label="투명도">

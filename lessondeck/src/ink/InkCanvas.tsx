@@ -14,6 +14,7 @@ import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
 import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel } from "./smoothing";
+import { curvePressure, pressureGamma } from "./handProfile";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
@@ -113,6 +114,8 @@ interface Gesture {
   pending: InkPoint | null;
   /** 떨림으로 보는 거리 (화면 px, v0.42 손떨림 보정 세기) */
   jitterTol: number;
+  /** 필압 곡선 (v0.72, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 감마 — 펜 필압 p를 p^gamma로 */
+  gamma: number;
   /** 마지막으로 남긴 점 뒤로 거른 점 중 가장 멀리 간 것 (화면 px, smoothing.keepPoint) */
   dropped: Dropped | null;
   /** 닫힌 도형·화살표가 된 뒤 (그대로 둔다) */
@@ -399,13 +402,14 @@ export function InkCanvas(props: Props) {
       };
     };
 
-    const toPoint = (e: PointerEvent, rect: DOMRect, prev?: InkPoint): InkPoint => {
+    const toPoint = (e: PointerEvent, rect: DOMRect, prev?: InkPoint, gamma = 1): InkPoint => {
       const x = (e.clientX - rect.left) / rect.width;
       const y = (e.clientY - rect.top) / rect.height;
       let pressure = 0.5;
       if (e.pointerType === "pen") {
         // 일부 기기는 접촉 순간 필압 0을 보낸다 → 직전 값을 유지
-        pressure = e.pressure > 0 ? e.pressure : (prev?.[2] ?? 0.2);
+        // v0.72: 펜이 보낸 필압은 필압 곡선(내 필기에 맞추기)을 지나 점에 남긴다 — 직전 값은 이미 지난 것
+        pressure = e.pressure > 0 ? curvePressure(e.pressure, gamma) : (prev?.[2] ?? curvePressure(0.2, gamma));
       }
       return [round(x), round(y), round(pressure)];
     };
@@ -705,6 +709,7 @@ export function InkCanvas(props: Props) {
         drag: null,
         lastErase: null,
         jitterTol: stabilizeOf(props0.stabilize).tol,
+        gamma: pressureGamma(),
         samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
         bounce: null,
         pair: null,
@@ -738,7 +743,7 @@ export function InkCanvas(props: Props) {
         tool: style.tool,
         color: style.color,
         width: style.width,
-        points: [toPoint(e, rect)],
+        points: [toPoint(e, rect, undefined, gesture.gamma)],
         simulatePressure: e.pointerType !== "pen",
         // v0.32: 떨림을 거른 점 → 그릴 때 끝 다듬기
         smooth: SMOOTH_V2,
@@ -1041,7 +1046,7 @@ export function InkCanvas(props: Props) {
       for (const ev of events) {
         gesture.samples.push({ x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
         if (gesture.samples.length > 12) gesture.samples.shift();
-        const pt = toPoint(ev, r, stroke.points[stroke.points.length - 1]);
+        const pt = toPoint(ev, r, stroke.points[stroke.points.length - 1], gesture.gamma);
         const n = stroke.points.length;
         const last = stroke.points[n - 1];
         if (stroke.smooth === SMOOTH_V2) {

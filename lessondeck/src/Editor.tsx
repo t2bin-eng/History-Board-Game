@@ -190,6 +190,8 @@ import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
 import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ScanDialog } from "./ui/ScanDialog";
+import { HandCalibration, type HandApply } from "./ui/HandCalibration";
+import { gammaWord, loadHandProfile, saveHandProfile, type HandProfile } from "./ink/handProfile";
 import { PagePanel } from "./ui/PagePanel";
 import { PenPalette } from "./ui/PenPalette";
 import { editSpans, normalizeSpans, paintSpans } from "./doc/textSpans";
@@ -330,6 +332,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [popover, setPopover] = useState<Popover>(null);
   /** 펜 원형 메뉴 (v0.67): 연 자리 (화면 좌표) */
   const [wheel, setWheel] = useState<{ x: number; y: number } | null>(null);
+  /** 내 필기에 맞추기 (v0.72): 화면 열림 · 이 기기의 필기 프로필(필압 곡선) */
+  const [handCalib, setHandCalib] = useState(false);
+  const [handProfile, setHandProfileState] = useState<HandProfile | null>(loadHandProfile);
   // 도구·페이지가 바뀌면 닫는다 (다시 펜으로 왔을 때 저절로 열려 있지 않게)
   useEffect(() => setWheel(null), [tool, currentId]);
   const [addMenu, setAddMenu] = useState<{ index: number; left: number; top: number } | null>(null);
@@ -3019,7 +3024,39 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         `손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === l)?.label}${l === 0 ? " — 쓴 그대로 그립니다 (떨림도 그대로)" : l > 2 ? " — 떨림이 더 줄지만 작은 글씨의 꺾인 곳은 조금 둥글어집니다" : ""}`,
       );
     },
+    // 내 필기에 맞추기 (v0.72): 설정 창·원형 메뉴를 닫고 따라 쓰는 화면을 연다
+    onCalibrate: () => {
+      setPopover(null);
+      setWheel(null);
+      setHandCalib(true);
+    },
+    gamma: handProfile?.gamma ?? 1,
+    onResetCurve: () => {
+      saveHandProfile(null);
+      setHandProfileState(null);
+      showToast("필압 곡선을 지웠습니다 — 펜이 보낸 필압 그대로 씁니다");
+    },
   };
+  /** 내 필기에 맞추기 결과 적용 (v0.72): 필압 곡선은 기기 필기 프로필에, 손떨림 보정은 기기 설정에. 이미 쓴 획은 그대로 */
+  const applyHand = ({ gamma, level, reading }: HandApply) => {
+    const next: HandProfile = {
+      v: 1,
+      gamma,
+      at: new Date().toISOString(),
+      ...(reading.median !== null ? { median: Math.round(reading.median * 1000) / 1000 } : {}),
+      ...(reading.jitter !== null ? { jitter: Math.round(reading.jitter * 1000) / 1000 } : {}),
+    };
+    saveHandProfile(next);
+    setHandProfileState(next);
+    setStabilize(level);
+    setHandCalib(false);
+    showToast(`내 필기에 맞췄습니다 — 필압: ${gammaWord(gamma)} · 손떨림 보정: ${STABILIZE_LEVELS.find((x) => x.id === level)?.label}`);
+  };
+  /** 견줄 때 쓸 펜: 펜 바의 지금 펜(형광펜이면 첫 펜), 필압이 보이게 고른 굵기는 뺀다 */
+  const handPen = (() => {
+    const p = activePreset.tool === "pen" ? activePreset : (presets.find((x) => x.tool === "pen") ?? null);
+    return p ? { color: p.color, width: p.width, nib: p.nib, opacity: p.opacity } : { color: "#222222", width: 3 };
+  })();
   /** 펜 원형 메뉴 열기 (v0.67): 펜 두 번 톡·길게 누르기 메뉴 "펜 메뉴" — 펜·형광펜일 때만 */
   const openWheel = (x: number, y: number) => {
     if (tool !== "pen" && tool !== "highlighter") return;
@@ -3933,6 +3970,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClose={closeLinkDialog}
         />
       )}
+      {handCalib && <HandCalibration pen={handPen} gamma={handProfile?.gamma ?? 1} level={stabilize} onApply={applyHand} onClose={() => setHandCalib(false)} />}
       {scan && (
         <ScanDialog
           file={scan.file}
