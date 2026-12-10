@@ -2608,7 +2608,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         ],
         [
           {
-            label: "테마",
+            label: "테마 · 화면 밝기",
             icon: <Palette size={18} />,
             onSelect: () => setThemeOpen(true),
           },

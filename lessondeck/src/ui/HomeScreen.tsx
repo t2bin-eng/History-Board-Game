@@ -19,6 +19,8 @@ import {
   FilePlus,
   FileText,
   Layers,
+  Moon,
+  Sun,
   FolderInput,
   FolderOpen,
   Palette,
@@ -33,7 +35,7 @@ import {
 } from "lucide-react";
 import { Icon } from "./Icon";
 import { art, subjectArt } from "./art";
-import { useTheme } from "../lib/theme";
+import { setColorMode, useShownMode, useTheme } from "../lib/theme";
 import { ThemeDialog } from "./ThemeDialog";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { safeFileName, shareOrDownload } from "../lib/files";
@@ -101,6 +103,8 @@ function loadSort(): Sort {
 // 문서 목록 (SPEC 6장: 홈) — 폴더로 정리, 찾기, 정렬, 여러 개 골라 옮기기·삭제
 export function HomeScreen({ onOpen, headerExtra }: Props) {
   const theme = useTheme();
+  /** 지금 보이는 화면 밝기 (v0.76) */
+  const shown = useShownMode();
   const [themeOpen, setThemeOpen] = useState(false);
   /** 홈 설정 창 (v0.59) */
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -639,6 +643,15 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           {/* 테마 (v0.49) */}
           <button className="icon-btn" aria-label="테마" title="테마" onClick={() => setThemeOpen(true)}>
             <Icon name="palette" size={22} />
+          </button>
+          {/* 화면 밝기 바로 바꾸기 (v0.76): 지금 보이는 밝기의 반대로 (기기 설정 따라는 테마 창에서) */}
+          <button
+            className="icon-btn mode-toggle"
+            aria-label={shown === "dark" ? "밝게 보기" : "어둡게 보기"}
+            title={shown === "dark" ? "밝게 보기" : "어둡게 보기"}
+            onClick={() => setColorMode(shown === "dark" ? "light" : "dark")}
+          >
+            {shown === "dark" ? <Sun size={21} /> : <Moon size={21} />}
           </button>
           {headerExtra}
         </div>
