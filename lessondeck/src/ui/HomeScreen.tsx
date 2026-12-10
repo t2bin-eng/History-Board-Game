@@ -987,6 +987,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         <NameDialog
           title={here ? `‘${here.name}’ 안에 새 폴더` : "새 폴더"}
           initial={uniqueName(view, folderId, "새 폴더")}
+          selectAll
           submitLabel="만들기"
           color={{}}
           onClose={() => setDialog(null)}

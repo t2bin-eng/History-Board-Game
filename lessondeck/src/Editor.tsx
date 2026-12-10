@@ -156,6 +156,7 @@ import { josa } from "./lib/josa";
 import { art } from "./ui/art";
 import { useTheme } from "./lib/theme";
 import { ThemeDialog } from "./ui/ThemeDialog";
+import { NameDialog } from "./ui/FolderDialogs";
 import { Icon } from "./ui/Icon";
 import { ShapeEditor } from "./view/ShapeEditor";
 import { SelectionEditor } from "./view/SelectionEditor";
@@ -753,10 +754,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     showToast(removing ? "썸네일을 뺐습니다. 문서 목록에 표지만 보입니다" : `${josa(label, "을", "를")} 문서 목록 썸네일로 골랐습니다. 표지 아래에 반쯤 보입니다`);
   };
 
-  const rename = () => {
-    const title = window.prompt("문서 이름", doc.title)?.trim();
-    if (title && title !== doc.title) setDoc((d) => ({ ...d, title }));
-  };
+  // 이름 바꾸기 (v0.76.1): 앱 안 이름 창에 기존 이름을 넣고 끝에 커서 — 0.76까지의 window.prompt는
+  // 안드로이드 앱(Capacitor)이 기존 이름을 넣어 주지 않아 빈 칸에 처음부터 다시 써야 했다
+  const [renameOpen, setRenameOpen] = useState(false);
+  const rename = () => setRenameOpen(true);
 
   const exportDoc = async () => {
     try {
@@ -3971,6 +3972,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} {...menuGroups()} onClose={() => setMenu(null)} />}
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {renameOpen && (
+        <NameDialog
+          title="문서 이름"
+          initial={doc.title}
+          submitLabel="저장"
+          onClose={() => setRenameOpen(false)}
+          onSubmit={(title) => {
+            setRenameOpen(false);
+            if (title !== doc.title) setDoc((d) => ({ ...d, title }));
+          }}
+        />
+      )}
       {pdfOpen && (
         <PdfExportDialog
           title={doc.title}

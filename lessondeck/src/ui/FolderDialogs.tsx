@@ -47,18 +47,29 @@ interface NameDialogProps {
   submitLabel: string;
   /** 있으면 색 고르기도 보인다 (폴더) */
   color?: { initial?: string };
+  /** 처음 이름을 모두 골라 둔 채 연다 — 새로 만들 때(“새 폴더”를 바로 덮어쓰게). 없으면 기존 이름 끝에 커서 (v0.76.1: 이름 고치기는 이어서 고치게) */
+  selectAll?: boolean;
   onSubmit: (name: string, color?: string) => void;
   onClose: () => void;
 }
 
 /** 새 폴더·폴더 고치기·문서 이름 바꾸기 */
-export function NameDialog({ title, initial, submitLabel, color, onSubmit, onClose }: NameDialogProps) {
+export function NameDialog({ title, initial, submitLabel, color, selectAll, onSubmit, onClose }: NameDialogProps) {
   const [name, setName] = useState(initial);
   const [picked, setPicked] = useState(color?.initial);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    input.current?.focus();
-    input.current?.select();
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    if (selectAll) {
+      el.select();
+      return;
+    }
+    // 이름 고치기: 기존 이름 그대로 두고 끝에 커서 — 한 글자 쳐도 이름이 통째로 지워지지 않게 (긴 이름은 끝이 보이게)
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+    el.scrollLeft = el.scrollWidth;
   }, []);
   const trimmed = name.trim();
   const submit = () => trimmed && onSubmit(trimmed, picked);

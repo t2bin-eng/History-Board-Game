@@ -1,9 +1,11 @@
 import { Headphones, Mic, Pause, Pencil, Play, RotateCcw, RotateCw, Square, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Recording } from "../doc/types";
 import type { RecState } from "../lib/recorder";
 import { clock, epochAt, offsetOf, recordingAt } from "../lib/recordings";
 import { onReplayTap, setReplay } from "../lib/replay";
+import { NameDialog } from "./FolderDialogs";
 
 // 필기와 함께 녹음 (v0.63, SPEC 6장 "녹음"): 녹음하는 동안 화면 위 막대, 녹음 목록·재생 창.
 // 재생하면 그 자리보다 나중에 쓴 필기는 흐리게(필기 따라 보기), 필기를 누르면 그 필기를 쓸 때부터(필기 눌러 듣기).
@@ -56,6 +58,8 @@ export function RecordingsPanel({
   const cur = items.find((i) => i.rec.id === sel) ?? items[items.length - 1] ?? null;
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
+  /** 녹음 이름 고치기 창 (v0.76.1: window.prompt는 안드로이드 앱에서 기존 이름이 비어 나왔다) */
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [pos, setPos] = useState(0);
   const [rate, setRate] = useState(1);
   const [follow, setFollow] = useState(true);
@@ -163,10 +167,7 @@ export function RecordingsPanel({
           type="button"
           className="pp-icon"
           aria-label="녹음 이름 바꾸기"
-          onClick={() => {
-            const t = window.prompt("녹음 이름", cur.rec.title)?.trim();
-            if (t && t !== cur.rec.title) onRename(cur.rec.id, t);
-          }}
+          onClick={() => setRenaming({ id: cur.rec.id, title: cur.rec.title })}
         >
           <Pencil size={16} />
         </button>
@@ -269,6 +270,21 @@ export function RecordingsPanel({
           <input type="checkbox" checked={listen} onChange={(e) => setListen(e.target.checked)} /> 필기 눌러 듣기 <small>(누르면 그 필기를 쓸 때부터)</small>
         </label>
       </div>
+      {/* 녹음 창은 transform으로 가운데 맞춰 있어, 그 안의 fixed 창은 화면을 덮지 못한다 → body에 */}
+      {renaming &&
+        createPortal(
+          <NameDialog
+            title="녹음 이름"
+            initial={renaming.title}
+            submitLabel="저장"
+            onClose={() => setRenaming(null)}
+            onSubmit={(t) => {
+              setRenaming(null);
+              if (t !== renaming.title) onRename(renaming.id, t);
+            }}
+          />,
+          document.body,
+        )}
     </section>
   );
 }
