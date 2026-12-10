@@ -6763,6 +6763,100 @@ button.version-btn {
   }
 }
 
+/* ── 홈 구획 (v0.75): 새로 만들기 · 최근 작업 · 내 문서를 각자 판 위에 ──
+   흰 바탕에 메뉴·문서가 떠 있던 것을, 머리줄이 있는 판으로 나눈다 (최근 작업 판과 같은 테두리·모서리·그림자) */
+.home-top {
+  margin-bottom: 22px;
+}
+
+.home-panel {
+  min-width: 0;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+/* 판 머리줄: 최근 작업 머리와 같은 글씨 */
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 새로 만들기: 흰 카드가 떠 보이게 아래로 옅게 물든 판 */
+.home-new {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--panel-tint) 100%);
+  overflow: hidden;
+}
+
+.home-new .home-actions {
+  margin: 8px 0 0;
+}
+
+/* 새 문서가 들어갈 폴더 (폴더 안에서만): 머리줄 오른쪽 */
+.panel-head .home-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-head .home-target svg {
+  flex: none;
+}
+
+/* 내 문서 (휴지통도): 판 + 경로·도구 머리줄 */
+.home-docs {
+  padding: 0 20px 22px;
+  border: 1px solid var(--divider);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.home-docs > .home-bar {
+  margin: 0 -20px 18px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 20px 20px 0 0;
+  background: var(--panel-tint);
+}
+
+@media (max-width: 640px) {
+  .home-new {
+    padding: 12px;
+  }
+
+  .home-docs {
+    padding: 0 12px 16px;
+  }
+
+  .home-docs > .home-bar {
+    margin: 0 -12px 14px;
+    padding: 10px 12px;
+  }
+}
+
 /* 3D 회전 메뉴: transform·opacity만 움직인다 (사양을 덜 타게) */
 .car {
   display: flex;

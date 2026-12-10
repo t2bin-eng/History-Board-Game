@@ -16,6 +16,7 @@ import {
   CircleCheck,
   EllipsisVertical,
   FileDown,
+  FilePlus,
   FileText,
   Layers,
   FolderInput,
@@ -663,24 +664,29 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           <small>{todayLabel()}</small>
           <h1>오늘은 어떤 수업을 펼쳐 볼까요?</h1>
         </div>
-        {/* 새 문서 메뉴(3D 회전 · 카드, v0.59) + 오른쪽 빈 곳에 최근 작업 */}
+        {/* 새 문서 메뉴(3D 회전 · 카드, v0.59) + 오른쪽 빈 곳에 최근 작업 — v0.75: 둘 다 제 판 위에 (구획) */}
         <div className="home-top">
-          {menuStyle === "carousel" ? (
-            <ActionCarousel items={newDocItems} />
-          ) : (
-            <section className="home-actions" aria-label="새 문서">
-              {newDocItems.map((it) => (
-                <ActionCard key={it.id} artUrl={it.art} paper={it.paper} title={it.title} desc={it.desc} onClick={it.onSelect} />
-              ))}
-            </section>
-          )}
+          <section className="home-panel home-new" aria-label="새 문서">
+            <header className="panel-head">
+              <FilePlus size={16} /> 새로 만들기
+              {here && !searching && (
+                <span className="home-target" title={`새 문서는 ‘${here.name}’ 폴더에 만듭니다`}>
+                  <FolderIcon color={here.color} size={15} /> ‘{here.name}’ 폴더에 만듭니다
+                </span>
+              )}
+            </header>
+            {menuStyle === "carousel" ? (
+              <ActionCarousel items={newDocItems} />
+            ) : (
+              <div className="home-actions">
+                {newDocItems.map((it) => (
+                  <ActionCard key={it.id} artUrl={it.art} paper={it.paper} title={it.title} desc={it.desc} onClick={it.onSelect} />
+                ))}
+              </div>
+            )}
+          </section>
           <RecentDocs docs={docs} view={view} onOpen={onOpen} onGo={go} badgeOf={badgeOf} onTimetable={(slot) => setDialog({ type: "timetable", slot })} />
         </div>
-        {here && !searching && (
-          <p className="home-target">
-            <FolderIcon color={here.color} size={16} /> 새 문서는 ‘{here.name}’ 폴더에 만듭니다
-          </p>
-        )}
 
         {trashView ? (
           <TrashSection
@@ -841,7 +847,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                 : tagFilter
                 ? `#${tagFilter} 태그를 단 문서가 없습니다.`
                 : folderId
-                  ? "이 폴더는 비어 있습니다. 위의 카드로 새 문서를 만들거나, 다른 문서를 길게 눌러 이 폴더로 끌어 오거나, 문서 메뉴(⋮)의 ‘옮기기’를 쓰세요."
+                  ? "이 폴더는 비어 있습니다. 위 ‘새로 만들기’에서 새 문서를 만들거나, 다른 문서를 길게 눌러 이 폴더로 끌어 오거나, 문서 메뉴(⋮)의 ‘옮기기’를 쓰세요."
                   : "아직 문서가 없습니다. 위에서 PDF로 새 수업을 만들거나, 구글 드라이브를 연결해 다른 기기의 문서를 받아 오세요."}
               </p>
             </div>
