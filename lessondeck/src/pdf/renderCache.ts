@@ -43,6 +43,7 @@ export function renderPage(doc: PDFDocumentProxy, key: string, pageIndex: number
     canvas.width = Math.floor(viewport.width);
     canvas.height = Math.floor(viewport.height);
     canvas.className = "pdf-canvas";
+    canvas.dataset.key = key;
     await page.render({ canvas, viewport }).promise;
     // 그리는 동안 캐시에서 밀려났으면 보관하지 않는다
     if (entries.has(key)) ready.set(key, canvas);
@@ -63,6 +64,21 @@ function evict(key: string) {
     canvas.width = 0;
     canvas.height = 0;
   }
+}
+
+/** 캐시가 들고 있는 그림인지 (그런 것은 다시 붙일 수 있으니 비우지 않는다) */
+export function isCachedCanvas(canvas: HTMLCanvasElement): boolean {
+  const key = canvas.dataset.key;
+  return !!key && ready.get(key) === canvas;
+}
+
+/**
+ * 이 쪽의 다른 배율 그림을 캐시에서 버린다 (v0.76.2): 확대할 때마다 배율별 큰 그림(쪽마다 많게는 1200만 픽셀)이
+ * 캐시에 쌓여 그래픽 메모리를 잡고 있었다. 화면에 붙어 있지 않은 것은 바로 비운다
+ */
+export function releaseOtherWidths(assetId: string, pageIndex: number, keep: string) {
+  const prefix = `${assetId}:${pageIndex}:`;
+  for (const key of [...entries.keys()]) if (key !== keep && key.startsWith(prefix)) evict(key);
 }
 
 export function clearRenderCache() {

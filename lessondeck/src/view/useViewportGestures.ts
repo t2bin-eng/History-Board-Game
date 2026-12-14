@@ -5,7 +5,7 @@ import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from ".
 import { liftFollows, PALM_SCROLL_LOCK_PX } from "../lib/palmWatch";
 import { clampView, identity, zoomAt, type Size, type View } from "./viewport";
 import { usePinnedScroll } from "./usePinnedScroll";
-import { setViewZoom, viewMoved } from "./viewMotion";
+import { holdViewSettle, setViewZoom, viewMoved } from "./viewMotion";
 
 interface Options {
   areaRef: RefObject<HTMLElement | null>;
@@ -21,6 +21,8 @@ interface Options {
   onSwipe: (delta: 1 | -1) => void;
   /** 확대·이동이 끝났을 때 최종 배율 (선명하게 다시 그리기용) */
   onZoomEnd: (z: number) => void;
+  /** 손가락이 닿을 때: 기다리던 다시 그리기를 미룬다 (v0.76.2). 미뤘으면 true — 손을 떼면 onZoomEnd를 다시 부른다 */
+  deferZoomRender?: () => boolean;
 }
 
 type Mode = "idle" | "draw" | "swipe" | "pan" | "pinch";
@@ -95,6 +97,8 @@ export function useViewportGestures(opts: Options) {
     let gestureView = identity;
     /** 이 손이 화면을 크게 옮김 = 손가락 (v0.71.3: 그 뒤로는 접촉이 커져도 멈칫하지 않음) */
     let scrolled = false;
+    /** 이 손이 닿으며 앞 확대의 다시 그리기를 미뤘다 (v0.76.2) */
+    let deferred = false;
 
     const local = (e: PointerEvent): Pt => ({ x: e.clientX - areaRect.left, y: e.clientY - areaRect.top });
     const two = () => [...pointers.values()].slice(0, 2);
@@ -105,6 +109,8 @@ export function useViewportGestures(opts: Options) {
       const [a, b] = two();
       pinch = { d: dist(a, b), m: mid(a, b), view: view.current };
       mode = "pinch";
+      // 손가락을 다 뗄 때까지 화면 멈춤을 알리지 않는다 (v0.76.2: 잠깐 멈춰도 지난 배율로 선명한 창을 다시 만들지 않게)
+      holdViewSettle(true);
     };
 
     const startSingle = (p: Pt) => {
@@ -115,7 +121,9 @@ export function useViewportGestures(opts: Options) {
     const endGesture = () => {
       mode = "idle";
       held = false;
-      if (view.current.z !== zoomAtStart) optsRef.current.onZoomEnd(view.current.z);
+      if (view.current.z !== zoomAtStart || deferred) optsRef.current.onZoomEnd(view.current.z);
+      deferred = false;
+      holdViewSettle(false);
     };
 
     /** 손바닥이었던 손: 그 손이 움직인 화면을 닿기 전으로 */
@@ -160,6 +168,7 @@ export function useViewportGestures(opts: Options) {
         gestureView = view.current;
         held = false;
         scrolled = false;
+        deferred = optsRef.current.deferZoomRender?.() ?? false;
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -285,6 +294,7 @@ export function useViewportGestures(opts: Options) {
     area.addEventListener("pointercancel", cancel);
     return () => {
       offPalm();
+      holdViewSettle(false);
       area.removeEventListener("pointerdown", onDown);
       area.removeEventListener("pointermove", onMove);
       area.removeEventListener("pointerup", up);

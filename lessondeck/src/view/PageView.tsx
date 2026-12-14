@@ -1,6 +1,7 @@
 import { Spotlight } from "./Spotlight";
 import { MousePointer2, PenLine } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { isMadeForEmbedding } from "../doc/embed";
 import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
 import { stepVisible, visiblePosition } from "../doc/pages";
@@ -13,6 +14,7 @@ import type { StabilizeLevel } from "../ink/smoothing";
 import { PdfPageView } from "../pdf/PdfPageView";
 import { PageNav } from "./PageNav";
 import { useViewportGestures } from "./useViewportGestures";
+import { setZoomPending, zoomRendered } from "./viewMotion";
 import { usePenNear } from "../lib/penNear";
 import { shiftedView } from "../ink/shift";
 import { useWebScroll, type WebScroll } from "./webScroll";
@@ -156,10 +158,31 @@ export function PageView(props: Props) {
 
   const onZoomEnd = useCallback((z: number) => {
     clearTimeout(zoomTimer.current);
+    zoomTimer.current = undefined;
     // 원래 크기로 돌아가면(페이지 전환 포함) 바로, 확대는 연달아 할 때마다 다시 그리지 않도록 잠깐 기다린다
-    if (z <= 1.01) setRenderZoom(1);
-    else zoomTimer.current = setTimeout(() => setRenderZoom(Math.round(z * 4) / 4), 250);
+    if (z <= 1.01) {
+      setRenderZoom(1);
+      setZoomPending(false);
+      return;
+    }
+    // 기다리는 동안은 화면 멈춤 알림을 미루고 바뀐 배율로 그린 바로 뒤에 한 번 (v0.76.2, 이어 보기와 같게)
+    setZoomPending(true);
+    zoomTimer.current = setTimeout(() => {
+      zoomTimer.current = undefined;
+      flushSync(() => setRenderZoom(Math.round(z * 4) / 4));
+      zoomRendered();
+    }, 250);
   }, []);
+  /** 손가락이 다시 닿으면 기다리던 다시 그리기를 미룬다 (v0.76.2) — 손을 뗄 때 onZoomEnd가 다시 부른다 */
+  const deferZoomRender = useCallback((): boolean => {
+    if (zoomTimer.current === undefined) return false;
+    clearTimeout(zoomTimer.current);
+    zoomTimer.current = undefined;
+    setZoomPending(false);
+    return true;
+  }, []);
+  // 기다리는 중에 화면이 닫히면 멈춤 알림을 더 미루지 않는다
+  useEffect(() => () => void deferZoomRender(), [deferZoomRender]);
 
   const { onNavigate } = props;
   const { externalPinch } = useViewportGestures({
@@ -173,6 +196,7 @@ export function PageView(props: Props) {
     swipe: !web,
     onSwipe: onNavigate,
     onZoomEnd,
+    deferZoomRender,
   });
 
   // HTML 페이지 웹앱 위의 두 손가락 → 페이지 확대·축소 (v0.38: 액자 안 터치라 안내 스크립트가 알려 준다)

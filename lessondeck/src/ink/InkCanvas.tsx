@@ -1,6 +1,6 @@
 import { cssToken } from "../lib/theme";
 import { onViewSettled } from "../view/viewMotion";
-import { contains, SHARP_MIN_GAIN, sharpWindow, type SharpWindow } from "../view/sharpWindow";
+import { contains, SHARP_MIN_GAIN, sharpWindow, type Rect, type SharpWindow } from "../view/sharpWindow";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { debugStats, pushLog, recordPointer, recordRender } from "../lib/debugStore";
 import { activeTouchCount, isSideButtonDown, onPalm, onSideButtonChange, palmActive, penRecentlyActive, penStrokeErasing, penTouching, pointerKind, type PointerKind } from "../lib/inputState";
@@ -210,8 +210,8 @@ export function InkCanvas(props: Props) {
   const winRef = useRef<SharpWindow | null>(null);
   /** 지금 획을 긋는 중인지 (긋는 동안에는 창을 옮기지 않는다) */
   const busyRef = useRef<() => boolean>(() => false);
-  /** 선명한 창을 다시 잡기 (화면 이동이 멈췄을 때·확대 배율이 바뀌었을 때). force면 지금 창 안이어도 다시 */
-  const updateWindowRef = useRef<(force: boolean) => void>(() => {});
+  /** 선명한 창을 다시 잡기 (화면 이동이 멈췄을 때·확대 배율이 바뀌었을 때). force면 지금 창 안이어도 다시. 층을 다 다시 그렸으면 true */
+  const updateWindowRef = useRef<(force: boolean) => boolean>(() => false);
   const propsRef = useRef(props);
   propsRef.current = props;
   const renderedRef = useRef<Stroke[]>([]);
@@ -249,21 +249,20 @@ export function InkCanvas(props: Props) {
       }
       sizeRef.current = { width: page.width, height: page.height, zoom, scale: w / Math.max(1, page.width) };
     }
-    if (resized || !sameStrokes(strokes, renderedRef.current)) {
-      renderedRef.current = strokes;
-      redraw(ls, strokes, page);
-    }
-    // 확대 배율·페이지 크기가 바뀌면 선명한 창도 다시 (v0.50)
-    if (resized) updateWindowRef.current(true);
+    const changed = !sameStrokes(strokes, renderedRef.current);
+    renderedRef.current = strokes;
+    // 확대 배율·페이지 크기가 바뀌면 선명한 창도 다시 (v0.50) — 창을 다시 잡았으면 거기서 층을 다 그렸다 (v0.76.2: 두 번 그리지 않게)
+    const drawn = resized && updateWindowRef.current(true);
+    if (!drawn && (resized || changed)) redraw(ls, strokes, page);
     showHighlights(ls);
   }, [props.page, props.strokes, props.zoom]);
 
   // 선명한 창 (v0.50, SPEC 6장 "확대한 필기"): 페이지 전체 캔버스는 픽셀 수 상한(MAX_INK_PIXELS) 때문에 크게 확대하면 흐려진다.
   // 확대 배율이 그 상한을 넘으면, 보이는 자리(+ 여유)만 실제 배율로 그리는 캔버스를 위에 두고 아래 전체 캔버스는 그 자리를 가린다.
   useEffect(() => {
-    const update = (force: boolean) => {
+    const update = (force: boolean): boolean => {
       const root = rootRef.current;
-      if (!root) return;
+      if (!root) return false;
       const ls = layers();
       const { page, zoom } = propsRef.current;
       const want = Math.min(window.devicePixelRatio || 1, 2.5) * (zoom || 1);
@@ -271,24 +270,25 @@ export function InkCanvas(props: Props) {
       const next = want > far * SHARP_MIN_GAIN ? sharpWindow(root, page, want, MAX_SHARP_PIXELS) : null;
       const cur = winRef.current;
       if (!next) {
-        if (cur) {
-          winRef.current = null;
-          applyWindow(ls, null, page);
-          redrawSharp(ls, renderedRef.current, page);
-        }
-        return;
+        if (!cur) return false;
+        winRef.current = null;
+        applyWindow(ls, null);
+        // 아래 전체 층에 비워 둔 창 자리도 다시 채운다 (v0.76.2)
+        redraw(ls, renderedRef.current, page);
+        return true;
       }
       // 긋는 중에는 옮기지 않는다. 보이는 자리가 아직 지금 창 안이고 배율이 같으면 그대로
-      if (busyRef.current()) return;
-      if (!force && cur && Math.abs(cur.s - next.s) < 1e-6 && contains(cur, next.visible)) return;
+      if (busyRef.current()) return false;
+      if (!force && cur && Math.abs(cur.s - next.s) < 1e-6 && contains(cur, next.visible)) return false;
       winRef.current = next;
-      applyWindow(ls, next, page);
-      redrawSharp(ls, renderedRef.current, page);
-      showHighlights(ls);
+      applyWindow(ls, next);
+      // 창 자리를 비운 아래 전체 층과 선명한 창을 함께 (v0.76.2)
+      redraw(ls, renderedRef.current, page);
+      return true;
     };
     updateWindowRef.current = update;
     update(true);
-    return onViewSettled(() => update(false));
+    return onViewSettled(() => void update(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1253,7 +1253,11 @@ export function InkCanvas(props: Props) {
         for (const target of winRef.current ? [hl ? ls.hl : ls.base, hl ? ls.sharp.hl : ls.sharp.base] : [hl ? ls.hl : ls.base]) {
           const ctx = target.getContext("2d")!;
           setT(ctx, target);
+          // 아래 전체 층은 선명한 창 자리를 비워 둔다 (v0.76.2)
+          ctx.save();
+          clipHole(ctx, target);
           fillStroke(ctx, stroke, page(), true);
+          ctx.restore();
           painted.add(target);
         }
         showHighlights(ls);
@@ -1465,8 +1469,8 @@ function setT(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
 /** 선명한 창 한 장의 픽셀 수 상한 (보이는 자리 + 여유) */
 const MAX_SHARP_PIXELS = 9_000_000;
 
-/** 선명한 창 층들의 크기·자리를 맞추고, 아래 전체 층은 그 자리를 가린다 (창이 없으면 원래대로) */
-function applyWindow(ls: Layers, win: SharpWindow | null, page: PageSize) {
+/** 선명한 창 층들의 크기·자리를 맞추고, 아래 전체 층은 그 자리를 비워 그리게 한다 (창이 없으면 원래대로) */
+function applyWindow(ls: Layers, win: SharpWindow | null) {
   const layers = [ls.sharp.base, ls.sharp.hl, ls.sharp.live, ls.sharp.hlLive];
   for (const c of layers) {
     painted.delete(c);
@@ -1485,12 +1489,26 @@ function applyWindow(ls: Layers, win: SharpWindow | null, page: PageSize) {
     Object.assign(c.style, { display: "block", left: `${win.x}px`, top: `${win.y}px`, width: `${win.w}px`, height: `${win.h}px`, right: "auto", bottom: "auto" });
     geos.set(c, { ox: win.x, oy: win.y, s: w / win.w });
   }
-  // 아래 전체 층(흐린 것)은 창 자리를 비운다: 창 밖은 그대로 보여 옮기는 동안에도 필기가 보인다
-  const hole = win
-    ? `path(evenodd, "M0 0H${page.width}V${page.height}H0Z M${win.x.toFixed(2)} ${win.y.toFixed(2)}h${win.w.toFixed(2)}v${win.h.toFixed(2)}h${(-win.w).toFixed(2)}Z")`
-    : "";
-  ls.base.style.clipPath = hole;
-  ls.hl.style.clipPath = hole;
+  // 아래 전체 층(흐린 것)은 창 자리를 비운다: 창 밖은 그대로 보여 옮기는 동안에도 필기가 보인다.
+  // v0.76.2: CSS clip-path로 가리던 것을 캔버스에 그릴 때 비우는 것으로 — 확대·축소하는 동안 웹뷰가 clip-path 가림판을
+  // 배율마다 다시 만들며 필기가 깜빡일 수 있었다. 창이 바뀌면 부르는 쪽이 아래 층도 다시 그린다 (redraw)
+  for (const c of [ls.base, ls.hl]) {
+    if (win) holes.set(c, { x: win.x, y: win.y, w: win.w, h: win.h });
+    else holes.delete(c);
+  }
+}
+
+/** 아래 전체 층이 비워 둘 선명한 창 자리 (페이지 px) */
+const holes = new WeakMap<HTMLCanvasElement, Rect>();
+
+/** 이 캔버스에 선명한 창 자리가 있으면 그 밖에만 그리게 자른다 (ctx는 페이지 px 변환, save·restore는 부르는 쪽) */
+function clipHole(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
+  const h = holes.get(canvas);
+  if (!h) return;
+  ctx.beginPath();
+  ctx.rect(-1e5, -1e5, 2e5, 2e5);
+  ctx.rect(h.x, h.y, h.w, h.h);
+  ctx.clip("evenodd");
 }
 
 /** 획이 창(페이지 px)에 닿는지 — 점의 테두리 상자 + 굵기 (도형 획은 늘 그린다) */
@@ -1516,6 +1534,8 @@ function paintLayer(canvas: HTMLCanvasElement, strokes: Stroke[], page: PageSize
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   setT(ctx, canvas);
+  ctx.save();
+  clipHole(ctx, canvas);
   let any = false;
   for (const s of strokes) {
     // 선명한 창: 창에 닿지 않는 획은 건너뛴다
@@ -1529,6 +1549,7 @@ function paintLayer(canvas: HTMLCanvasElement, strokes: Stroke[], page: PageSize
     } else fillStroke(ctx, s, page, true);
     any = true;
   }
+  ctx.restore();
   if (any || (strokes.length && !clip)) painted.add(canvas);
   else painted.delete(canvas);
 }

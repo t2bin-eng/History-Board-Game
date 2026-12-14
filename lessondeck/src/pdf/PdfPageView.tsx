@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PageSize } from "../ink/geometry";
 import type { PDFDocumentProxy } from "./pdfjs";
-import { getReady, pageKey, pixelWidthFor, renderPage } from "./renderCache";
+import { getReady, isCachedCanvas, pageKey, pixelWidthFor, releaseOtherWidths, renderPage } from "./renderCache";
 import { contains, SHARP_MIN_GAIN, sharpWindow, type SharpWindow } from "../view/sharpWindow";
-import { onViewSettled } from "../view/viewMotion";
+import { onViewHold, onViewSettled } from "../view/viewMotion";
 
 /** 확대한 PDF의 선명한 창 한 장 픽셀 수 상한 (v0.50) */
 const MAX_PDF_TILE_PIXELS = 9_000_000;
@@ -20,6 +20,12 @@ interface Props {
   onRendered?: (ms: number) => void;
 }
 
+/** 캔버스 메모리를 바로 돌려준다 (떼어 낸 큰 캔버스가 가비지 수집 때까지 그래픽 메모리를 잡고 있지 않게) */
+function freeCanvas(c: HTMLCanvasElement) {
+  c.width = 0;
+  c.height = 0;
+}
+
 // 캐시에서 꺼낸 캔버스를 그대로 붙인다 (복사 없음)
 export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onRendered }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -30,21 +36,30 @@ export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onR
     const host = hostRef.current!;
     if (!pixelWidth) return;
     const shown = host.firstElementChild as HTMLCanvasElement | null;
+    /** 그림을 바꿔 붙이고, 떼어 낸 그림은 캐시에 없으면 메모리를 돌려준다 (v0.76.2) */
+    const show = (canvas: HTMLCanvasElement | null) => {
+      const old = host.firstElementChild as HTMLCanvasElement | null;
+      if (canvas) host.replaceChildren(canvas);
+      else host.replaceChildren();
+      if (old && old !== canvas && !isCachedCanvas(old)) freeCanvas(old);
+      // 이 쪽의 다른 배율 그림은 버린다 (확대할 때마다 쌓인 큰 그림이 그래픽 메모리를 잡지 않게)
+      if (canvas) releaseOtherWidths(assetId, pageIndex, key);
+    };
     const readyCanvas = getReady(key);
     if (readyCanvas) {
       readyCanvas.dataset.page = `${assetId}:${pageIndex}`;
-      if (shown !== readyCanvas) host.replaceChildren(readyCanvas);
+      if (shown !== readyCanvas) show(readyCanvas);
       return;
     }
     // 같은 쪽을 더 선명하게 다시 그리는 중이면 기존 그림을 유지하고, 다른 쪽이면 비운다
-    if (shown?.dataset.page !== `${assetId}:${pageIndex}`) host.replaceChildren();
+    if (shown && shown.dataset.page !== `${assetId}:${pageIndex}`) show(null);
     let cancelled = false;
     const t0 = performance.now();
     renderPage(doc, key, pageIndex, pixelWidth)
       .then((canvas) => {
         if (cancelled) return;
         canvas.dataset.page = `${assetId}:${pageIndex}`;
-        host.replaceChildren(canvas);
+        show(canvas);
         onRendered?.(performance.now() - t0);
       })
       .catch((err) => {
@@ -54,6 +69,17 @@ export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onR
       cancelled = true;
     };
   }, [doc, assetId, pageIndex, pixelWidth, key, onRendered]);
+
+  // 페이지가 빠지면(이어 보기에서 멀어짐) 캐시에 없는 그림은 메모리를 바로 돌려준다 (v0.76.2)
+  useEffect(() => {
+    const host = hostRef.current!;
+    return () => {
+      for (const c of [...host.children] as HTMLCanvasElement[]) {
+        host.removeChild(c);
+        if (!isCachedCanvas(c)) freeCanvas(c);
+      }
+    };
+  }, []);
 
   // 현재 쪽이 그려진 뒤 앞뒤 쪽을 미리 그린다 (확대 배율 1 기준)
   useEffect(() => {
@@ -69,10 +95,23 @@ export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onR
 
   // 선명한 창 (v0.50, SPEC 6장 "확대한 필기·PDF"): 전체 쪽 그림은 픽셀 수 상한(MAX_PDF_PIXELS)이 있어 크게 확대하면 흐리다.
   // 화면 이동·확대가 멈추면 보이는 자리(+ 여유)만 실제 배율로 그려 위에 덮는다 (다 그릴 때까지는 그전 그림 그대로)
+  // v0.76.2: 확대 배율이 바뀌어도 새 조각을 다 그릴 때까지 지난 조각을 남긴다 — 0.76.1까지는 먼저 지워서 손을 떼면
+  // 선명 → 흐림 → 선명으로 깜빡였다. 지난 조각은 페이지 px 자리에 붙어 있어 배율이 바뀌어도 제자리다. 다른 쪽·크기면 바로 지운다
   const tileHostRef = useRef<HTMLDivElement>(null);
+  const tileOf = useRef("");
   useEffect(() => {
     const tiles = tileHostRef.current;
-    if (!tiles || !pixelWidth) return;
+    if (!tiles) return;
+    const clearTiles = () => {
+      for (const c of [...tiles.children] as HTMLCanvasElement[]) freeCanvas(c);
+      tiles.replaceChildren();
+    };
+    const owner = `${assetId}:${pageIndex}:${size.width}x${size.height}`;
+    if (tileOf.current !== owner) {
+      clearTiles();
+      tileOf.current = owner;
+    }
+    if (!pixelWidth) return;
     let win: SharpWindow | null = null;
     let task: { cancel: () => void } | null = null;
     let disposed = false;
@@ -80,11 +119,7 @@ export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onR
       task?.cancel();
       task = null;
       win = null;
-      for (const c of [...tiles.children] as HTMLCanvasElement[]) {
-        c.width = 0;
-        c.height = 0;
-      }
-      tiles.replaceChildren();
+      clearTiles();
     };
     const update = async (force: boolean) => {
       const host = hostRef.current;
@@ -111,29 +146,44 @@ export function PdfPageView({ doc, assetId, pageIndex, size, zoom, prefetch, onR
         task = job;
         await job.promise;
         if (disposed || win !== next) {
-          canvas.width = 0;
-          canvas.height = 0;
+          freeCanvas(canvas);
           return;
         }
-        for (const c of [...tiles.children] as HTMLCanvasElement[]) {
-          c.width = 0;
-          c.height = 0;
-        }
-        tiles.replaceChildren(canvas);
+        clearTiles();
+        tiles.appendChild(canvas);
       } catch (err) {
         if ((err as Error)?.name !== "RenderingCancelledException") console.error(err);
       }
     };
     void update(true);
     const off = onViewSettled(() => void update(false));
+    // 두 손가락 확대가 시작되면 그리던 조각을 멈춘다 (v0.76.2: 손가락을 따라가는 데 힘을 쓰게). 손을 떼면 멈춤 알림으로 다시
+    const offHold = onViewHold(() => {
+      if (!task) return;
+      task.cancel();
+      task = null;
+      win = null;
+    });
     return () => {
       disposed = true;
       off();
-      drop();
+      offHold();
+      // 배율만 바뀌었으면 지난 조각은 새 조각이 나올 때까지 그대로 (위 tileOf 참고). 그리던 것만 멈춘다
+      task?.cancel();
+      task = null;
     };
     // size는 그릴 때마다 새 객체라 가로·세로 값으로
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, pageIndex, pixelWidth, zoom, size.width, size.height]);
+  }, [doc, assetId, pageIndex, pixelWidth, zoom, size.width, size.height]);
+
+  // 페이지가 빠지면 조각 메모리를 돌려준다
+  useEffect(() => {
+    const tiles = tileHostRef.current!;
+    return () => {
+      for (const c of [...tiles.children] as HTMLCanvasElement[]) freeCanvas(c);
+      tiles.replaceChildren();
+    };
+  }, []);
 
   return (
     <>

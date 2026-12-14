@@ -37,7 +37,7 @@ import {
 } from "./scrollLayout";
 import { useLongPressMenu, type LongPress } from "./useLongPressMenu";
 import { usePinnedScroll } from "./usePinnedScroll";
-import { setViewZoom, viewMoved } from "./viewMotion";
+import { holdViewSettle, renderZoomFor, setViewZoom, setZoomPending, viewMoved, zoomRendered } from "./viewMotion";
 import { useWebScroll, type WebScroll } from "./webScroll";
 import { WebStage } from "./WebStage";
 
@@ -204,13 +204,37 @@ export function ScrollView(props: Props) {
     anim.current = 0;
   }, []);
 
-  /** 확대가 끝나면 그 배율로 선명하게 다시 그린다 (연달아 바꾸면 잠깐 기다림) */
+  /**
+   * 확대가 끝나면 그 배율로 선명하게 다시 그린다 (연달아 바꾸면 잠깐 기다림).
+   * v0.76.2: 기다리는 동안은 화면 멈춤 알림을 미루고(지난 배율로 선명한 창을 한 번 더 그리지 않게), 바뀐 배율로 그린 바로 뒤에 한 번 알린다
+   */
   const zoomSettled = useCallback(() => {
     clearTimeout(zoomTimer.current);
-    const z = view.current.z;
-    if (Math.abs(z - 1) < 0.01) setRenderZoom(1);
-    else zoomTimer.current = setTimeout(() => setRenderZoom(Math.round(view.current.z * 4) / 4), 250);
+    zoomTimer.current = undefined;
+    const z = renderZoomFor(view.current.z);
+    if (z === 1) {
+      setRenderZoom(1);
+      setZoomPending(false);
+      return;
+    }
+    setZoomPending(true);
+    zoomTimer.current = setTimeout(() => {
+      zoomTimer.current = undefined;
+      flushSync(() => setRenderZoom(renderZoomFor(view.current.z)));
+      zoomRendered();
+    }, 250);
   }, []);
+  /** 손가락이 다시 닿으면 기다리던 다시 그리기를 미룬다 (v0.76.2: 연달아 핀치할 때 두 번째 핀치 도중에 큰 캔버스를 다시 만들지 않게) */
+  const deferZoomRender = useCallback(() => {
+    if (zoomTimer.current === undefined) return;
+    clearTimeout(zoomTimer.current);
+    zoomTimer.current = undefined;
+    setZoomPending(false);
+  }, []);
+  // 기다리는 중에 화면이 닫히면 멈춤 알림을 더 미루지 않는다
+  useEffect(() => deferZoomRender, [deferZoomRender]);
+  const renderZoomRef = useRef(renderZoom);
+  renderZoomRef.current = renderZoom;
 
   const animateTo = useCallback(
     /** scroll: 가는 동안 지나는 페이지를 지금 페이지로 따라 바꿀지 (넘기기 바·페이지 바로 갈 때는 아님) */
@@ -343,7 +367,8 @@ export function ScrollView(props: Props) {
       const l = layoutRef.current;
       const c = clampScroll(view.current, l, areaSizeRef.current);
       if (c.y !== view.current.y || c.x !== view.current.x || c.z !== view.current.z) animateTo(c, 220);
-      if (view.current.z !== zoomAtStart) zoomSettled();
+      // 배율이 바뀌었거나, 앞 확대의 다시 그리기를 이 손가락 때문에 미뤘으면 (v0.76.2)
+      if (view.current.z !== zoomAtStart || renderZoomRef.current !== renderZoomFor(view.current.z)) zoomSettled();
     };
 
     const fling = (vx: number, vy: number) => {
@@ -376,6 +401,8 @@ export function ScrollView(props: Props) {
       held = false;
       showPull(0);
       settle();
+      // 두 손가락 확대가 끝남: 이제 화면 멈춤을 알린다 (배율이 바뀌었으면 바뀐 배율로 그린 뒤, v0.76.2)
+      holdViewSettle(false);
     };
 
     /** 손바닥이었던 손 (v0.71.2): 그 손이 움직인 화면을 닿기 전으로 되돌린다 */
@@ -389,6 +416,7 @@ export function ScrollView(props: Props) {
         pushLog(`손바닥: ${why} — 움직인 화면 되돌림`);
         animateTo(g, 160);
       } else settle();
+      holdViewSettle(false);
     };
 
     /** 한 손가락이 p까지 끈 만큼 화면을 옮긴다 */
@@ -434,6 +462,7 @@ export function ScrollView(props: Props) {
         flinging = false;
         gestureView = { ...view.current };
         scrolled = false;
+        deferZoomRender();
       }
       const p = local(e);
       pointers.set(e.pointerId, p);
@@ -452,6 +481,8 @@ export function ScrollView(props: Props) {
         pinch = { d: dist(a, b), m: mid(a, b), view: { ...view.current } };
         mode = "pinch";
         showPull(0);
+        // 손가락을 다 뗄 때까지 화면 멈춤을 알리지 않는다 (v0.76.2: 잠깐 멈춰도 지난 배율로 선명한 창을 다시 만들지 않게)
+        holdViewSettle(true);
       }
     };
 
@@ -619,13 +650,14 @@ export function ScrollView(props: Props) {
     return () => {
       offPalm();
       stopAnim();
+      holdViewSettle(false);
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", cancel);
       el.removeEventListener("wheel", onWheel);
     };
-  }, [setView, animateTo, stopAnim, zoomSettled, takeCurrent]);
+  }, [setView, animateTo, stopAnim, zoomSettled, deferZoomRender, takeCurrent]);
 
   // 조작 중인 HTML 웹앱 안의 두 손가락 (안내 스크립트가 알려 줌): 확대·이동
   useEffect(() => {
