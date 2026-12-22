@@ -204,6 +204,19 @@ export interface Sticker {
   ink?: Stroke[];
 }
 
+/** 자른 고리 (v0.77): 자르기 전 원래 페이지의 0~1 점들, 닫는 점은 적지 않는다 */
+export type CutRing = [number, number][];
+
+/**
+ * 자른 페이지 (v0.77 가위, SPEC 5장 "자른 페이지"): 좌표는 모두 자르기 전 원래 페이지의 0~1.
+ * 보이는 곳 = frame ∩ (keep의 모든 고리 안) − (holes의 모든 고리 안). frame이 이 페이지의 종이 네모다
+ */
+export interface PageCut {
+  frame: { x: number; y: number; w: number; h: number };
+  keep?: CutRing[];
+  holes?: CutRing[];
+}
+
 export type Page = (
   | { id: string; kind: "pdf"; asset: string; pageIndex: number }
   | { id: string; kind: "blank"; background: BlankBackground; aspect: number }
@@ -219,6 +232,8 @@ export type Page = (
   arrows?: BoxArrow[];
   /** 이미지 스티커 */
   stickers?: Sticker[];
+  /** 가위로 자른 모양 (v0.77, pdf·image·blank만) */
+  cut?: PageCut;
 };
 
 /** iframe으로 띄우는 페이지 (화면 비율을 고를 수 있음) */
@@ -248,7 +263,14 @@ export function isInteractivePage(page: Page | undefined): page is InteractivePa
   return isWebPage(page) || page?.kind === "video";
 }
 
+/** 페이지의 가로÷세로. 가위로 자른 페이지(v0.77)는 남은 틀의 비율 */
 export function pageAspect(page: Page, assets: Record<string, Asset>): number {
+  const base = basePageAspect(page, assets);
+  return page.cut ? (base * page.cut.frame.w) / page.cut.frame.h : base;
+}
+
+/** 자르기 전 원래 페이지의 가로÷세로 (옆에 새 빈 페이지를 넣을 때도 이 비율로) */
+export function basePageAspect(page: Page, assets: Record<string, Asset>): number {
   switch (page.kind) {
     case "blank":
       return page.aspect;

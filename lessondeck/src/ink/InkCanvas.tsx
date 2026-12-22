@@ -71,7 +71,7 @@ interface Props {
   /** 도형 보정 "뗄 때마다" (v0.68, 0.67까지 도형 모드 "자동"): 그린 획을 뗄 때 알아본 도형·곡선으로 */
   shapeOnLift?: boolean;
   /** 올가미 (v0.43): 둘러싼 자리(페이지 px). tap이면 거의 움직이지 않고 톡 누른 것 */
-  onLasso?: (poly: [number, number][], tap: boolean) => void;
+  onLasso?: (poly: [number, number][], tap: boolean, scissors: boolean) => void;
 }
 
 interface Gesture {
@@ -82,6 +82,8 @@ interface Gesture {
   mode: "draw" | "erase" | "laser" | "lasso";
   /** 올가미 자리 (페이지 px, mode lasso) */
   lasso: [number, number][] | null;
+  /** 가위 (v0.77): 둘러싼 자리를 자른다 (올가미와 같은 자국) */
+  scissors?: boolean;
   /** 레이저 펜 자국 (mode laser) */
   laser: Laser | null;
   /** 곧게 긋는 형광펜 (v0.33): 댄 곳부터 늘 직선, 뗀 뒤 고르지 않음 */
@@ -674,7 +676,7 @@ export function InkCanvas(props: Props) {
           ? "erase"
           : tool === "laser" || button === "laser"
             ? "laser"
-            : tool === "lasso" || button === "lasso"
+            : tool === "lasso" || tool === "scissors" || button === "lasso"
               ? "lasso"
               : "draw";
       // 그릴 펜: 버튼 형광펜이면 그 형광펜, 아니면 지금 펜 바 펜
@@ -743,6 +745,7 @@ export function InkCanvas(props: Props) {
       if (mode === "lasso") {
         const { x, y } = toPagePx(e, rect);
         gesture.lasso = [[x, y]];
+        gesture.scissors = tool === "scissors" && button !== "lasso";
         drawLasso(gesture.lasso);
         return;
       }
@@ -1100,7 +1103,7 @@ export function InkCanvas(props: Props) {
         const pts = g.lasso!;
         let len = 0;
         for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        propsRef.current.onLasso?.(pts, len * g.scale < LASSO_TAP_PX);
+        propsRef.current.onLasso?.(pts, len * g.scale < LASSO_TAP_PX, !!g.scissors);
         return;
       }
       if (cancelled && g.pointerType === "touch") {

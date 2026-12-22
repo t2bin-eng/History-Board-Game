@@ -172,12 +172,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * 획들에 변환을 쓴다 (페이지 px 기준). from 페이지의 0~1 좌표 → to 페이지의 0~1 좌표 (보통 같은 페이지).
- * 굵기는 넓이 배율의 제곱근만큼, 도형은 다시 만든다.
+ * 굵기는 넓이 배율의 제곱근만큼(maxWidth까지), 도형은 다시 만든다.
  */
-export function transformStrokes(strokes: Stroke[], m: Affine, from: PageSize, to: PageSize = from): Stroke[] {
+export function transformStrokes(strokes: Stroke[], m: Affine, from: PageSize, to: PageSize = from, maxWidth = 200): Stroke[] {
   const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
   return strokes.map((s) => {
-    const width = round2(Math.min(200, Math.max(0.3, (s.width * k * from.width) / to.width)));
+    const width = round2(Math.min(maxWidth, Math.max(0.3, (s.width * k * from.width) / to.width)));
     if (hasShape(s)) return withShape({ ...s, width }, transformShape(s.shape, m, from, to), to);
     const points = s.points.map(([x, y, p]): InkPoint => {
       const [nx, ny] = applyAffine(m, x * from.width, y * from.height);

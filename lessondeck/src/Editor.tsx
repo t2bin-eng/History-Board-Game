@@ -99,6 +99,7 @@ import { insertPages, movePage, movePageTo, pageAfterRemoval, removePage, stepVi
 import {
   A4_PORTRAIT,
   ASPECT_PRESETS,
+  basePageAspect,
   isInteractivePage,
   isWebPage,
   mediaAsset,
@@ -160,6 +161,9 @@ import { NameDialog } from "./ui/FolderDialogs";
 import { Icon } from "./ui/Icon";
 import { ShapeEditor } from "./view/ShapeEditor";
 import { SelectionEditor } from "./view/SelectionEditor";
+import { CutFloat } from "./view/CutFloat";
+import { useScissors } from "./view/useScissors";
+import { canCut, visibleAt } from "./doc/pageCut";
 import { SpaceEditor } from "./view/SpaceEditor";
 import { shiftDown, strokesBelow } from "./ink/spacing";
 import { ScrollView } from "./view/ScrollView";
@@ -942,7 +946,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const addBlank = (index: number, background: BlankBackground) => {
     // 바로 앞(없으면 뒤) 페이지와 같은 비율로 만든다
     const neighbor = doc.pages[index - 1] ?? doc.pages[index];
-    const aspect = neighbor ? pageAspect(neighbor, doc.assets) : A4_PORTRAIT;
+    const aspect = neighbor ? basePageAspect(neighbor, doc.assets) : A4_PORTRAIT;
     addAssetAndPages(null, index, [{ id: newPageId(), kind: "blank", background, aspect }]);
   };
 
@@ -1111,9 +1115,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const id = currentIdRef.current;
     if (id) setInk((b) => applyInk(b, id, action));
   }, []);
-  const onCommit = useCallback((next: Stroke[], how?: "retract") => inkAction({ type: how ?? "commit", strokes: next }), [inkAction]);
   /** 이어 보기 (v0.44): 지금 페이지가 아닌 페이지에도 쓴다 */
-  const onCommitPage = useCallback((pageId: string, next: Stroke[], how?: "retract") => setInk((b) => applyInk(b, pageId, { type: how ?? "commit", strokes: next })), []);
+  const onCommitPage = useCallback((pageId: string, next: Stroke[], how?: "retract") => {
+    // 자른 페이지(v0.77): 종이가 없는 곳에만 쓴 획은 남기지 않는다 (보이지 않는 획이 쌓이지 않게, 실행 취소 기록도 없이)
+    const cut = docRef.current.pages.find((p) => p.id === pageId)?.cut;
+    const last = next[next.length - 1];
+    if (cut && !how && last && next.length === (inkRef.current[pageId]?.present.length ?? 0) + 1 && !last.points.some(([x, y]) => visibleAt(cut, x, y))) {
+      setInk((b) => (b[pageId] ? { ...b, [pageId]: { ...b[pageId], present: [...b[pageId].present] } } : { ...b, [pageId]: { past: [], present: [], future: [] } }));
+      return;
+    }
+    setInk((b) => applyInk(b, pageId, { type: how ?? "commit", strokes: next }));
+  }, []);
+  const onCommit = useCallback((next: Stroke[], how?: "retract") => void (currentIdRef.current && onCommitPage(currentIdRef.current, next, how)), [onCommitPage]);
   const onScrollCurrent = useCallback((pageId: string) => setCurrentId(pageId), []);
 
   /**
@@ -1194,7 +1207,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const enterShapeMode = (kind: ShapeTool) => {
     setPopover(null);
     if (textMode) leaveTextMode();
-    if (tool === "eraser" || tool === "laser" || tool === "lasso") setTool(activePreset.tool);
+    if (tool === "eraser" || tool === "laser" || tool === "lasso" || tool === "scissors") setTool(activePreset.tool);
     if (onInteractive) setWebMode("ink");
     setShapeTool(kind);
     showToast(`${SHAPE_NAMES[kind]}: 펜을 대고 끌어서 그리세요 (톡 누르면 기본 크기)`);
@@ -1271,9 +1284,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setSelDragging(false);
     setSelection({ pageId: currentIdRef.current, ids: picked.map((s) => s.id), frame, refs: picked });
   };
-  const onLasso = (poly: [number, number][], tap: boolean) => {
+  const onLasso = (poly: [number, number][], tap: boolean, scissors: boolean) => {
     const g = pageGeometry();
     if (!g || !g.rect.width) return;
+    if (scissors) {
+      if (!tap) cutter.start(poly, g);
+      return;
+    }
     const shown = shownStrokes(strokesRef.current);
     let ids: string[];
     if (tap) {
@@ -1458,6 +1475,56 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     showToast("올가미: 고를 필기를 펜으로 둘러싸세요 (톡 누르면 그 획 하나)");
   };
 
+  // ── 가위 (v0.77, SPEC 6장 "가위") ──────────────────────
+  const cutter = useScissors({
+    docRef,
+    inkRef,
+    currentIdRef,
+    setDoc,
+    setInk,
+    setCurrentId,
+    storeAsset,
+    putClip,
+    onPasted: (id) => selectSticker(id),
+    onBeforeCut: () => {
+      setSelectedBox(null);
+      setEditingBox(null);
+      setSelectedSticker(null);
+      setCropping(false);
+      setSelectedShape(null);
+      setSelection(null);
+      setSpacer(null);
+      setConnectFrom(null);
+      setSelectedArrow(null);
+    },
+  });
+  const scissorsOn = tool === "scissors" && !textMode && !shapeTool && !reading && !lecture;
+  /** 가위 도구 켜고 끄기 (다시 누르면 쓰던 펜으로) */
+  const toggleScissors = () => {
+    if (tool === "scissors" && !textMode && !shapeTool) {
+      selectPreset(activePresetId);
+      return;
+    }
+    if (!canCut(currentPage)) {
+      showToast("웹앱·동영상 페이지는 자를 수 없습니다 (PDF·그림·빈 페이지만)");
+      return;
+    }
+    setShapeTool(null);
+    leaveTextMode();
+    setTool("scissors");
+    setPopover(null);
+    showToast("가위: 자를 곳을 펜으로 둘러싸세요. 떠오른 조각을 끌어 옮기거나 아래 단추를 누르세요");
+  };
+  /** 실행 취소: 필기를 다 되돌렸으면 자르기를 되돌린다 */
+  const canUndo = !!pageInk?.past.length || cutter.canUndo(currentPage?.id);
+  const undo = () => {
+    const id = currentIdRef.current;
+    if (inkRef.current[id]?.past.length) inkAction({ type: "undo" });
+    else cutter.undo(id);
+  };
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+
   // S펜 사이드 버튼을 누르는 동안 툴바의 지우개를 켠다
   useEffect(() => onSideButtonChange(setSideDown), []);
   // 펜 모드 (오픈소스 화이트보드 Excalidraw·tldraw와 같은 방식): 손가락 필기를 켜 둔 채 S펜을 쓰면 손가락 필기를 끈다.
@@ -1489,8 +1556,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setSelectedShape(null);
     setSelection(null);
     setSpacer(null);
-    // 올가미는 강의 중에 쓰지 않으므로 쓰던 펜으로
-    setTool((t) => (t === "lasso" ? presetToolRef.current : t));
+    // 올가미·가위는 강의 중에 쓰지 않으므로 쓰던 펜으로
+    setTool((t) => (t === "lasso" || t === "scissors" ? presetToolRef.current : t));
     detours.current = [];
     setSeenViaLink([]);
     setRevealed(new Set());
@@ -2112,7 +2179,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const blankPage = (index: number): Extract<Page, { kind: "blank" }> => {
     const { pages, assets } = docRef.current;
     const neighbor = pages[index - 1] ?? pages[index];
-    return { id: newPageId(), kind: "blank", background: "plain", aspect: neighbor ? pageAspect(neighbor, assets) : A4_PORTRAIT };
+    return { id: newPageId(), kind: "blank", background: "plain", aspect: neighbor ? basePageAspect(neighbor, assets) : A4_PORTRAIT };
   };
 
   /** 다른 앱의 글로 새 페이지: 유튜브·웹 주소 하나면 그 페이지, 아니면 빈 페이지 위 글상자 */
@@ -2168,7 +2235,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 메뉴 이름: 무엇을 붙일지 (기기 클립보드는 읽기 전에는 모르므로 "복사한 그림·링크·글") */
   /** 메뉴 이름은 짧게 (무엇을 붙일지는 붙이고 나서 보인다). 페이지 안에서 복사한 페이지는 지금 페이지 뒤에 */
   // ── 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서"): 펜 바의 지금 펜·지우개 그대로, 굵기는 페이지에서 보이던 만큼 ──
-  const popupInkTool = tool !== "lasso" && !reading;
+  const popupInkTool = tool !== "lasso" && tool !== "scissors" && !reading;
   const popupInk: PopupInk = {
     pen: popupInkTool,
     finger: popupInkTool && fingerDraw,
@@ -2538,8 +2605,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               label: "실행 취소",
               icon: <Undo2 size={18} />,
               hint: "Ctrl+Z",
-              disabled: !pageInk?.past.length,
-              onSelect: () => inkAction({ type: "undo" }),
+              disabled: !canUndo,
+              onSelect: undo,
             },
             {
               label: "다시 실행",
@@ -2580,6 +2647,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               icon: <BookImage size={18} />,
               onSelect: () => void chooseThumb(currentPage.id),
             },
+            currentPage?.cut && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
             currentPage && { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
             isWebPage(currentPage) && { label: "새로고침", icon: <RotateCw size={18} />, onSelect: reloadWebPage },
           ],
@@ -2969,7 +3037,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (readingRef.current && (mod || e.key === "Delete" || e.key === "Backspace")) return;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        inkAction({ type: e.shiftKey ? "redo" : "undo" });
+        if (e.shiftKey) inkAction({ type: "redo" });
+        else undoRef.current();
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
         inkAction({ type: "redo" });
@@ -3338,7 +3407,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             lecture && (
               <>
                 <span className="page-nav-sep" />
-                <button aria-label="실행 취소" disabled={!pageInk?.past.length} onClick={() => inkAction({ type: "undo" })}>
+                <button aria-label="실행 취소" disabled={!canUndo} onClick={undo}>
                   <Undo2 size={20} />
                 </button>
                 <button
@@ -3421,7 +3490,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           {paletteOpen && !reading && (
             <PenPalette
               presets={presets}
-              activeId={erasing || textMode || tool === "laser" || tool === "lasso" ? null : activePresetId}
+              activeId={erasing || textMode || tool === "laser" || tool === "lasso" || tool === "scissors" ? null : activePresetId}
               onSelect={selectPreset}
               onOpenSettings={openPresetSettings}
               laserActive={tool === "laser" && !textMode}
@@ -3433,6 +3502,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setPopover(null);
                 showToast("펜 바를 감췄습니다", { label: "다시 보이기", run: () => setPaletteOpen(true) });
               }}
+            />
+          )}
+
+          {cutter.piece && (
+            <CutFloat
+              key={cutter.piece.id}
+              start={cutter.piece.start}
+              ring={cutter.piece.outline}
+              url={cutter.piece.url}
+              canSplit={!aiMode}
+              closing={!scissorsOn}
+              onAction={(action, at, select) => void cutter.act(action, at, select)}
             />
           )}
 
@@ -3592,7 +3673,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         </nav>
       ) : (
       <nav className="toolrow" aria-label="필기 도구">
-        <IconButton label="실행 취소" disabled={!pageInk?.past.length} onClick={() => inkAction({ type: "undo" })}>
+        <IconButton label="실행 취소" disabled={!canUndo} onClick={undo}>
           <Icon name="undo" />
         </IconButton>
         <IconButton label="다시 실행" disabled={!pageInk?.future.length} onClick={() => inkAction({ type: "redo" })}>
@@ -3617,6 +3698,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         </IconButton>
         <IconButton label="올가미" active={tool === "lasso" && !textMode && !shapeTool} disabled={!currentPage} onClick={toggleLasso}>
           <Lasso size={23} />
+        </IconButton>
+        <IconButton label="가위 (잘라서 옮기기)" active={scissorsOn} disabled={!currentPage} onClick={toggleScissors}>
+          <Scissors size={22} />
         </IconButton>
         <IconButton
           label="텍스트 상자"

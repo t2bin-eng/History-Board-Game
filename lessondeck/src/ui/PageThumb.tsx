@@ -1,5 +1,5 @@
 import { FileCode2, Film, Globe, Play } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../doc/media";
 import { htmlAsset, mediaAsset, pageAspect, pdfAsset, VIRTUAL_SCREEN, type DocState, type Page } from "../doc/types";
 import { stickersOf } from "../doc/stickers";
@@ -9,6 +9,7 @@ import { youtubeThumbUrl } from "../doc/youtube";
 import { thumbnailFor } from "../pdf/thumbnails";
 import { usePreview } from "../lib/framePreviews";
 import { paintBoxes } from "../view/boxPaint";
+import { cutMaskUrl } from "../view/CutCover";
 import { paintStickers } from "../view/stickerPaint";
 import { loadBoxFonts } from "../view/textMeasure";
 import { boxesOf } from "../doc/boxes";
@@ -59,7 +60,7 @@ export const PageThumb = memo(function PageThumb({ page, doc, strokes, width, li
     const asset = pdfAsset(doc.assets, page.asset);
     if (!asset) return;
     let cancelled = false;
-    thumbnailFor(asset.doc, asset.id, page.pageIndex)
+    thumbnailFor(asset.doc, asset.id, page.pageIndex, page.cut?.frame)
       .then((url) => !cancelled && setSrc(url))
       .catch(() => undefined);
     return () => {
@@ -107,16 +108,26 @@ export const PageThumb = memo(function PageThumb({ page, doc, strokes, width, li
     };
   }, [visible, strokes, width, height, page, doc.pages, doc.hidden, doc.assets]);
 
+  // 가위로 자른 페이지 (v0.77): 바탕은 자르기 전 크기로 놓고, 자른 모양만 남긴다 (움직이지 않는 그림이라 CSS 마스크로)
+  const f = page.cut?.frame;
+  const full = f ? { width: width / f.w, height: height / f.h } : { width, height };
+  const place = f ? ({ left: -f.x * full.width, top: -f.y * full.height, right: "auto", bottom: "auto", ...full } as const) : undefined;
+  const mask = useMemo(() => (page.cut ? cutMaskUrl(page.cut, { width, height }) : undefined), [page.cut, width, height]);
   // 템플릿 무늬 (v0.45)
   const tpl =
     page.kind === "blank"
-      ? templateUrl(page.background, Math.round((width / Math.max(1, height)) * 1000) / 1000, { stroke: Math.max(1, 250 / Math.max(1, width)), spacing: 1 })
+      ? templateUrl(page.background, Math.round((full.width / Math.max(1, full.height)) * 1000) / 1000, { stroke: Math.max(1, 250 / Math.max(1, full.width)), spacing: 1 })
       : null;
   return (
-    <div ref={hostRef} className="thumb-page" style={{ width, height, backgroundImage: tpl ? `url("${tpl}")` : undefined }}>
+    <div
+      ref={hostRef}
+      className={`thumb-page${page.cut ? " cut" : ""}`}
+      style={{ width, height, backgroundImage: tpl && !f ? `url("${tpl}")` : undefined, ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : {}) }}
+    >
+      {tpl && f && <img src={tpl} alt="" draggable={false} style={place} />}
       {src && <img src={src} alt="" draggable={false} />}
       {page.kind === "image" && mediaAsset(doc.assets, page.asset) && (
-        <img src={mediaAsset(doc.assets, page.asset)!.url} alt="" draggable={false} decoding="async" />
+        <img src={mediaAsset(doc.assets, page.asset)!.url} alt="" draggable={false} decoding="async" style={place} />
       )}
       {page.kind === "video" && <VideoThumb page={page} doc={doc} />}
       {page.kind === "html" && <HtmlThumb page={page} doc={doc} width={width} run={live && inView} />}

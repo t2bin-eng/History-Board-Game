@@ -1,6 +1,7 @@
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { arrowsOf } from "../doc/arrows";
 import { boxesOf } from "../doc/boxes";
+import { frameOf, voidPaths } from "../doc/pageCut";
 import { parseHex } from "../doc/colors";
 import { stickersOf } from "../doc/stickers";
 import { mediaAsset, pageAspect, pdfAsset, type DocState, type MediaAsset, type Page, type PdfAsset } from "../doc/types";
@@ -115,10 +116,12 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
     return job;
   };
 
-  /** 그림 한 장을 쪽 전체에 */
-  const drawFull = async (page: PDFPage, bytes: Uint8Array, type: "png" | "jpg", w: number, h: number) => {
+  /** 그림 한 장을 쪽 전체에. f: 그림이 자르기 전 원래 페이지일 때 이 쪽에 보일 틀 (v0.77) */
+  const drawFull = async (page: PDFPage, bytes: Uint8Array, type: "png" | "jpg", w: number, h: number, f = { x: 0, y: 0, w: 1, h: 1 }) => {
     const img = type === "png" ? await out.embedPng(bytes) : await out.embedJpg(bytes);
-    page.drawImage(img, { x: 0, y: 0, width: w, height: h });
+    const fw = w / f.w;
+    const fh = h / f.h;
+    page.drawImage(img, { x: -f.x * fw, y: -(1 - f.y - f.h) * fh, width: fw, height: fh });
   };
 
   /** 원본이 없는 페이지: 빈 종이 + 안내 */
@@ -132,6 +135,8 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
   };
 
   const pdfPageBase = async (p: Extract<Page, { kind: "pdf" }>, asset: PdfAsset) => {
+    // 가위로 자른 페이지(v0.77): 원본 쪽을 그대로(벡터) 놓되 쪽 크기를 남은 틀로 줄이고 그만큼 옮긴다
+    const f = frameOf(p);
     const src = await sourceOf(asset);
     if (src && p.pageIndex < src.getPageCount()) {
       try {
@@ -142,13 +147,15 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
         const rot = (((Math.round(sp.getRotation().angle / 90) * 90) % 360) + 360) % 360;
         const emb = await out.embedPage(sp, box);
         const [w, h] = rot % 180 ? [hc, wc] : [wc, hc];
-        const page = out.addPage([w, h]);
+        const page = out.addPage([w * f.w, h * f.h]);
+        const ox = -f.x * w;
+        const oy = -(1 - f.y - f.h) * h;
         // /Rotate는 시계 방향: 그만큼 돌려 그린다 (pdf-lib rotate는 시계 반대 방향, (x, y)를 축으로)
-        if (rot === 90) page.drawPage(emb, { x: 0, y: wc, rotate: lib.degrees(-90) });
-        else if (rot === 180) page.drawPage(emb, { x: wc, y: hc, rotate: lib.degrees(180) });
-        else if (rot === 270) page.drawPage(emb, { x: hc, y: 0, rotate: lib.degrees(90) });
-        else page.drawPage(emb, { x: 0, y: 0 });
-        return { page, w, h };
+        if (rot === 90) page.drawPage(emb, { x: ox, y: oy + wc, rotate: lib.degrees(-90) });
+        else if (rot === 180) page.drawPage(emb, { x: ox + wc, y: oy + hc, rotate: lib.degrees(180) });
+        else if (rot === 270) page.drawPage(emb, { x: ox + hc, y: oy, rotate: lib.degrees(90) });
+        else page.drawPage(emb, { x: ox, y: oy });
+        return { page, w: w * f.w, h: h * f.h };
       } catch (err) {
         console.warn("PDF 쪽을 옮기지 못해 그림으로 넣습니다", err);
       }
@@ -156,35 +163,35 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
     // 그림으로 (pdf.js)
     const pg = await asset.doc.getPage(p.pageIndex + 1);
     const base = pg.getViewport({ scale: 1 });
-    const page = out.addPage([base.width, base.height]);
+    const page = out.addPage([base.width * f.w, base.height * f.h]);
     const px = fit(base.width / base.height, RASTER_LONG_PX);
     const viewport = pg.getViewport({ scale: px.width / base.width });
     const canvas = newCanvas(viewport.width, viewport.height);
     await pg.render({ canvas, viewport }).promise;
-    await drawFull(page, await canvasBytes(canvas, "image/jpeg", 0.9), "jpg", base.width, base.height);
-    return { page, w: base.width, h: base.height };
+    await drawFull(page, await canvasBytes(canvas, "image/jpeg", 0.9), "jpg", base.width * f.w, base.height * f.h, f);
+    return { page, w: base.width * f.w, h: base.height * f.h };
   };
 
-  const imagePageBase = async (asset: MediaAsset, page: PDFPage, w: number, h: number) => {
+  const imagePageBase = async (asset: MediaAsset, page: PDFPage, w: number, h: number, f: ReturnType<typeof frameOf>) => {
     const stored = await getAsset(doc.id, asset.id).catch(() => undefined);
     const blob: Blob = stored ?? (await fetch(asset.url).then((r) => r.blob()));
     const bytes = new Uint8Array(await blob.arrayBuffer());
     const mime = (blob.type || asset.mime).toLowerCase();
     try {
-      if (mime === "image/jpeg" || mime === "image/jpg") return await drawFull(page, bytes, "jpg", w, h);
-      if (mime === "image/png") return await drawFull(page, bytes, "png", w, h);
+      if (mime === "image/jpeg" || mime === "image/jpg") return await drawFull(page, bytes, "jpg", w, h, f);
+      if (mime === "image/png") return await drawFull(page, bytes, "png", w, h, f);
     } catch (err) {
       console.warn("그림을 그대로 넣지 못해 다시 그립니다", err);
     }
     // 그 밖의 형식(WebP·GIF·SVG 등): 흰 종이 위에 그려 PNG로
     const img = await loadImage(asset.url);
-    const px = fit(w / h, Math.min(4000, Math.max(img.naturalWidth || 0, img.naturalHeight || 0) || RASTER_LONG_PX));
+    const px = fit(w / f.w / (h / f.h), Math.min(4000, Math.max(img.naturalWidth || 0, img.naturalHeight || 0) || RASTER_LONG_PX));
     const canvas = newCanvas(px.width, px.height);
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    await drawFull(page, await canvasBytes(canvas, "image/png"), "png", w, h);
+    await drawFull(page, await canvasBytes(canvas, "image/png"), "png", w, h, f);
   };
 
   const total = opts.pages.length;
@@ -205,7 +212,7 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
       if ((p.kind === "pdf" || p.kind === "image") && (!assetId || missing.has(assetId) || (p.kind === "pdf" ? !pdfA : !media))) {
         await missingCard(page, w, h);
       } else if (p.kind === "image" && media) {
-        await imagePageBase(media, page, w, h);
+        await imagePageBase(media, page, w, h, frameOf(p));
       } else if (!(p.kind === "blank" && p.background === "plain")) {
         const px = fit(w / h, RASTER_LONG_PX);
         const canvas = newCanvas(px.width, px.height);
@@ -253,6 +260,9 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
       const alpha = strokeOpacity(s) * (s.tool === "pen" && s.nib === "pencil" ? PENCIL_OPACITY : 1);
       page.drawSvgPath(d, { x: 0, y: h, scale: k, color: rgbOf(lib, strokeColor(s)), ...(alpha < 1 ? { opacity: alpha } : {}) });
     }
+
+    // 가위로 자른 페이지 (v0.77): 종이가 아닌 곳은 흰색으로 덮는다 (걸친 필기·스티커도 자른 모양대로)
+    if (p.cut) for (const d of voidPaths(p.cut, size)) page.drawSvgPath(d, { x: 0, y: h, scale: k, color: lib.rgb(1, 1, 1) });
 
     // ⑤ 글상자·화살표
     if (boxesOf(p).length || arrowsOf(p).length) {

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { onPalm, palmActive, penStrokeErasing, pointerKind } from "../lib/inputState";
+import { penNear } from "../lib/penNear";
+import { STILL_TOUCH, STILL_WRITE, stillWatch } from "../lib/stillPress";
 
 export interface LongPress {
   clientX: number;
@@ -17,7 +19,8 @@ export const LONG_PRESS = {
   write: { wait: 400, fill: 700 },
   touch: { wait: 150, fill: 350 },
 } as const;
-export const LONG_PRESS_SLOP = 10;
+/** 손가락 톡: 이만큼(px) 안에서 떼면 톡. 길게 누르기의 "가만히"는 lib/stillPress.ts (v0.77 — 0.76까지는 펜도 이 10px) */
+const TAP_SLOP = 10;
 /** 길게 눌러도 메뉴를 띄우지 않는 곳: 상자·스티커·도형·고른 필기 막대, 다이얼·슬라이더, 크게 본 그림의 단추 (v0.65.2) */
 export const LONG_PRESS_EXCLUDE = ".box-toolbar, .sticker-toolbar, .se-toolbar, [role='slider'], input, .popup-tools";
 
@@ -48,7 +51,7 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
   fingerWritingRef.current = !!opts.fingerWriting;
   useEffect(() => {
     const area = areaRef.current!;
-    let press: { id: number; x: number; y: number; type: string; target: Element; timer: number; ringTimer: number } | null = null;
+    let press: { id: number; x: number; y: number; type: string; target: Element; timer: number; ringTimer: number; writing: boolean; still: (x: number, y: number) => boolean } | null = null;
     let firedAt = 0;
     // 손가락으로 톡 누르기 (판서 모드 웹 페이지 → 조작 모드)
     let tap: { id: number; x: number; y: number; t: number; onInk: boolean } | null = null;
@@ -59,6 +62,9 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
     // 누르고 있으면 원이 차오르고 상자 메뉴가 떴다
     const eligible = (t: Element) =>
       !t.closest(LONG_PRESS_EXCLUDE) && (!!t.closest(".text-box, .popup-icon, .sticker-grab") || !t.closest("[data-no-gesture]"));
+    // S펜이 화면 가까이 있는 동안(쓰는 중·글자 사이에 띄워 든 때) 닿은 손가락은 쓰는 손이 얹힌 것 (v0.77): 작은 글씨를 쓰며
+    // 새끼손가락 옆이 살짝 닿아 있으면 손바닥으로 보기엔 작아 0.5초 뒤 메뉴가 떴다. 펜이 가까우면 메뉴는 펜 길게 누르기로
+    const restingHand = (type: string) => type === "touch" && !fingerWritingRef.current && penNear();
     const cancel = () => {
       if (!press) return;
       clearTimeout(press.timer);
@@ -70,6 +76,7 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
       const p = press;
       if (!p) return;
       cancel();
+      if (restingHand(p.type)) return;
       firedAt = performance.now();
       // 쓰기 시작한 점·끌던 상자를 버리게 알린다
       window.dispatchEvent(new Event("lessondeck:longpress"));
@@ -89,15 +96,17 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
           ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), onInk: !!(e.target as Element).closest?.(".ink-live") }
           : null;
       if (press) {
-        // 두 번째 손가락 → 확대·이동
+        // 두 번째 손가락 → 확대·이동. 얹힌 손 다음에 펜이 닿으면 펜만 본다 (v0.77)
+        const hand = press.type === "touch" && kind === "pen";
         cancel();
-        return;
+        if (!hand) return;
       }
       if (!longPressRef.current || kind === "mouse") return;
       if (kind === "pen" && (!penLongPressRef.current || penStrokeErasing(e))) return;
       const target = e.target as Element;
-      if (!eligible(target)) return;
-      const t = kind === "pen" || fingerWritingRef.current ? LONG_PRESS.write : LONG_PRESS.touch;
+      if (!eligible(target) || restingHand(kind)) return;
+      const writing = kind === "pen" || fingerWritingRef.current;
+      const t = writing ? LONG_PRESS.write : LONG_PRESS.touch;
       const r = area.getBoundingClientRect();
       const x = e.clientX;
       const y = e.clientY;
@@ -107,13 +116,22 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
         y,
         type: kind,
         target,
+        writing,
+        still: stillWatch(x, y, writing ? STILL_WRITE : STILL_TOUCH),
         // 기다린 뒤에야 누른 자리에 원이 차오르며 곧 메뉴가 열린다는 걸 보여 준다
         ringTimer: window.setTimeout(() => setRing({ x: x - r.left, y: y - r.top, ms: t.fill }), t.wait),
         timer: window.setTimeout(fire, t.wait + t.fill),
       };
     };
     const onMove = (e: PointerEvent) => {
-      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > LONG_PRESS_SLOP) cancel();
+      if (!press || e.pointerId !== press.id) return;
+      // 한 화면 사이에 모인 점까지 (작은 ㅇ은 한 바퀴를 두세 화면에 돈다)
+      const all = e.getCoalescedEvents?.() ?? [];
+      for (const ev of all.length ? all : [e]) {
+        if (press.still(ev.clientX, ev.clientY)) continue;
+        cancel();
+        return;
+      }
     };
     const onUp = (e: PointerEvent) => {
       if (press && e.pointerId === press.id) cancel();
@@ -124,7 +142,7 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
         t?.id === e.pointerId &&
         t.onInk &&
         performance.now() - t.t < 350 &&
-        Math.hypot(e.clientX - t.x, e.clientY - t.y) < LONG_PRESS_SLOP
+        Math.hypot(e.clientX - t.x, e.clientY - t.y) < TAP_SLOP
       ) {
         fingerTapRef.current?.();
       }
@@ -140,9 +158,10 @@ export function useLongPressMenu(areaRef: RefObject<HTMLElement | null>, opts: O
     const onContextMenu = (e: MouseEvent) => {
       e.preventDefault();
       const type = (e as PointerEvent).pointerType || "mouse";
-      // 손가락·펜 길게 누르기에 브라우저가 보내는 메뉴 신호: 우리 타이머가 처리 (먼저 오면 바로 연다)
+      // 손가락 길게 누르기에 브라우저가 보내는 메뉴 신호: 우리 타이머가 처리 (먼저 오면 바로 연다).
+      // 쓰는 펜·손가락은 우리 시간·움직임 기준만 (v0.77 — 브라우저는 0.5초·10px 안이면 보내 작은 글씨에도 온다)
       if (type !== "mouse") {
-        if (press) fire();
+        if (press && !press.writing) fire();
         return;
       }
       const target = e.target as Element;

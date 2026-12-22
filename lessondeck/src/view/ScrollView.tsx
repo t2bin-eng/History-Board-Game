@@ -21,6 +21,7 @@ import { fingerOperatesWeb } from "../lib/platform";
 import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
 import { onFramePinch } from "./frameInput";
 import { PageNav } from "./PageNav";
+import { CutCover, cutClass } from "./CutCover";
 import { PageBackground } from "./PageView";
 import {
   clampScroll,
@@ -88,7 +89,7 @@ interface Props {
   penLongPress?: boolean;
   onShapeDrawn?: (strokeId: string) => void;
   shapeTool?: ShapeTool | null;
-  onLasso?: (poly: [number, number][], tap: boolean) => void;
+  onLasso?: (poly: [number, number][], tap: boolean, scissors: boolean) => void;
   navExtra?: ReactNode;
   children?: ReactNode;
 }
@@ -720,7 +721,12 @@ export function ScrollView(props: Props) {
             const page = pages.get(s.id);
             if (!page) return null;
             const size = { width: layout.width, height: s.height };
-            if (!draw.has(s.id)) return <div key={s.id} className="page-ph" style={{ top: s.top, width: size.width, height: size.height }} aria-hidden="true" />;
+            if (!draw.has(s.id))
+              return (
+                <div key={s.id} className={`page-ph${cutClass(page.cut)}`} style={{ top: s.top, width: size.width, height: size.height }} aria-hidden="true">
+                  {page.cut && <CutCover cut={page.cut} size={size} />}
+                </div>
+              );
             return (
               <ScrollSlot
                 {...props}
@@ -799,7 +805,7 @@ function ScrollSlot(p: SlotProps) {
 
   return (
     <div
-      className={`page${p.current ? " current" : ""}${web ? ` web ${p.webMode}` : ""}${p.hidden ? " hidden-page" : ""}`}
+      className={`page${p.current ? " current" : ""}${web ? ` web ${p.webMode}` : ""}${p.hidden ? " hidden-page" : ""}${cutClass(page.cut)}`}
       data-page-id={page.id}
       style={{ top: p.top, width: size.width, height: size.height }}
     >
@@ -839,6 +845,7 @@ function ScrollSlot(p: SlotProps) {
         shapeTool={p.shapeTool}
         onLasso={p.onLasso}
       />
+      {page.cut && <CutCover cut={page.cut} size={size} />}
       {p.pageOverlay?.(size, page, p.current)}
       {web && (
         <div className="web-mode-chip" aria-hidden="true">

@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { isMadeForEmbedding } from "../doc/embed";
 import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
 import { stepVisible, visiblePosition } from "../doc/pages";
-import { isInteractivePage, mediaAsset, pageAspect, pdfAsset, type BlankBackground as BlankBg, type DocState, type InteractivePage, type Page } from "../doc/types";
+import { isInteractivePage, mediaAsset, pageAspect, pdfAsset, type BlankBackground as BlankBg, type DocState, type InteractivePage, type Page, type PageCut } from "../doc/types";
 import { fitPage, type PageSize } from "../ink/geometry";
 import { InkCanvas } from "../ink/InkCanvas";
 import type { ShapeTool } from "../ink/shapes";
@@ -22,6 +22,7 @@ import { NATIVE_PAGE, onFramePinch, setNativePinchZone } from "./frameInput";
 import { fingerOperatesWeb, isNativeApp } from "../lib/platform";
 import type { EraserMode, EraserTarget } from "../ink/eraser";
 import type { PenButtonAction } from "../ink/penButton";
+import { CutCover, cutClass } from "./CutCover";
 import { WebStage } from "./WebStage";
 import { templateUrl } from "../doc/templates";
 import { useLongPressMenu } from "./useLongPressMenu";
@@ -91,7 +92,7 @@ interface Props {
   /** 도형 모드 (InkCanvas) */
   shapeTool?: ShapeTool | null;
   /** 올가미 (v0.43, InkCanvas): 둘러싼 자리 (페이지 px, 화면에 보이는 좌표) */
-  onLasso?: (poly: [number, number][], tap: boolean) => void;
+  onLasso?: (poly: [number, number][], tap: boolean, scissors: boolean) => void;
 }
 
 import type { LongPress } from "./useLongPressMenu";
@@ -232,7 +233,8 @@ export function PageView(props: Props) {
         doc: asset.doc,
         assetId: asset.id,
         pageIndex: p.pageIndex,
-        size: fitPage(area.width, area.height, asset.aspects[p.pageIndex], margin),
+        size: fitPage(area.width, area.height, pageAspect(p, doc.assets), margin),
+        crop: p.cut?.frame,
       });
     }
     return list;
@@ -278,7 +280,8 @@ export function PageView(props: Props) {
       {page && size.width > 0 && (
         <div
           ref={pageRef}
-          className={`page current${web ? ` web ${props.webMode}` : ""}`}
+          className={`page current${web ? ` web ${props.webMode}` : ""}${cutClass(page.cut)}`}
+          data-page-id={page.id}
           style={{ width: size.width, height: size.height }}
         >
           <PageBackground page={page} doc={doc} size={size} zoom={renderZoom} prefetch={prefetch} onRendered={props.onPdfRendered} />
@@ -315,6 +318,7 @@ export function PageView(props: Props) {
             shapeTool={props.shapeTool}
             onLasso={props.onLasso}
           />
+          {page.cut && <CutCover cut={page.cut} size={size} />}
           {props.pageOverlay?.(size)}
           {web && (
             <div className="web-mode-chip" aria-hidden="true">
@@ -359,12 +363,18 @@ export function PageBackground({
   onRendered?: (ms: number) => void;
 }) {
   if (page.kind === "blank") {
-    return <BlankBackground background={page.background} size={size} />;
+    return (
+      <CutFrame cut={page.cut} size={size}>
+        {(full) => <BlankBackground background={page.background} size={full} />}
+      </CutFrame>
+    );
   }
   if (page.kind === "image") {
     const asset = mediaAsset(doc.assets, page.asset);
     return asset ? (
-      <img className="image-page" src={asset.url} alt={asset.name} draggable={false} />
+      <CutFrame cut={page.cut} size={size}>
+        {() => <img className="image-page" src={asset.url} alt={asset.name} draggable={false} />}
+      </CutFrame>
     ) : (
       <div className="page-placeholder">원본 이미지를 찾을 수 없습니다</div>
     );
@@ -379,10 +389,23 @@ export function PageBackground({
       assetId={asset.id}
       pageIndex={page.pageIndex}
       size={size}
+      crop={page.cut?.frame}
       zoom={zoom}
       prefetch={prefetch}
       onRendered={onRendered}
     />
+  );
+}
+
+/** 가위로 자른 페이지(v0.77)의 바탕: 자르기 전 크기로 놓고 남은 틀만 보이게 */
+export function CutFrame({ cut, size, children }: { cut?: PageCut; size: PageSize; children: (full: PageSize) => ReactNode }) {
+  if (!cut) return children(size);
+  const f = cut.frame;
+  const full = { width: size.width / f.w, height: size.height / f.h };
+  return (
+    <div className="cut-frame">
+      <div style={{ position: "absolute", left: -f.x * full.width, top: -f.y * full.height, width: full.width, height: full.height }}>{children(full)}</div>
+    </div>
   );
 }
 

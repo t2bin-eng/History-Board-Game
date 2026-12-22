@@ -2,6 +2,7 @@ import { emptyHistory, type InkBook } from "../ink/history";
 import type { Stroke } from "../ink/types";
 import { toRuntimeAsset, type OpenedDoc } from "../store/docStore";
 import type { PageImage } from "../view/pageSnapshot";
+import { cutOverImage } from "./pageCut";
 import type { Asset, DocState, Page } from "./types";
 
 // AI로 보내기 (v0.31, SPEC 5장): 저장하지 않는 임시 문서. 보고 있는 페이지의 바탕을 그림으로 굳히고,
@@ -31,6 +32,9 @@ export function aiScratchPage(source: Page): Page {
   if (source.boxes?.length) page.boxes = clone(source.boxes);
   if (source.arrows?.length) page.arrows = clone(source.arrows);
   if (source.stickers?.length) page.stickers = clone(source.stickers);
+  // 가위로 자른 페이지(v0.77): 바탕 그림은 이미 남은 틀만큼이라 자른 고리만 옮긴다
+  const cut = cutOverImage(source.cut);
+  if (cut) page.cut = cut;
   return page;
 }
 

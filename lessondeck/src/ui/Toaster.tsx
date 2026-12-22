@@ -8,9 +8,10 @@ export function Toaster() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onToast = (e: Event) => {
-      const detail = (e as CustomEvent<ToastDetail>).detail;
+      const detail = (e as CustomEvent<ToastDetail | null>).detail;
       clearTimeout(timer);
       setToast(detail);
+      if (!detail) return;
       timer = setTimeout(() => setToast(null), detail.action ? 5000 : 2800);
     };
     window.addEventListener("lessondeck:toast", onToast);
