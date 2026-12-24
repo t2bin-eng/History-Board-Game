@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capPrediction, keepPoint, smoothAlong, smoothPoints } from "./smoothing";
+import { curveFloor, capPrediction, keepPoint, smoothAlong, smoothPoints } from "./smoothing";
 import { strokeToSvgPath } from "./geometry";
 import type { InkPoint, Stroke } from "./types";
 
@@ -177,6 +177,24 @@ describe("smoothAlong (획 길이로 다듬기, v0.64)", () => {
     expect(out[20]).toEqual(pts[20]);
     expect(out[19][1]).toBeCloseTo(0, 6);
     expect(out[21][0]).toBeCloseTo(30, 6);
+  });
+  it("급하게 휜 곳은 폭을 줄인다 (v0.78): 최대(σ 7)에서도 작은 고리가 줄지 않고, 곧은 곳의 떨림은 그대로 거른다", () => {
+    const R = 5;
+    // 곧은 선 40px(떨림) → 반지름 5px 고리 한 바퀴 → 곧은 선 40px
+    const pts: InkPoint[] = [];
+    for (let i = 0; i < 50; i++) pts.push([i * 0.8 - 40, (i % 2 ? 0.4 : -0.4) * (i < 40 ? 1 : 0), 0.5]);
+    for (let i = 1; i <= 60; i++) pts.push([R * Math.sin((2 * Math.PI * i) / 60), R - R * Math.cos((2 * Math.PI * i) / 60), 0.5]);
+    for (let i = 1; i < 50; i++) pts.push([i * 0.8, 0, 0.5]);
+    const depth = (l: InkPoint[]) => Math.max(...l.slice(50, 110).map((p) => p[1]));
+    const wobble = (l: InkPoint[]) => Math.max(...l.slice(12, 30).map((p) => Math.abs(p[1])));
+    const old = smoothAlong(pts, 7);
+    const now = smoothAlong(pts, 7, 0, 7 * curveFloor(7));
+    expect(depth(old)).toBeLessThan(2 * R - 1.5);
+    expect(depth(now)).toBeGreaterThan(2 * R - 0.3);
+    expect(wobble(now)).toBeLessThan(0.05);
+    // 보통보다 센 세기만
+    expect([1, 2, undefined].map(curveFloor)).toEqual([1, 1, 1]);
+    expect(curveFloor(4)).toBeCloseTo(1.7 / 3.6, 5);
   });
   it("폭 0이면 자리 그대로 (끄기), 점 둘 이하도 그대로", () => {
     const pts = dense(10);

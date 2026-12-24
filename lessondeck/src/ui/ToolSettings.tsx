@@ -34,6 +34,8 @@ type Props =
         shape: ShapeCorrection;
         onShape: (m: ShapeCorrection) => void;
       };
+      /** 필압 끄기를 모든 펜·문서에 (v0.78, 기기 설정) */
+      pressureAll?: { on: boolean; onChange: (on: boolean) => void };
       /** S펜 버튼을 누른 채 쓸 때 (v0.33, 기기 설정) */
       penButton?: { action: PenButtonAction; onChange: (a: PenButtonAction) => void };
       /** 이 도구의 최근 색 (v0.42) */
@@ -343,6 +345,18 @@ export function ToolSettings(props: Props) {
               <Toggle on={!props.preset.fixedWidth} onChange={(on) => props.onChange({ fixedWidth: !on })} label="필압" hint={props.preset.fixedWidth ? "고른 굵기" : "누르는 힘으로 굵기"} />
             )}
           </div>
+          {props.preset.tool === "pen" && props.preset.fixedWidth && props.pressureAll && (
+            <div className="ts-row ts-targets" role="radiogroup" aria-label="필압을 끌 펜">
+              {[
+                { all: false, label: "이 펜만", hint: "이 문서의 이 펜만 고른 굵기로" },
+                { all: true, label: "모든 펜", hint: "이 기기의 모든 펜·모든 문서에서 고른 굵기로" },
+              ].map((c) => (
+                <button key={c.label} role="radio" aria-checked={props.pressureAll!.on === c.all} className={`ts-target${props.pressureAll!.on === c.all ? " active" : ""}`} title={c.hint} onClick={() => props.pressureAll!.onChange(c.all)}>
+                  필압 끄기: {c.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="ts-row ts-toggles" aria-label="보정">
             <Toggle on={props.correction.straighten} onChange={props.correction.onStraighten} label="도형 보정" hint={props.correction.shape === "lift" ? "뗄 때마다 도형·곡선" : "멈추면 도형·직선"} />
             {props.preset.tool === "pen" && (

@@ -195,6 +195,51 @@ export function smoothPoints(pts: InkPoint[], posRadius = POS_RADIUS, pressureRa
   return out;
 }
 
+/** 급하게 휜 곳은 약하게 (v0.78): 다듬는 폭은 휜 반지름의 이만큼까지 — 이 폭이면 되살린 뒤 반지름이 1%쯤만 줄어든다 */
+const CURVE_SIGMA = 0.45;
+
+/**
+ * 휜 곳에서도 지키는 다듬는 폭 (v0.78, 획의 폭 sigma에 대한 비율): 보통 세기의 폭 — 이보다 센 세기(강하게·최대)만 줄어든다.
+ * 세기는 획의 smoothR로 안다. 보통·약하게·끄기는 1 (줄이지 않음)
+ */
+export function curveFloor(smoothR: unknown): number {
+  const base = stabilizeOf(2).sigma;
+  const level = STABILIZE_LEVELS.find((l) => l.radius === smoothR && l.sigma > base);
+  return level ? base / level.sigma : 1;
+}
+
+/**
+ * 점마다 다듬는 폭 (v0.78): 앞뒤 sigma px의 현이 꺾인 각으로 휜 반지름 R = sigma ÷ 각(rad)을 재고, 폭을 CURVE_SIGMA × R까지로.
+ * 이웃(sigma 안)에서 가장 급한 곳을 따라가 고리에 들고 나는 곳도 같이 약해진다. 강하게·최대가 흘려 쓴 ㅎ·ㄹ의 고리를 줄이지 않게
+ */
+function curveSigma(pts: InkPoint[], s: number[], sigma: number, floor: number): number[] {
+  const n = pts.length;
+  /** 획 길이 l 자리 (사이는 곧게) — k부터 앞으로 찾는다 */
+  const at = (l: number, k: number): [number, number] => {
+    while (k > 0 && s[k] > l) k--;
+    while (k < n - 2 && s[k + 1] < l) k++;
+    const f = (l - s[k]) / Math.max(1e-9, s[k + 1] - s[k]);
+    return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f];
+  };
+  const bend = pts.map((p, i) => {
+    const d = Math.min(sigma, s[i], s[n - 1] - s[i]);
+    if (d < sigma / 2) return 0;
+    const a = at(s[i] - d, i);
+    const b = at(s[i] + d, i);
+    const ux = p[0] - a[0];
+    const uy = p[1] - a[1];
+    const vx = b[0] - p[0];
+    const vy = b[1] - p[1];
+    return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) / d;
+  });
+  return bend.map((_, i) => {
+    let k = 0;
+    for (let j = i; j >= 0 && s[i] - s[j] <= sigma; j--) k = Math.max(k, bend[j]);
+    for (let j = i + 1; j < n && s[j] - s[i] <= sigma; j++) k = Math.max(k, bend[j]);
+    return k > 0 ? Math.max(floor, Math.min(sigma, CURVE_SIGMA / k)) : sigma;
+  });
+}
+
 /**
  * 획 길이(px) 위에서 점 자리를 다듬는다 (v0.64, SPEC 5장 "획 길이로 다듬기"). 페이지 px 점, 새 배열.
  * - 가우스 무게(σ = sigmaPx)를 획 길이로 매긴다: 촘촘한 점(천천히 쓴 곳의 떨림)은 고르게 섞고, 몇 px 떨어진 듬성한 점(빠르게 쓴
@@ -202,9 +247,10 @@ export function smoothPoints(pts: InkPoint[], posRadius = POS_RADIUS, pressureRa
  * - 처음·끝 점과 크게 꺾인 모서리는 그대로. 다듬는 창은 끝·모서리까지 남은 길이만큼만, 양쪽 같게(쓰는 동안 앞쪽 점은 바뀌지 않는다)
  * - 휜 정도 되살리기: 한 번 다듬은 Q를 한 번 더 다듬은 R과 견주어 2Q − R — 곡선이 안쪽으로 당겨진 만큼(≈ σ²/2R)을 되돌린다.
  *   짧은 흔들림은 Q에서 이미 거의 사라져 되살아나지 않는다(주파수 응답 g(2 − g) ≤ 1)
+ * - 급하게 휜 곳은 폭을 minSigma까지 줄인다 (v0.78, curveSigma — 기본은 줄이지 않음)
  * 필압은 pressureRadius > 0이면 앞뒤 점 수로 (캘리그래피 펜)
  */
-export function smoothAlong(pts: InkPoint[], sigmaPx: number, pressureRadius = 0): InkPoint[] {
+export function smoothAlong(pts: InkPoint[], sigmaPx: number, pressureRadius = 0, minSigma = sigmaPx): InkPoint[] {
   const n = pts.length;
   if (n < 3) return pts.slice();
   const pressure = (i: number) => (pressureRadius > 0 ? smoothValue(pts, i, Math.min(pressureRadius, i, n - 1 - i)) : pts[i][2]);
@@ -218,6 +264,7 @@ export function smoothAlong(pts: InkPoint[], sigmaPx: number, pressureRadius = 0
   // 점마다 섞을 이웃과 무게 (두 번 다듬기에 같이 쓴다)
   const from: number[] = new Array(n);
   const weights: number[][] = new Array(n);
+  const widths = minSigma < sigmaPx ? curveSigma(pts, s, sigmaPx, minSigma) : null;
   let prevCorner = 0;
   const nextCorner: number[] = new Array(n);
   let c = n - 1;
@@ -227,13 +274,14 @@ export function smoothAlong(pts: InkPoint[], sigmaPx: number, pressureRadius = 0
   }
   for (let i = 0; i < n; i++) {
     if (corner[i]) prevCorner = i;
-    const h = corner[i] ? 0 : Math.min(3 * sigmaPx, s[i] - s[prevCorner], s[nextCorner[i]] - s[i]);
+    const sigma = widths ? widths[i] : sigmaPx;
+    const h = corner[i] ? 0 : Math.min(3 * sigma, s[i] - s[prevCorner], s[nextCorner[i]] - s[i]);
     if (h <= 1e-6) {
       from[i] = i;
       weights[i] = [1];
       continue;
     }
-    const sg = Math.min(sigmaPx, h / 2);
+    const sg = Math.min(sigma, h / 2);
     let a = i;
     while (a > 0 && s[i] - s[a - 1] <= h) a--;
     let b = i;
@@ -347,8 +395,9 @@ const HOOK_STRONG: HookTune = { endPx: 8, endPts: 8, startPx: 9, startPts: 8, pr
  * 끝(뗄 때): 끝에서 5px·5점 안의 꼬리가 앞의 진행 방향에서 45° 넘게 꺾이고 필압이 떨어졌으면 그 꼬리를 뗀다.
  * 시작(댈 때): 처음 6px·5점 안의 머리가 뒤의 진행 방향에서 60° 넘게 꺾이고 필압이 낮으면, 진행 줄로 돌아온 점부터 남긴다.
  * strong (v0.73 다듬기 강하게): 끝 8px·8점, 머리 9px·8점, 필압 85%(꺾인 뒤 첫 점 80%)까지
+ * maxPx (v0.78): 자를 길이의 위 한계 (화면 px, liveInk가 펜 굵기·획 크기로 정함) — 이보다 길면 일부러 쓴 삐침
  */
-export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], strong = false): InkPoint[] {
+export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], strong = false, maxPx = Infinity): InkPoint[] {
   const T = strong ? HOOK_STRONG : HOOK_NORMAL;
   const n = points.length;
   if (n < 6) return points;
@@ -384,7 +433,7 @@ export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number
   let tail = 0;
   for (let b = n - 2; b >= Math.max(1, n - 1 - T.endPts); b--) {
     tail += Math.hypot(s[b + 1][0] - s[b][0], s[b + 1][1] - s[b][1]);
-    if (tail > T.endPx) break;
+    if (tail > Math.min(T.endPx, maxPx)) break;
     const a = reach(b, -1);
     const a2 = a < 0 ? -1 : reach(a, -1);
     if (a2 < 0 || tail < 0.8) continue;
@@ -407,7 +456,7 @@ export function trimHooks(points: InkPoint[], toScreen: (p: InkPoint) => [number
   let head = 0;
   for (let h = 1; h <= Math.min(T.startPts, end - 2); h++) {
     head += Math.hypot(s[h][0] - s[h - 1][0], s[h][1] - s[h - 1][1]);
-    if (head > T.startPx) break;
+    if (head > Math.min(T.startPx, maxPx)) break;
     const c = reach(h, 1);
     const c2 = c < 0 ? -1 : reach(c, 1);
     if (c2 < 0 || c2 > end || head < 0.8) continue;
@@ -453,7 +502,7 @@ const turn = (ax: number, ay: number, bx: number, by: number) => {
 };
 
 /** s[0]에서 시작하는 혹의 길이(남길 첫 점 번호, 없으면 0) */
-function slipHead(s: [number, number][], R: number, reach = SLIP_REACH, maxPts = SLIP_MAX_PTS): number {
+function slipHead(s: [number, number][], R: number, reach = SLIP_REACH, maxPts = SLIP_MAX_PTS, maxPx = Infinity): number {
   const dist = (i: number, j: number) => Math.hypot(s[i][0] - s[j][0], s[i][1] - s[j][1]);
   const ahead = (from: number, len: number) => {
     for (let i = from + 1; i < s.length; i++) if (dist(i, from) >= len) return i;
@@ -463,7 +512,7 @@ function slipHead(s: [number, number][], R: number, reach = SLIP_REACH, maxPts =
   let c = 0;
   let best = 0;
   for (let i = 1; i <= maxPts && i < s.length - 2; i++) {
-    if (dist(i, 0) > reach * R) break;
+    if (dist(i, 0) > Math.min(reach * R, maxPx)) break;
     const m = ahead(i, R);
     if (m < 0 || dist(i, 0) < 0.5) continue;
     const t = turn(s[i][0] - s[0][0], s[i][1] - s[0][1], s[m][0] - s[i][0], s[m][1] - s[i][1]);
@@ -493,9 +542,9 @@ function slipHead(s: [number, number][], R: number, reach = SLIP_REACH, maxPts =
  * 댈 때 미끄러짐 혹 (v0.53): 펜이 닿는 순간(몇 점) 굵기 남짓 안에서 옆으로 미끄러진 자국은, 필압과 상관없이 뗀다.
  * 둥근 끝과 겹쳐 획 시작에 굵기의 1.5~2배인 점(혹)으로 보였다 — trimHooks는 필압이 약한 갈고리만 자르므로
  * 빠르게 꾹 눌러 쓴 글씨(필압을 끈 펜 포함)에 남았다. 끝은 건드리지 않는다(일부러 날려 쓴 끝과 구별할 수 없음, v0.51).
- * widthPx: 화면에 보이는 펜 굵기
+ * widthPx: 화면에 보이는 펜 굵기. maxPx (v0.78): 자를 길이의 위 한계 (trimHooks와 같음)
  */
-export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], widthPx: number, strong = false): InkPoint[] {
+export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number, number], widthPx: number, strong = false, maxPx = Infinity): InkPoint[] {
   const n = points.length;
   if (n < 6) return points;
   const s = points.map(toScreen);
@@ -504,6 +553,6 @@ export function trimSlips(points: InkPoint[], toScreen: (p: InkPoint) => [number
   for (let i = 1; i < n; i++) total += Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1]);
   // 짧은 획(점·짧은 삐침)은 그대로
   if (total < R * 6) return points;
-  const start = strong ? slipHead(s, R, SLIP_STRONG_REACH, SLIP_STRONG_PTS) : slipHead(s, R);
+  const start = strong ? slipHead(s, R, SLIP_STRONG_REACH, SLIP_STRONG_PTS, maxPx) : slipHead(s, R, SLIP_REACH, SLIP_MAX_PTS, maxPx);
   return start === 0 || n - start < 4 ? points : points.slice(start);
 }

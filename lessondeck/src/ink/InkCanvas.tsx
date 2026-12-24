@@ -8,7 +8,7 @@ import { beautifyStroke, pathLengthPx, snapLineEnd } from "./beautify";
 import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
 import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, type ShapeTool } from "./shapes";
-import { holdResult } from "./holdShape";
+import { holdResult, liftResult, writingSize } from "./holdShape";
 import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
@@ -332,6 +332,12 @@ export function InkCanvas(props: Props) {
     let lastInkEnd: number | null = null;
     /** 최근에 쓴 펜 획의 화면 크기(긴 쪽, px)와 뗀 때 (v0.71.1 두 번 톡: 지금 쓰는 글씨 크기로 같은 자리를 정한다) */
     let inkSizes: { px: number; at: number }[] = [];
+    /** 최근 글씨 획들의 화면 크기 (오래된 것은 버린다) */
+    const recentInk = (): number[] => {
+      const now = performance.now();
+      inkSizes = inkSizes.filter((k) => now - k.at <= INK_SIZE_MS);
+      return inkSizes.map((k) => k.px);
+    };
     /** 바로 앞에 남긴 획과 그 시각 (v0.62 두 획 화살표) */
     let recentDone: { id: string; at: number }[] = [];
     let liveBox: Box | null = null;
@@ -1128,9 +1134,7 @@ export function InkCanvas(props: Props) {
         const y = (g.ext.y0 + g.ext.y1) / 2;
         // v0.70.1: 콜론·세미콜론처럼 위아래로 찍은 점, 쓰는 중(그은 획 직후)에 찍은 점은 메뉴가 아니다 — 그대로 점으로 남긴다
         // v0.71.1: 같은 자리는 지금 쓰는 글씨 크기(최근 획의 화면 크기)와 화면에 보이는 점 크기로 — 확대해 작게 쓴 콜론도 점으로
-        const nowMs = performance.now();
-        inkSizes = inkSizes.filter((k) => nowMs - k.at <= INK_SIZE_MS);
-        const radius = sameSpotRadius(inkSize(inkSizes.map((k) => k.px)), unitsToPx(g.stroke?.width ?? 0, page()) * g.scale);
+        const radius = sameSpotRadius(inkSize(recentInk()), unitsToPx(g.stroke?.width ?? 0, page()) * g.scale);
         const verdict = prevTap ? doubleTapVerdict(prevTap, x, y, g.startT, radius) : null;
         const gap = prevTap ? Math.hypot(x - prevTap.x, y - prevTap.y) : 0;
         if (prevTap && verdict === "menu" && prevTap.writing) pushLog("두 번 톡 아님: 쓰는 중(그은 획 직후)");
@@ -1187,7 +1191,10 @@ export function InkCanvas(props: Props) {
         const longSide = Math.max(Math.max(...xs0) - Math.min(...xs0), Math.max(...ys0) - Math.min(...ys0));
         const autoSmall = longSide < g.small;
         // 고른 물결로 바꾸기는 멈춘 때만 (v0.71: 뗄 때마다 하면 흘려 쓴 m·w가 물결이 된다)
-        const auto = longSide < TINY_PX ? null : holdResult(px, sp0, unitsToPx(stroke.width, sp0), autoSmall, SMALL_LINE_DEV_PX, { wave: false });
+        // v0.78: 글씨를 쓰는 중이면(최근 획과 비슷한 크기) 쓴 그대로, 글씨만 한 획은 괄호·C·닫힌 도형만 (흘려 쓴 ㄹ·ㅣ·ㅏ가 바뀌지 않게)
+        const written = recentInk();
+        const writing = writingSize(longSide, written);
+        const auto = longSide < TINY_PX || writing ? null : liftResult(px, holdResult(px, sp0, unitsToPx(stroke.width, sp0), autoSmall, SMALL_LINE_DEV_PX, { wave: false }));
         if (auto && (auto.type === "curve" || (auto.type === "shape" && !autoSmall))) stroke = makeShapeStroke(stroke.id, auto.spec, stroke, p0);
         else if (auto?.type === "smooth") {
           // 곡선 다듬기·원호: 멈춤 도형 보정과 같게 고른 굵기 (필기 보정·튄 획 잇기는 하지 않는다)
@@ -1202,7 +1209,8 @@ export function InkCanvas(props: Props) {
           pushLog("자동 도형: 곡선을 다듬음");
         } else {
           // 두 획 화살표 (v0.62): 바로 앞 획에 촉을 그었으면 둘을 합친 화살표
-          const paired = pairWithPrev(g, px);
+          // 앞 획도 글씨만 하면 글자의 두 획 (v0.78: ㅡ + ㅅ처럼 쓴 글자가 화살표가 되지 않게)
+          const paired = writing && writingSize(written[written.length - 1], written) ? null : pairWithPrev(g, px);
           if (paired) {
             g.pair = { prevIds: paired.prevIds, drawn: { ...stroke, points: stroke.points.slice() } };
             stroke = makeShapeStroke(stroke.id, paired.spec, stroke, p0);

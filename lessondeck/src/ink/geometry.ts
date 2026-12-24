@@ -1,6 +1,7 @@
 import { getStroke, getStrokeOutlinePoints, getStrokePoints, type StrokeOptions } from "perfect-freehand";
+import { evenOutline, polygonPath } from "./evenStroke";
 import { hasShape, shapeDistance, shapeStrokePath } from "./shapes";
-import { SMOOTH_V2, smoothAlong, smoothPoints, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
+import { curveFloor, SMOOTH_V2, smoothAlong, smoothPoints, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
 import { capHeadPressure, PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
 import { PAGE_UNITS, type InkPoint, type InkTool, type PenNib, type Stroke } from "./types";
 
@@ -104,7 +105,13 @@ function avg(a: number, b: number): string {
 export function strokeToSvgPath(stroke: Stroke, page: PageSize, last = true, extra: InkPoint[] = []): string {
   if (hasShape(stroke)) return shapeStrokePath(stroke, page);
   if (stroke.tool === "pen" && stroke.nib === "calligraphy") return calligraphyStrokePath(stroke, page, extra);
-  return outlineToSvgPath(strokeOutline(stroke, page, last, extra));
+  const outline = strokeOutline(stroke, page, last, extra);
+  return isEven(stroke) ? polygonPath(outline as [number, number][]) : outlineToSvgPath(outline);
+}
+
+/** 필압을 쓰지 않는 펜 획(캘리그래피 아님): 어디서나 같은 굵기로 그린다 (v0.78, evenStroke) */
+function isEven(stroke: Stroke): boolean {
+  return stroke.tool === "pen" && !!stroke.fixedWidth && stroke.nib !== "calligraphy";
 }
 
 /** 캘리그래피 펜 (v0.41): 납작한 펜촉 — 긋는 방향에 따라 굵기가 바뀐다 */
@@ -114,7 +121,7 @@ function calligraphyStrokePath(stroke: Stroke, page: PageSize, extra: InkPoint[]
   if (smoothed) {
     const r = strokeSmoothRadius(stroke.smoothR);
     const sigma = strokeSmoothSigma(stroke.smoothSigma);
-    pts = sigma === null ? smoothPoints(pts, r, Math.max(3, r)) : smoothAlong(pts, unitsToPx(sigma, page), Math.max(3, r));
+    pts = sigma === null ? smoothPoints(pts, r, Math.max(3, r)) : smoothAlong(pts, unitsToPx(sigma, page), Math.max(3, r), unitsToPx(sigma, page) * curveFloor(stroke.smoothR));
   }
   return calligraphyPath(pts, unitsToPx(stroke.width, page) * CALLIGRAPHY_NIB, !!stroke.fixedWidth || !!stroke.simulatePressure);
 }
@@ -128,11 +135,16 @@ export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra
   // 필압은 점 번호가 아니라 획 길이 위에서 다듬는다 (v0.61.1, 아래 strokeWidth)
   // 획 길이로 다듬기 (v0.64): smoothSigma가 있는 획은 거리로 다듬고 휜 정도를 되살린다 — 듬성한 점의 곡선이 납작해지지 않게
   const sigma = smoothed ? strokeSmoothSigma(stroke.smoothSigma) : null;
-  if (sigma !== null) pts = smoothAlong(pts, unitsToPx(sigma, page), 0);
+  if (sigma !== null) pts = smoothAlong(pts, unitsToPx(sigma, page), 0, unitsToPx(sigma, page) * curveFloor(stroke.smoothR));
   else if (smoothed) pts = smoothPoints(pts, strokeSmoothRadius(stroke.smoothR), 0);
   const sizePx = unitsToPx(stroke.width, page);
   const nib = stroke.tool === "pen" ? stroke.nib : undefined;
   let lengthPx = 0;
+  if (isEven(stroke)) {
+    // 끝에서 되꺾인 짧은 꼬리만 떼고(settleWidth), 만년필도 끝이 가늘어지지 않게
+    const even = strokeOptions("pen", sizePx, false, last, smoothed, true, nib === "pencil" ? "pencil" : undefined);
+    return evenOutline(smoothed ? settleWidth(pts, even) : pts, even.size ?? sizePx);
+  }
   if (nib === "fountain") for (let i = 1; i < pts.length; i++) lengthPx += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   const opts = strokeOptions(stroke.tool, sizePx, !!stroke.simulatePressure, last, smoothed, !!stroke.fixedWidth, nib, lengthPx);
   // 이미 다듬은 점: 펜 끝을 늦게 따라가지 않게 (듬성한 점에서 곡선 안쪽으로 깎였다)

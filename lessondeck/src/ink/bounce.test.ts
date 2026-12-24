@@ -35,6 +35,15 @@ describe("펜이 잠깐 튄 획 잇기 (v0.53)", () => {
     expect(bounceRelation(lift({ len: 3, vel: [0, 0] }), 1100, [114, 104], "pen", 8)).toBeNull();
   });
 
+  it("v0.78: 50ms 안에 다시 닿았으면 조금 미끄러진 자국(굵기의 1.8배까지)도 튄 점 — 이어지는 획이면 잇는다", () => {
+    const slid = { len: 3.3, end: [103, 100] as [number, number], vel: [0.1, 0] as [number, number] };
+    expect(bounceRelation(lift(slid), 1040, [100, 102], "pen", 2)).toBe("dropDot");
+    expect(bounceRelation(lift(slid), 1070, [100, 102], "pen", 2)).toBeNull();
+    expect(bounceRelation(lift(slid), 1040, [108, 100], "pen", 2)).toBeNull();
+    // ㅣ의 윗부분 3.3px을 긋다 튀었으면 버리지 않고 잇는다
+    expect(bounceRelation(lift({ len: 3.3, end: [100, 103.3], vel: [0, 0.4] }), 1010, [100, 107], "pen", 2)).toBe("join");
+  });
+
   it("끝 속도는 마지막 12ms의 움직임", () => {
     const s = Array.from({ length: 10 }, (_, i) => ({ x: i * 2, y: 0, t: i * 4 }));
     const [vx, vy] = endVelocity(s);

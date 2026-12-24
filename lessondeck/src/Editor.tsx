@@ -375,6 +375,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const shapeOnLift = shapeCorrection === "lift";
   // 필기 보정 (v0.55부터 기본 끔, 새 키 — 펜을 뗄 때 글씨가 바뀌어 보정이 세다는 의견. 삼성노트처럼 쓴 그대로)
   const [beautify, setBeautify] = usePersistentFlag("lessondeck.beautify2", false);
+  /** 필압 끄기 — 모든 펜 (v0.78, SPEC 5장 lessondeck.pressureOff): 펜·문서와 상관없이 같은 굵기로 */
+  const [pressureOff, setPressureOff] = usePersistentFlag("lessondeck.pressureOff", false);
+  const evenPen = activePreset.tool === "pen" && (pressureOff || !!activePreset.fixedWidth);
+  /** 화면에 보일 펜: 모든 펜에서 필압을 껐으면 고른 굵기로 (펜 값은 그대로) */
+  const shownPreset = (p: PenPreset): PenPreset => (pressureOff && p.tool === "pen" && !p.fixedWidth ? { ...p, fixedWidth: true } : p);
   const [debugOpen, setDebugOpen] = usePersistentFlag("lessondeck.debugOpen", false);
   const [pagePanelOpen, setPagePanelOpen] = usePersistentFlag("lessondeck.pagePanel", true);
   const [paletteOpen, setPaletteOpen] = usePersistentFlag("lessondeck.penPalette", true);
@@ -2259,7 +2264,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         eraserTarget={eraserTarget}
         eraserMode={eraserMode}
         straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
-        fixedWidth={activePreset.tool === "pen" && !!activePreset.fixedWidth}
+        fixedWidth={evenPen}
         nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
         opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
         stabilize={stabilize}
@@ -2831,6 +2836,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   const patchPreset = (id: string, patch: Partial<PenPreset>) => {
     setPresets((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  };
+  /** 펜 설정 창·원형 메뉴에서 고침: 필압을 다시 켜면 "모든 펜에서 끄기"도 푼다 (v0.78) */
+  const changePen = (id: string, patch: Partial<PenPreset>) => {
+    if (pressureOff && "fixedWidth" in patch && !patch.fixedWidth) setPressureOff(false);
+    patchPreset(id, patch);
   };
 
   /** 레이저 펜 (v0.33, 펜 바): 그은 자국은 잠깐 뒤 사라짐. 다시 누르면 쓰던 펜으로 */
@@ -3489,7 +3499,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
           {paletteOpen && !reading && (
             <PenPalette
-              presets={presets}
+              presets={presets.map(shownPreset)}
               activeId={erasing || textMode || tool === "laser" || tool === "lasso" || tool === "scissors" ? null : activePresetId}
               onSelect={selectPreset}
               onOpenSettings={openPresetSettings}
@@ -3846,7 +3856,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             eraserTarget={eraserTarget}
             eraserMode={eraserMode}
             straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
-            fixedWidth={activePreset.tool === "pen" && !!activePreset.fixedWidth}
+            fixedWidth={evenPen}
             nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
             opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
             stabilize={stabilize}
@@ -3889,7 +3899,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             eraserTarget={eraserTarget}
             eraserMode={eraserMode}
             straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
-            fixedWidth={activePreset.tool === "pen" && !!activePreset.fixedWidth}
+            fixedWidth={evenPen}
             nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
             opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
             stabilize={stabilize}
@@ -3946,9 +3956,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <ToolSettings
           kind="preset"
           anchor={popover}
-          preset={popoverPreset}
+          preset={shownPreset(popoverPreset)}
+          pressureAll={{
+            on: pressureOff,
+            onChange: (on) => {
+              setPressureOff(on);
+              // 이 펜만으로 돌려도 이 펜의 필압은 꺼진 채
+              if (!on) patchPreset(popoverPreset.id, { fixedWidth: true });
+              showToast(on ? "이 기기의 모든 펜·모든 문서에서 같은 굵기로 씁니다" : "이 펜만 필압을 끕니다 (다른 펜은 저마다의 설정대로)");
+            },
+          }}
           onChange={(patch) => {
-            patchPreset(popoverPreset.id, patch);
+            changePen(popoverPreset.id, patch);
             if (patch.color) rememberColor(popoverPreset.tool, patch.color);
           }}
           recent={recentColors[popoverPreset.tool]}
@@ -3983,9 +4002,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <PenWheel
           x={wheel.x}
           y={wheel.y}
-          preset={activePreset}
+          preset={shownPreset(activePreset)}
           onChange={(patch) => {
-            patchPreset(activePreset.id, patch);
+            changePen(activePreset.id, patch);
             if (patch.color) rememberColor(activePreset.tool, patch.color);
           }}
           correction={correctionProps}

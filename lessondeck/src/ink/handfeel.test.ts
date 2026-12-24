@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { beautifyStroke } from "./beautify";
 import { guessHoldShape } from "./holdShape";
 import { strokeOptions } from "./geometry";
-import { keepPoint, SMOOTH_V2, smoothAlong, smoothPoints, stabilizeOf, strokeSigmaUnits, strokeSmoothSigma, trimHooks, trimSlips, type Dropped } from "./smoothing";
+import { curveFloor, keepPoint, SMOOTH_V2, smoothAlong, smoothPoints, stabilizeOf, strokeSigmaUnits, strokeSmoothSigma, trimHooks, trimSlips, type Dropped } from "./smoothing";
 import type { InkPoint, Stroke } from "./types";
 
 const page = { width: 1000, height: 1414 };
@@ -88,7 +88,7 @@ function centerline(stroke: Stroke, last = true): P[] {
   let pts: InkPoint[] = stroke.points.map(([x, y, p]) => [x * page.width, y * page.height, p]);
   const smoothed = stroke.smooth === SMOOTH_V2;
   const sigma = smoothed ? strokeSmoothSigma(stroke.smoothSigma) : null;
-  if (sigma !== null) pts = smoothAlong(pts, (sigma * page.width) / 1000, 0);
+  if (sigma !== null) pts = smoothAlong(pts, (sigma * page.width) / 1000, 0, ((sigma * page.width) / 1000) * curveFloor(stroke.smoothR));
   else if (smoothed) {
     const r = stroke.smoothR ?? 2;
     pts = smoothPoints(pts, r, Math.max(3, r));

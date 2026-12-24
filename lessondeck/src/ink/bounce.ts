@@ -28,6 +28,12 @@ export const BOUNCE_WINDOWS: readonly BounceWindow[] = [
 /** 힘이 빠지지 않은 채 뗌: 마지막 점 필압(필압 곡선 전)이 그 획 필압 가운데값의 이 비율 이상 */
 export const ABRUPT_RATIO = 0.5;
 
+/**
+ * 이 시간(ms) 안에 다시 닿았으면 손으로 들었다 놓은 것일 수 없다 (v0.78): 앞 획이 점보다 조금 길게(굵기의 1.8배, 3.5px) 미끄러졌고
+ * 다시 닿은 자리가 조금 더 멀어도(굵기의 2배, 4px) 튄 점으로 — 시작에 점이 하나 찍히고 써지던 것
+ */
+const QUICK_DOT_MS = 50;
+
 /** 뗄 때 이만큼(화면 px/ms) 넘게 움직이고 있었어야 (멈춰서 뗀 것은 일부러 뗀 것) */
 const MIN_SPEED = 0.25;
 /** 다시 닿은 자리가 움직이던 방향에서 벗어나도 되는 각 */
@@ -90,21 +96,28 @@ export function bounceRelation(
   const gap = Math.hypot(gx, gy);
   // 닿는 순간 튄 점: 아주 짧은 앞 획이 이번 시작 자리 가까이
   if (dt <= win.dotMs && prev.len <= Math.max(2, widthPx * 1.2) && gap <= Math.max(3, widthPx * 1.5)) return "dropDot";
-  if (dt > win.joinMs) return null;
+  if (joins(prev, dt, gap, [gx, gy], first, win)) return "join";
+  // 이어지지 않는 짧은 자국 (v0.78): 이어지면 잇는 것이 먼저 — 획 윗부분이 사라지지 않게
+  return dt <= QUICK_DOT_MS && prev.len <= Math.max(3.5, widthPx * 1.8) && gap <= Math.max(4, widthPx * 2) ? "dropDot" : null;
+}
+
+/** 앞 획이 움직이던 대로 이어진 획인지 */
+function joins(prev: PenLift, dt: number, gap: number, [gx, gy]: [number, number], first: [number, number], win: BounceWindow): boolean {
+  if (dt > win.joinMs) return false;
   // 기본보다 오래 떴으면 앞 획을 힘이 빠지지 않은 채 뗐어야 (손으로 들어 같은 방향으로 이어 쓴 것은 잇지 않게, v0.73)
-  if (dt > BOUNCE_JOIN_MS && !prev.abrupt) return null;
+  if (dt > BOUNCE_JOIN_MS && !prev.abrupt) return false;
   const speed = Math.hypot(prev.vel[0], prev.vel[1]);
-  if (speed < MIN_SPEED) return null;
+  if (speed < MIN_SPEED) return false;
   // 그동안 움직였을 자리에서 가까워야
   const ex = prev.end[0] + prev.vel[0] * dt;
   const ey = prev.end[1] + prev.vel[1] * dt;
-  if (Math.hypot(first[0] - ex, first[1] - ey) > Math.max(4, 0.5 * speed * dt + 2)) return null;
+  if (Math.hypot(first[0] - ex, first[1] - ey) > Math.max(4, 0.5 * speed * dt + 2)) return false;
   // 움직이던 방향으로
   if (gap > 2) {
     const cos = (gx * prev.vel[0] + gy * prev.vel[1]) / (gap * speed);
-    if (cos < Math.cos((MAX_TURN_DEG * Math.PI) / 180)) return null;
+    if (cos < Math.cos((MAX_TURN_DEG * Math.PI) / 180)) return false;
   }
-  return "join";
+  return true;
 }
 
 /** 최근 표본(화면 px, ms)으로 끝 속도: 마지막 표본에서 window ms 안의 첫 표본까지 */

@@ -63,3 +63,49 @@ export function holdResult(px: P[], page: { width: number; height: number }, lin
   if (small ? nearlyStraight(px, (len) => Math.max(smallDevPx, len * 0.14)) : nearlyStraight(px)) return { type: "line" };
   return smoothed ? { type: "smooth", pts: smoothed } : null;
 }
+
+// ── 뗄 때마다 하는 보정이 글씨를 바꾸지 않게 (v0.78, SPEC 6장 "도형 보정 — 하는 때") ──
+// 멈추지 않고 뗄 때마다 하므로, 흘려 쓴 ㄹ이 다듬은 곡선으로, 깃 달린 ㅣ가 휜 선으로, ㅏ가 화살표로 바뀌었다.
+
+/** 글씨만 한 획 (화면 px): 이보다 작으면 한쪽으로 뚜렷이 휜 것(괄호·C)·닫힌 도형만 바꾼다 */
+const WRITE_PX = 60;
+/** 쓰는 중으로 볼 최근 획 수, 그 가운데 크기의 이만큼(배) 안이면 이번 획도 글씨 */
+const WRITE_MIN_STROKES = 3;
+const WRITE_OF_INK = 2;
+/** 한쪽으로 휜 획: 가장 많이 나간 곳이 두 끝 사이의 이만큼(배) 넘게 (깃 달린 ㅣ는 0.15 안쪽) */
+const ARC_MIN = 0.18;
+
+/** 최근에 쓴 글씨 획들(화면 px 크기)과 견주어 이번 획(긴 변)도 글씨인지 */
+export function writingSize(longSide: number, recent: number[]): boolean {
+  if (recent.length < WRITE_MIN_STROKES) return false;
+  const s = recent.slice().sort((a, b) => a - b);
+  const mid = s[s.length >> 1];
+  return mid <= WRITE_PX && longSide <= mid * WRITE_OF_INK;
+}
+
+/** 두 끝을 잇는 줄의 한쪽으로만 뚜렷이 휜 획인지 (괄호·C) */
+function oneBend(px: P[]): boolean {
+  const [ax, ay] = px[0];
+  const [bx, by] = px[px.length - 1];
+  const l = Math.hypot(bx - ax, by - ay);
+  if (l < 1) return false;
+  let lo = 0;
+  let hi = 0;
+  for (const [x, y] of px) {
+    const d = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / l;
+    lo = Math.min(lo, d);
+    hi = Math.max(hi, d);
+  }
+  const out = Math.max(hi, -lo);
+  return out >= ARC_MIN * l && Math.min(hi, -lo) <= 0.15 * out;
+}
+
+/** 뗄 때마다: 글씨만 한 획은 괄호·C처럼 한쪽으로 휜 것과 닫힌 도형만 바꾼다 (그 밖은 null — 쓴 그대로) */
+export function liftResult(px: P[], result: HoldResult): HoldResult {
+  if (!result) return null;
+  const xs = px.map((q) => q[0]);
+  const ys = px.map((q) => q[1]);
+  if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) >= WRITE_PX) return result;
+  if (result.type === "shape") return result.spec.kind === "arrow" || result.spec.kind === "line" ? null : result;
+  return result.type === "line" || oneBend(px) ? result : null;
+}

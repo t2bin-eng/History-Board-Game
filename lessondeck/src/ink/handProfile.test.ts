@@ -296,25 +296,27 @@ describe("시작·끝 다듬기 세기 (v0.73)", () => {
   const page = { width: 600, height: 400 };
   const pen = { color: "#222222", width: 3 };
   const st = (raw: RawStroke) => previewStroke(raw, "a", pen, page, 1, 2, false);
-  it("보통은 6px 안의 갈고리만, 강하게는 8px 갈고리·덜 빠진 필압(0.8배)까지 자른다", () => {
-    const short = st(hooked(100, 100, 4.2, 0.3));
+  it("굵기 1.8px 펜: 보통은 2.2px 안의 갈고리만, 강하게는 3.6px까지·덜 빠진 필압(0.8배)도 자른다 (v0.78: 0.77까지 6 · 8px)", () => {
+    const short = st(hooked(100, 100, 2.1, 0.3));
     expect(settlePoints(short, page, 1, 1).length).toBeLessThan(short.points.length);
-    const long = st(hooked(100, 100, 8.4, 0.3));
+    const long = st(hooked(100, 100, 3.5, 0.3));
     expect(settlePoints(long, page, 1, 1)).toBe(long.points);
     const cut = settlePoints(long, page, 1, 2);
     expect(cut.length).toBeLessThan(long.points.length);
     // 꺾인 자리(가로획 시작)부터 남긴다
     expect(cut[0][1] * page.height).toBeCloseTo(100, 0);
-    const firm = st(hooked(100, 100, 4.2, 0.4));
-    expect(settlePoints(firm, page, 1, 1)).toBe(firm.points);
-    expect(settlePoints(firm, page, 1, 2).length).toBeLessThan(firm.points.length);
+    // 더 긴 것은 일부러 쓴 삐침 — 강하게도 그대로
+    for (const hook of [5.6, 8.4]) {
+      const flick = st(hooked(100, 100, hook, 0.3));
+      expect(settlePoints(flick, page, 1, 2)).toBe(flick.points);
+    }
   });
   it("강하게도 눌러 쓴(몸통 필압 그대로) 꺾임은 자르지 않는다 — 일부러 꺾은 획", () => {
     const pressedHook = st(hooked(100, 100, 8.4, 0.5));
     expect(settlePoints(pressedHook, page, 1, 2)).toBe(pressedHook.points);
   });
   it("끄기는 쓴 그대로", () => {
-    const short = st(hooked(100, 100, 4.2, 0.3));
+    const short = st(hooked(100, 100, 2.1, 0.3));
     expect(settlePoints(short, page, 1, 0)).toBe(short.points);
   });
 });
@@ -389,7 +391,7 @@ describe("비교 그림·측정: 갈고리와 펜 튐 (v0.73)", () => {
     expect(e.bounce).toBe(1);
   });
   it("갈고리를 보통이 놓치고 강하게가 잡는 획이 많으면 강하게를 추천한다", () => {
-    const strokes = Array.from({ length: 10 }, (_, i) => hooked(50, 40 + i * 30, 8.4, 0.3, 0.5, 60, i * 1000));
+    const strokes = Array.from({ length: 10 }, (_, i) => hooked(50, 40 + i * 30, 3.5, 0.3, 0.5, 60, i * 1000));
     const e = readEnds([{ strokes, page }], pen, 1, 2);
     expect(e.hookStrokes).toBe(10);
     expect(e.hookNormal).toBe(0);
@@ -407,7 +409,7 @@ describe("비교 그림·측정: 갈고리와 펜 튐 (v0.73)", () => {
     expect(e.bounce).toBe(0);
   });
   it("갈고리를 잴 획이 모자라면 보통", () => {
-    const strokes = Array.from({ length: 4 }, (_, i) => hooked(50, 40 + i * 30, 8.4, 0.3, 0.5, 60, i * 1000));
+    const strokes = Array.from({ length: 4 }, (_, i) => hooked(50, 40 + i * 30, 3.5, 0.3, 0.5, 60, i * 1000));
     expect(readEnds([{ strokes, page }], pen, 1, 2).trim).toBe(1);
   });
 });
