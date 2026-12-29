@@ -199,13 +199,18 @@ export function smoothPoints(pts: InkPoint[], posRadius = POS_RADIUS, pressureRa
 const CURVE_SIGMA = 0.45;
 
 /**
- * 휜 곳에서도 지키는 다듬는 폭 (v0.78, 획의 폭 sigma에 대한 비율): 보통 세기의 폭 — 이보다 센 세기(강하게·최대)만 줄어든다.
- * 세기는 획의 smoothR로 안다. 보통·약하게·끄기는 1 (줄이지 않음)
+ * 휜 곳에서도 지키는 다듬는 폭 (획의 폭 sigma에 대한 비율): 약하게의 폭 (v0.79 — 0.78은 보통의 폭이라, 휘갈겨 쓴 작은 글씨의
+ * 반지름 1~3px 고리가 보통 세기에서도 줄었다). 세기는 획의 smoothR로 안다(보통은 없음 = 2). 약하게·끄기(1)는 1 (줄이지 않음)
  */
 export function curveFloor(smoothR: unknown): number {
-  const base = stabilizeOf(2).sigma;
-  const level = STABILIZE_LEVELS.find((l) => l.radius === smoothR && l.sigma > base);
-  return level ? base / level.sigma : 1;
+  const level = STABILIZE_LEVELS.find((l) => l.radius === strokeSmoothRadius(smoothR) && l.sigma > CURVE_FLOOR_PX);
+  return level ? CURVE_FLOOR_PX / level.sigma : 1;
+}
+const CURVE_FLOOR_PX = 0.6;
+
+/** 작은 글씨를 쓰는 중의 떨림 거르기 거리 (v0.79): 세기 값의 40% — 1px씩 거르면 7~10px 글자의 고리·꺾임이 깎였다 */
+export function smallTol(tol: number): number {
+  return Math.min(tol, Math.max(0.25, tol * 0.4));
 }
 
 /**

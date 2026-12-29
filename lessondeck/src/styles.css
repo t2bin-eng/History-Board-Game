@@ -3297,6 +3297,62 @@ button.tb-note:active {
   font-weight: 600;
 }
 
+/* 맨 위 한 줄 단추 (v0.79): 그림 + 짧은 이름 */
+.ctx-quick {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.09);
+}
+
+.ctx-menu .ctx-quick button {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 60px;
+  min-height: 56px;
+  padding: 4px 2px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.ctx-quick svg {
+  color: var(--icon-muted);
+}
+
+.ctx-quick button:disabled svg {
+  color: inherit;
+}
+
+/* 하위 메뉴 (v0.79): 줄 끝 화살표 · 맨 위 돌아가기 */
+.ctx-label small {
+  display: block;
+  overflow: hidden;
+  max-width: 200px;
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-more {
+  flex: none;
+  margin-right: -4px;
+  color: var(--icon-muted);
+}
+
+.ctx-menu .ctx-back {
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
 .ctx-group + .ctx-group {
   margin-top: 4px;
   padding-top: 4px;
@@ -3326,7 +3382,7 @@ button.tb-note:active {
 }
 
 .ctx-menu button:disabled {
-  color: var(--icon-disabled);
+  opacity: 0.42;
   cursor: default;
 }
 
@@ -4404,41 +4460,18 @@ body:has(.select-bar) .toast {
   -webkit-user-drag: none;
 }
 
-.popup-close {
+/* 크게 본 그림의 단추 줄 (v0.79): 그림 밖 위 — 그림을 가리지 않는다 */
+.popup-bar {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  border-radius: 50%;
-  background: rgba(20, 20, 20, 0.72);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.popup-close:active {
-  background: rgba(0, 0, 0, 0.9);
-}
-
-/* 크게 본 그림 위 판서의 실행 취소·다시 실행 (v0.64): 닫기 단추 반대쪽 위 */
-.popup-tools {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 1;
+  z-index: 21;
   display: flex;
   gap: 8px;
+  transform: translateY(-100%);
+  pointer-events: auto;
+  touch-action: none;
 }
 
-.popup-tools button {
+.popup-bar button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -4454,12 +4487,12 @@ body:has(.select-bar) .toast {
   touch-action: manipulation;
 }
 
-.popup-tools button:disabled {
+.popup-bar button:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-.popup-tools button:not(:disabled):active {
+.popup-bar button:not(:disabled):active {
   background: rgba(0, 0, 0, 0.9);
 }
 
@@ -9741,5 +9774,285 @@ body {
 
   .toast {
     background: rgb(var(--deep-rgb));
+  }
+}
+
+/* ── 펜 설정 창의 칸 · 수업 도구의 칸 (v0.79) ── */
+.ts-tabs,
+.ct-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.07);
+}
+
+.ts-tabs {
+  margin-bottom: 12px;
+}
+
+.ts-tabs button,
+.ct-tabs button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ts-tabs button.on,
+.ct-tabs button.on {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(var(--shadow-rgb), 0.18);
+  color: var(--text);
+}
+
+/* ── 수업 도구 (v0.79, src/ui/ClassTools.tsx) ── */
+.class-tools {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 344px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.class-tools.dragging {
+  cursor: grabbing;
+}
+
+.ct-head,
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ct-head .ct-tabs {
+  flex: 1;
+}
+
+.ct-tabs button {
+  padding: 0 5px;
+  font-size: 12.5px;
+}
+
+.ct-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.ct-icon:active {
+  background: var(--hover);
+}
+
+.class-tools .ct-time {
+  font-size: 92px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  letter-spacing: -2px;
+  text-align: center;
+}
+
+.class-tools.small {
+  width: auto;
+  padding: 6px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.class-tools.small .ct-time {
+  font-size: 32px;
+  letter-spacing: -0.5px;
+}
+
+.class-tools.done {
+  border-color: var(--danger);
+  animation: ct-done 0.7s ease-in-out 6;
+}
+
+.class-tools.done .ct-time {
+  color: var(--danger);
+}
+
+@keyframes ct-done {
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--danger) 35%, transparent), var(--glass-shadow);
+  }
+}
+
+.class-tools .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  white-space: nowrap;
+}
+
+.class-tools .ct-main {
+  flex: 1;
+}
+
+.class-tools .ts-toggle {
+  width: 100%;
+}
+
+.ct-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 104px;
+}
+
+.ct-picked small {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.ct-picked span {
+  display: grid;
+  place-items: center;
+  min-width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-picked span:only-child {
+  min-width: 124px;
+  height: 100px;
+  border-radius: 26px;
+  font-size: 72px;
+}
+
+.ct-picked.many span {
+  min-width: 50px;
+  height: 46px;
+  border-radius: 14px;
+  font-size: 25px;
+}
+
+.ct-picked.rolling span {
+  opacity: 0.55;
+}
+
+.ct-steps {
+  justify-content: space-between;
+}
+
+.ct-step {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ct-step small {
+  width: 100%;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ct-step strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-step button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--btn-border);
+  border-radius: 12px;
+  background: var(--btn-bg);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ct-step button:disabled {
+  color: var(--icon-disabled);
+}
+
+.ct-skip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ct-skip input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.ct-drawn {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .class-tools.done {
+    animation: none;
   }
 }

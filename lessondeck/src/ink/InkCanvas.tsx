@@ -11,16 +11,17 @@ import { defaultShape, dragShape, lineSpec, makeShapeStroke, type ShapeTool } fr
 import { holdResult, liftResult, writingSize } from "./holdShape";
 import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
+import { stillWatch } from "../lib/stillPress";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
-import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
+import { keepPoint, SMOOTH_V2, smallTol, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
 import { learnStroke } from "./handLearn";
 import { curvePressure, handBounce, handSmall, handTrim, pressureGamma } from "./handProfile";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
 import { LASSO_TAP_PX } from "./selection";
-import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL } from "./doubleTap";
+import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL, writingSmall } from "./doubleTap";
 import type { InkPoint, PenNib, Stroke, Tool } from "./types";
 
 interface Props {
@@ -98,6 +99,8 @@ interface Gesture {
   lastErase: { x: number; y: number } | null;
   /** 도형 보정: 멈춘 자리(화면 px)와 타이머 */
   holdAt: { x: number; y: number };
+  /** 멈춘 자리에서 지나간 길이 재기 (v0.79, 작은 획만) */
+  holdStill: ((x: number, y: number) => boolean) | null;
   holdTimer: number;
   /** 직선이 된 뒤의 시작점 (페이지 px). 떼기 전까지 끝점이 펜을 따라온다 */
   straight: { start: [number, number] } | null;
@@ -117,6 +120,8 @@ interface Gesture {
   pending: InkPoint | null;
   /** 떨림으로 보는 거리 (화면 px, v0.42 손떨림 보정 세기) */
   jitterTol: number;
+  /** 작은 글씨를 쓰는 중에 시작한 획 (v0.79) */
+  tiny: boolean;
   /** 필압 곡선 (v0.72, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 감마 — 펜 필압 p를 p^gamma로 */
   gamma: number;
   /** 시작·끝 다듬기 세기 (v0.73, 내 필기에 맞추기): 펜을 댈 때의 기기 필기 프로필 */
@@ -160,6 +165,8 @@ const TINY_PX = 7;
 const SMALL_LINE_DEV_PX = 2;
 /** 작은 획은 이만큼(화면 px) 안에 머물러야 멈춘 것 (보통 HOLD_SLOP 8px — 작은 획을 천천히 그으면 다 긋기 전에 멈춘 것으로 보였다. v0.55: 3 → 5, 펜을 멈춘 동안의 떨림) */
 const HOLD_SLOP_SMALL = 5;
+/** 멈춘 자리에서 지나가도 되는 길이 (화면 px, v0.79): 가만히 든 펜의 떨림(지름 1~2px)은 step보다 작아 세지 않는다 */
+const HOLD_TRAVEL = { travel: 7.5, step: 2.5 };
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
 const SMALL_KEEP = 5;
 /** 레이저 펜: 뗀 뒤 이만큼 그대로 있다가 이만큼 동안 사라진다 */
@@ -698,6 +705,8 @@ export function InkCanvas(props: Props) {
             nib: tool === "pen" ? props0.nib : undefined,
             opacity: tool === "pen" && typeof props0.opacity === "number" && props0.opacity < 1 ? props0.opacity : undefined,
           };
+      // 작은 글씨를 쓰는 중 (v0.79): 떨림 거르기·시작과 끝 자르기·튄 획 잇기를 약하게
+      const tiny = tool === "pen" && writingSmall(recentInk(), handSmall());
       gesture = {
         pointerId: e.pointerId,
         pointerType: pointerKind(e),
@@ -711,6 +720,7 @@ export function InkCanvas(props: Props) {
         erased: false,
         viaDown: e.type === "pointerdown",
         holdAt: { x: e.clientX, y: e.clientY },
+        holdStill: null,
         lockR: HOLD_KEEP,
         smallLine: false,
         ext: { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY },
@@ -722,7 +732,8 @@ export function InkCanvas(props: Props) {
         shaped: false,
         drag: null,
         lastErase: null,
-        jitterTol: stabilizeOf(props0.stabilize).tol,
+        jitterTol: tiny ? smallTol(stabilizeOf(props0.stabilize).tol) : stabilizeOf(props0.stabilize).tol,
+        tiny,
         gamma: pressureGamma(),
         trim: handTrim(),
         small: handSmall(),
@@ -781,7 +792,7 @@ export function InkCanvas(props: Props) {
       const lastStroke = renderedRef.current[renderedRef.current.length - 1];
       if (prevLift && gesture.pointerType === "pen" && !style.straight && lastStroke?.id === prevLift.id) {
         const widthScreen = unitsToPx(style.width, page()) * gesture.scale;
-        const kind = bounceRelation(prevLift, performance.now(), [e.clientX, e.clientY], penStyleKey(gesture.stroke), widthScreen, BOUNCE_WINDOWS[handBounce()]);
+        const kind = bounceRelation(prevLift, performance.now(), [e.clientX, e.clientY], penStyleKey(gesture.stroke), widthScreen, BOUNCE_WINDOWS[handBounce()], gesture.tiny);
         if (kind) gesture.bounce = { kind, prev: prevLift };
       }
       lastLift = null;
@@ -1040,9 +1051,15 @@ export function InkCanvas(props: Props) {
         if (ev.clientY < ext.y0) ext.y0 = ev.clientY;
         if (ev.clientY > ext.y1) ext.y1 = ev.clientY;
       }
-      const slop = Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) < gesture.small ? HOLD_SLOP_SMALL : HOLD_SLOP;
-      if (Math.hypot(e.clientX - gesture.holdAt.x, e.clientY - gesture.holdAt.y) > slop) {
+      // v0.79: 그 안에서 이어 쓰는 중이면(지나간 길이가 HOLD_TRAVEL 넘음) 멈춘 것이 아니다 — 휘갈겨 쓴 작은 글씨가 도형·직선이 되지 않게
+      const tinyStroke = Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0) < gesture.small;
+      const radius = tinyStroke ? HOLD_SLOP_SMALL : HOLD_SLOP;
+      let moved = Math.hypot(e.clientX - gesture.holdAt.x, e.clientY - gesture.holdAt.y) > radius;
+      gesture.holdStill ??= stillWatch(gesture.holdAt.x, gesture.holdAt.y, { ...HOLD_TRAVEL, radius: Infinity });
+      for (const ev of events) if (!gesture.holdStill(ev.clientX, ev.clientY) && tinyStroke) moved = true;
+      if (moved) {
         gesture.holdAt = { x: e.clientX, y: e.clientY };
+        gesture.holdStill = null;
         armHold(gesture);
       }
       if (gesture.straight) {
@@ -1173,7 +1190,7 @@ export function InkCanvas(props: Props) {
       }
       const raw = stroke.points.slice();
       // 댈 때·뗄 때 갈고리 자르기 (v0.47.2, 실제 필압이 있는 펜 획만)·미끄러짐 혹 (v0.53): 도형·곧게 긋기 제외
-      if (freehand) stroke.points = settlePoints(stroke, p0, z0, g.trim);
+      if (freehand) stroke.points = settlePoints(stroke, p0, z0, g.trim, g.tiny);
       if (g.drag) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로
@@ -1243,7 +1260,7 @@ export function InkCanvas(props: Props) {
       // 두 획 화살표 (v0.62): 먼저 쓴 그대로(앞 획 + 이 획)를 남기고 그다음 화살표로 — 실행 취소 한 번이면 쓴 그대로
       if (g.pair && g.pair.prevIds.every((id) => renderedRef.current.some((x) => x.id === id))) {
         const drawn = g.pair.drawn;
-        if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0, g.trim);
+        if (!drawn.shape) drawn.points = settlePoints(drawn, p0, z0, g.trim, g.tiny);
         propsRef.current.onCommit([...renderedRef.current, drawn]);
         replaced = g.pair.prevIds;
         pushLog("두 획을 화살표로 바꿈");
@@ -1251,7 +1268,7 @@ export function InkCanvas(props: Props) {
       // 멈춰서 다듬은 곡선 (v0.71): 두 획 화살표처럼 먼저 쓴 그대로를 남기고 그다음 다듬은 곡선으로 — 실행 취소 한 번이면 쓴 그대로
       if (g.smoothedFrom && !g.pair) {
         const drawn = g.smoothedFrom;
-        drawn.points = settlePoints(drawn, p0, z0, g.trim);
+        drawn.points = settlePoints(drawn, p0, z0, g.trim, g.tiny);
         propsRef.current.onCommit([...renderedRef.current, drawn]);
       }
       const kept = replaced.length ? renderedRef.current.filter((x) => !replaced.includes(x.id)) : renderedRef.current;

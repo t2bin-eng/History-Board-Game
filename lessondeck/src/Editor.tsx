@@ -54,6 +54,7 @@ import {
   Undo2,
   Lock,
   LockOpen,
+  Timer,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -192,7 +193,9 @@ import { IconButton } from "./ui/IconButton";
 import { DocTabs } from "./ui/DocTabs";
 import { PenWheel } from "./ui/PenWheel";
 import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
-import { ContextMenu, type MenuGroups } from "./ui/ContextMenu";
+import { ClassTools } from "./ui/ClassTools";
+import { setClassTools, useClassTools } from "./lib/classTools";
+import { ContextMenu, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ScanDialog } from "./ui/ScanDialog";
 import { HandCalibration, type HandApply } from "./ui/HandCalibration";
@@ -281,6 +284,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const theme = useTheme();
   /** 테마 고르기 창 (v0.49) */
   const [themeOpen, setThemeOpen] = useState(false);
+  const classToolsOpen = useClassTools().open;
   /** PDF로 내보내기 창 (v0.58) */
   const [pdfOpen, setPdfOpen] = useState(false);
   /** AI 창: 기기 저장소에 아무것도 쓰지 않는다 */
@@ -2323,7 +2327,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     });
   };
 
-  const menuGroups = (): { title?: string; groups: MenuGroups } => {
+  /** 수업 도구 (v0.79): 페이지 메뉴·⋮ 더보기·강의 모드 넘기기 바 */
+  const openClassTools = () => setClassTools({ open: true, small: false });
+  const toolsItem = { label: "수업 도구", note: "타이머 · 초시계 · 번호 뽑기", icon: <Timer size={18} />, onSelect: openClassTools };
+  const menuGroups = (): { title?: string; quick?: MenuRow; groups: MenuGroups } => {
     if (!menu) return { groups: [] };
     if (menu.kind === "box") {
       const box = findBox(menu.boxId);
@@ -2340,6 +2347,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (box.locked) {
         return {
           title: `${box.veil ? "베일" : box.link ? "링크" : "글상자"} (잠김)`,
+          quick: [
+            {
+              label: "복사",
+              icon: <Copy size={18} />,
+              hint: "Ctrl+C",
+              onSelect: () => {
+                copyBox(id);
+                showToast("상자를 복사했습니다. 붙일 곳을 길게 누르세요");
+              },
+            },
+            { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicateBox(id) },
+            { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+          ],
           groups: [
             [
               openLink,
@@ -2353,24 +2373,25 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 },
               },
             ],
-            [
-              {
-                label: "복사",
-                icon: <Copy size={18} />,
-                hint: "Ctrl+C",
-                onSelect: () => {
-                  copyBox(id);
-                  showToast("상자를 복사했습니다. 붙일 곳을 길게 누르세요");
-                },
-              },
-              { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicateBox(id) },
-              { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
-            ],
           ],
         };
       }
       return {
         title: box.veil ? "베일" : box.link ? "링크" : "글상자",
+        quick: [
+          {
+            label: "복사",
+            icon: <Copy size={18} />,
+            hint: "Ctrl+C",
+            onSelect: () => {
+              copyBox(id);
+              showToast("상자를 복사했습니다. 붙일 곳을 길게 누르세요");
+            },
+          },
+          { label: "잘라내기", icon: <Scissors size={18} />, hint: "Ctrl+X", onSelect: () => cutBox(id) },
+          { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicateBox(id) },
+          { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+        ],
         groups: [
           [
             box.link &&
@@ -2411,20 +2432,6 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             },
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setBoxLocked(id, true) },
           ],
-          [
-            {
-              label: "복사",
-              icon: <Copy size={18} />,
-              hint: "Ctrl+C",
-              onSelect: () => {
-                copyBox(id);
-                showToast("상자를 복사했습니다. 붙일 곳을 길게 누르세요");
-              },
-            },
-            { label: "잘라내기", icon: <Scissors size={18} />, hint: "Ctrl+X", onSelect: () => cutBox(id) },
-            { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicateBox(id) },
-            { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
-          ],
           [{ label: "지우기", icon: <Trash2 size={18} />, danger: true, onSelect: () => deleteBox(id) }],
         ],
       };
@@ -2453,6 +2460,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (found.sticker.locked) {
         return {
           title: found.sticker.popup ? "팝업 그림 (잠김)" : "스티커 (잠김)",
+          quick: [
+            { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
+            { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
+            { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+          ],
           groups: [
             [
               { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setStickerLocked(id, false) },
@@ -2465,16 +2477,17 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 },
               },
             ],
-            [
-              { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
-              { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
-              { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
-            ],
           ],
         };
       }
       return {
         title: "스티커",
+        quick: [
+          { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
+          { label: "잘라내기", icon: <Scissors size={18} />, hint: "Ctrl+X", onSelect: () => void copySticker(id, true) },
+          { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
+          { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
+        ],
         groups: [
           [
             { label: "크기·위치", icon: <Move size={18} />, onSelect: () => selectSticker(id) },
@@ -2497,6 +2510,16 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   },
                 ]),
             { label: "꾸미기", icon: <Paintbrush size={18} />, onSelect: () => selectSticker(id, true) },
+            {
+              label: "순서",
+              icon: <BringToFront size={18} />,
+              children: [
+                [
+                  { label: "맨 앞으로", icon: <BringToFront size={18} />, onSelect: () => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, "front")) },
+                  { label: "맨 뒤로", icon: <SendToBack size={18} />, onSelect: () => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, "back")) },
+                ],
+              ],
+            },
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setStickerLocked(id, true) },
             // 팝업 그림에서 화살표 (v0.52)
             ...(findSticker(id)?.sticker.popup
@@ -2512,24 +2535,6 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 ]
               : []),
           ],
-          [
-            { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
-            { label: "잘라내기", icon: <Scissors size={18} />, hint: "Ctrl+X", onSelect: () => void copySticker(id, true) },
-            { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
-            { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
-          ],
-          [
-            {
-              label: "맨 앞으로",
-              icon: <BringToFront size={18} />,
-              onSelect: () => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, "front")),
-            },
-            {
-              label: "맨 뒤로",
-              icon: <SendToBack size={18} />,
-              onSelect: () => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, "back")),
-            },
-          ],
           [{ label: "지우기", icon: <Trash2 size={18} />, danger: true, onSelect: () => deleteSticker(id) }],
         ],
       };
@@ -2541,24 +2546,30 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       const isHidden = doc.hidden.includes(id);
       return {
         title: `${i + 1}쪽`,
+        quick: [
+          { label: "복사", icon: <Copy size={18} />, onSelect: () => void copyPage(id) },
+          { label: "잘라내기", icon: <Scissors size={18} />, disabled: doc.pages.length <= 1, onSelect: () => void copyPage(id, true) },
+          { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicatePage(id) },
+          { label: isHidden ? "보이기" : "숨기기", icon: isHidden ? <Eye size={18} /> : <EyeOff size={18} />, onSelect: () => toggleHidden(id) },
+        ],
         groups: [
           [
-            { label: "복사", icon: <Copy size={18} />, onSelect: () => void copyPage(id) },
-            { label: "잘라내기", icon: <Scissors size={18} />, disabled: doc.pages.length <= 1, onSelect: () => void copyPage(id, true) },
-            { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicatePage(id) },
+            {
+              label: "붙여넣기",
+              icon: <ClipboardPaste size={18} />,
+              children: [
+                [
+                  { label: "앞에 붙여넣기", short: "앞에", icon: <ClipboardPaste size={18} />, onSelect: () => void pasteAsNewPage(i) },
+                  { label: "뒤에 붙여넣기", short: "뒤에", icon: <ClipboardPaste size={18} />, onSelect: () => void pasteAsNewPage(i + 1) },
+                ],
+              ],
+            },
             canTemplateCopy(doc.pages[i]) && { label: "같은 바탕으로 새 페이지", icon: <FileStack size={18} />, onSelect: () => templateCopy(id) },
             doc.pages[i].kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(id, menu.x, menu.y) },
             { label: thumbPageId === id ? "썸네일에서 빼기" : "썸네일로 고르기", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(id) },
             { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(id) },
           ],
-          [
-            { label: "앞에 붙여넣기", icon: <ClipboardPaste size={18} />, onSelect: () => void pasteAsNewPage(i) },
-            { label: "뒤에 붙여넣기", icon: <ClipboardPaste size={18} />, onSelect: () => void pasteAsNewPage(i + 1) },
-          ],
-          [
-            { label: isHidden ? "보이기" : "숨기기", icon: isHidden ? <Eye size={18} /> : <EyeOff size={18} />, onSelect: () => toggleHidden(id) },
-            { label: "삭제", icon: <Trash2 size={18} />, danger: true, disabled: doc.pages.length <= 1, onSelect: () => deletePage(id) },
-          ],
+          [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, disabled: doc.pages.length <= 1, onSelect: () => deletePage(id) }],
         ],
       };
     }
@@ -2566,104 +2577,91 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       const at = menu.at;
       return {
         title: currentPage ? (pageNumberLabel(doc.pages, doc.hidden, currentPage.id) ?? undefined) : undefined,
+        quick: [
+          { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere(at) },
+          { label: "실행 취소", icon: <Undo2 size={18} />, hint: "Ctrl+Z", disabled: !canUndo, onSelect: undo },
+          { label: "다시 실행", icon: <Redo2 size={18} />, hint: "Ctrl+Y", disabled: !pageInk?.future.length, onSelect: () => inkAction({ type: "redo" }) },
+          // 펜 원형 메뉴 (v0.67): 펜으로 같은 자리를 빠르게 두 번 눌러도 열린다
+          (tool === "pen" || tool === "highlighter") && { label: "펜 메뉴", icon: <PenTool size={18} />, hint: "펜 두 번 톡", onSelect: () => openWheel(menu.x, menu.y) },
+        ],
         groups: [
           [
-            { label: pasteHereLabel(), icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere(at) },
-            at && {
-              label: "글상자",
-              icon: <Type size={18} />,
-              onSelect: () => {
-                setTextMode(true);
-                createBox(at.x, at.y);
-              },
-            },
-            at && !aiMode && { label: "링크", icon: <Link2 size={18} />, onSelect: () => createLinkBox(at) },
-            at && strokes.length > 0 && { label: "여백 넣기", icon: <UnfoldVertical size={18} />, onSelect: () => openSpacer(at.y) },
-            at && {
-              label: "베일 (가리기)",
-              icon: <Blinds size={18} />,
-              onSelect: () => {
-                setTextMode(true);
-                createVeil({ x: at.x, y: at.y, w: 0, h: 0 });
-              },
-            },
             {
-              label: "이미지",
-              icon: <ImagePlus size={18} />,
-              onSelect: () => pickFile("sticker", pageIndex, at),
+              label: "넣기",
+              icon: <Plus size={18} />,
+              children: [
+                [
+                  at && {
+                    label: "글상자",
+                    icon: <Type size={18} />,
+                    onSelect: () => {
+                      setTextMode(true);
+                      createBox(at.x, at.y);
+                    },
+                  },
+                  { label: "이미지", icon: <ImagePlus size={18} />, onSelect: () => pickFile("sticker", pageIndex, at) },
+                  { label: "도형", icon: <Shapes size={18} />, onSelect: () => setPopover({ kind: "shapes", ...pickerAt(menu.x, menu.y) }) },
+                  at && !aiMode && { label: "링크", icon: <Link2 size={18} />, onSelect: () => createLinkBox(at) },
+                  at && {
+                    label: "베일 (가리기)",
+                    short: "베일",
+                    icon: <Blinds size={18} />,
+                    onSelect: () => {
+                      setTextMode(true);
+                      createVeil({ x: at.x, y: at.y, w: 0, h: 0 });
+                    },
+                  },
+                  at && strokes.length > 0 && { label: "여백 넣기", short: "여백", icon: <UnfoldVertical size={18} />, onSelect: () => openSpacer(at.y) },
+                ],
+              ],
             },
-            {
-              label: "도형",
-              icon: <Shapes size={18} />,
-              onSelect: () => setPopover({ kind: "shapes", ...pickerAt(menu.x, menu.y) }),
+            !aiMode && {
+              label: "새 페이지",
+              icon: <FilePlus2 size={18} />,
+              children: [
+                [
+                  {
+                    label: "빈 페이지 추가",
+                    short: "빈 페이지",
+                    icon: <FilePlus2 size={18} />,
+                    // 빈 페이지에서는 같은 바탕(템플릿)으로 (v0.45)
+                    onSelect: () => addBlank(pageIndex + 1, currentPage?.kind === "blank" ? currentPage.background : "plain"),
+                  },
+                  canTemplateCopy(currentPage) &&
+                    currentPage?.kind !== "blank" && { label: "같은 바탕으로 새 페이지", short: "같은 바탕", icon: <FileStack size={18} />, onSelect: () => templateCopy(currentPage!.id) },
+                  currentPage && { label: "페이지 복제", short: "복제", icon: <CopyPlus size={18} />, onSelect: () => duplicatePage(currentPage.id) },
+                ],
+              ],
             },
-            // 펜 원형 메뉴 (v0.67): 펜으로 같은 자리를 빠르게 두 번 눌러도 열린다
-            (tool === "pen" || tool === "highlighter") && {
-              label: "펜 메뉴",
-              icon: <PenTool size={18} />,
-              hint: "펜 두 번 톡",
-              onSelect: () => openWheel(menu.x, menu.y),
-            },
+            !aiMode &&
+              currentPage && {
+                label: "이 페이지",
+                icon: <FileStack size={18} />,
+                children: [
+                  [
+                    { label: "페이지 복사", short: "복사", icon: <Copy size={18} />, onSelect: () => void copyPage(currentPage.id) },
+                    { label: "페이지 잘라내기", short: "잘라내기", icon: <Scissors size={18} />, disabled: doc.pages.length <= 1, onSelect: () => void copyPage(currentPage.id, true) },
+                  ],
+                  [
+                    currentPage.kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(currentPage.id, menu.x, menu.y) },
+                    { label: thumbPageId === currentPage.id ? "썸네일에서 빼기" : "썸네일로 고르기", short: "썸네일", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(currentPage.id) },
+                    currentPage.cut && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
+                    { label: "그림으로 내보내기", short: "그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
+                  ],
+                ],
+              },
+            !aiMode && isWebPage(currentPage) && { label: "새로고침", icon: <RotateCw size={18} />, onSelect: reloadWebPage },
           ],
           [
-            {
-              label: "실행 취소",
-              icon: <Undo2 size={18} />,
-              hint: "Ctrl+Z",
-              disabled: !canUndo,
-              onSelect: undo,
-            },
-            {
-              label: "다시 실행",
-              icon: <Redo2 size={18} />,
-              hint: "Ctrl+Y",
-              disabled: !pageInk?.future.length,
-              onSelect: () => inkAction({ type: "redo" }),
-            },
-            strokes.length > 0 && { label: "필기 지우기", icon: <Eraser size={18} />, onSelect: () => inkAction({ type: "clear" }) },
-          ],
-          !aiMode && [
-            {
-              label: "빈 페이지 추가",
-              icon: <FilePlus2 size={18} />,
-              // 빈 페이지에서는 같은 바탕(템플릿)으로 (v0.45)
-              onSelect: () => addBlank(pageIndex + 1, currentPage?.kind === "blank" ? currentPage.background : "plain"),
-            },
-            canTemplateCopy(currentPage) && currentPage?.kind !== "blank" && {
-              label: "같은 바탕으로 새 페이지",
-              icon: <FileStack size={18} />,
-              onSelect: () => templateCopy(currentPage!.id),
-            },
-            currentPage?.kind === "blank" && {
-              label: "바탕 바꾸기",
-              icon: <LayoutTemplate size={18} />,
-              onSelect: () => openTemplatePicker(currentPage.id, menu.x, menu.y),
-            },
-            currentPage && { label: "페이지 복제", icon: <CopyPlus size={18} />, onSelect: () => duplicatePage(currentPage.id) },
-            currentPage && { label: "페이지 복사", icon: <Copy size={18} />, onSelect: () => void copyPage(currentPage.id) },
-            currentPage && {
-              label: "페이지 잘라내기",
-              icon: <Scissors size={18} />,
-              disabled: doc.pages.length <= 1,
-              onSelect: () => void copyPage(currentPage.id, true),
-            },
-            currentPage && {
-              label: thumbPageId === currentPage.id ? "썸네일에서 빼기" : "썸네일로 고르기",
-              icon: <BookImage size={18} />,
-              onSelect: () => void chooseThumb(currentPage.id),
-            },
-            currentPage?.cut && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
-            currentPage && { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
-            isWebPage(currentPage) && { label: "새로고침", icon: <RotateCw size={18} />, onSelect: reloadWebPage },
-          ],
-          !aiMode && [
-            lecture
-              ? { label: "강의 끝내기", icon: <Minimize2 size={18} />, hint: "Esc", onSelect: exitLecture }
-              : { label: "강의 모드", icon: <Presentation size={18} />, hint: "F5", onSelect: enterLecture },
+            !aiMode &&
+              (lecture
+                ? { label: "강의 끝내기", icon: <Minimize2 size={18} />, hint: "Esc", onSelect: exitLecture }
+                : { label: "강의 모드", icon: <Presentation size={18} />, hint: "F5", onSelect: enterLecture }),
+            !aiMode && toolsItem,
             !paletteOpen && { label: "펜 바 보이기", icon: <Palette size={18} />, onSelect: () => setPaletteOpen(true) },
-            onAi && { label: "AI로 보내기", icon: <AiIcon size={18} />, onSelect: () => void startAi() },
+            !aiMode && onAi && { label: "AI로 보내기", icon: <AiIcon size={18} />, onSelect: () => void startAi() },
           ],
-          aiMode && [!paletteOpen && { label: "펜 바 보이기", icon: <Palette size={18} />, onSelect: () => setPaletteOpen(true) }],
+          [strokes.length > 0 && { label: "필기 지우기", icon: <Eraser size={18} />, danger: true, onSelect: () => inkAction({ type: "clear" }) }],
         ],
       };
     }
@@ -2671,36 +2669,54 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       groups: [
         [
           { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: rename },
-          { label: "내보내기", icon: <Share2 size={18} />, onSelect: exportDoc },
-          { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setPdfOpen(true) },
-          currentPage && { label: "이 페이지 그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
+          {
+            label: "내보내기",
+            icon: <Share2 size={18} />,
+            children: [
+              [
+                { label: "레슨덱 파일로", short: "레슨덱 파일", note: "다른 기기·선생님과 나누기 (필기까지 그대로)", icon: <Share2 size={18} />, onSelect: exportDoc },
+                { label: "PDF로 내보내기", short: "PDF", icon: <FileDown size={18} />, onSelect: () => setPdfOpen(true) },
+                currentPage && { label: "이 페이지 그림으로", short: "그림", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
+              ],
+            ],
+          },
           !aiMode && { label: "문서 복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateThisDoc() },
         ],
         [
-          { label: "도형 보정", icon: <Ruler size={18} />, checked: straighten, onSelect: () => setStraighten((v) => !v) },
-          { label: "필기 보정", icon: <Sparkles size={18} />, checked: beautify, onSelect: () => setBeautify((v) => !v) },
-        ],
-        [
+          !aiMode && toolsItem,
           {
-            label: "테마 · 화면 밝기",
-            icon: <Palette size={18} />,
-            onSelect: () => setThemeOpen(true),
+            label: "보기",
+            icon: <Eye size={18} />,
+            children: [
+              [
+                {
+                  label: "이어 보기 (세로 스크롤)",
+                  short: "이어 보기",
+                  icon: <Rows3 size={18} />,
+                  checked: viewMode === "scroll",
+                  onSelect: () => {
+                    const next = viewMode === "scroll" ? "single" : "scroll";
+                    setViewMode(next);
+                    showToast(next === "scroll" ? "이어 보기: 페이지를 위아래로 스크롤합니다" : "한 장씩 보기: 옆으로 넘깁니다");
+                  },
+                },
+                { label: "펜 바", icon: <PenTool size={18} />, checked: paletteOpen, onSelect: () => setPaletteOpen((v) => !v) },
+                { label: "페이지 바", icon: <PanelLeft size={18} />, checked: pagePanelOpen, onSelect: () => setPagePanelOpen((v) => !v) },
+              ],
+              [{ label: "테마 · 화면 밝기", short: "테마", icon: <Palette size={18} />, onSelect: () => setThemeOpen(true) }],
+            ],
           },
           {
-            label: "이어 보기 (세로 스크롤)",
-            icon: <Rows3 size={18} />,
-            checked: viewMode === "scroll",
-            onSelect: () => {
-              const next = viewMode === "scroll" ? "single" : "scroll";
-              setViewMode(next);
-              showToast(next === "scroll" ? "이어 보기: 페이지를 위아래로 스크롤합니다" : "한 장씩 보기: 옆으로 넘깁니다");
-            },
+            label: "필기 설정",
+            icon: <Sparkles size={18} />,
+            children: [
+              [
+                { label: "도형 보정", icon: <Ruler size={18} />, checked: straighten, onSelect: () => setStraighten((v) => !v) },
+                { label: "필기 보정", icon: <Sparkles size={18} />, checked: beautify, onSelect: () => setBeautify((v) => !v) },
+                { label: "입력 디버그", icon: <Activity size={18} />, checked: debugOpen, onSelect: () => setDebugOpen((v) => !v) },
+              ],
+            ],
           },
-        ],
-        [
-          { label: "펜 바", icon: <Palette size={18} />, checked: paletteOpen, onSelect: () => setPaletteOpen((v) => !v) },
-          { label: "페이지 바", icon: <PanelLeft size={18} />, checked: pagePanelOpen, onSelect: () => setPagePanelOpen((v) => !v) },
-          { label: "입력 디버그", icon: <Activity size={18} />, checked: debugOpen, onSelect: () => setDebugOpen((v) => !v) },
         ],
       ],
     };
@@ -3455,6 +3471,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 >
                   <Palette size={20} />
                 </button>
+                <button
+                  aria-label="수업 도구"
+                  title="수업 도구: 타이머 · 초시계 · 번호 뽑기"
+                  className={classToolsOpen ? "on" : undefined}
+                  onClick={() => (classToolsOpen ? setClassTools({ open: false }) : openClassTools())}
+                >
+                  <Timer size={20} />
+                </button>
                 {onAi && (
                   <button aria-label="AI로 보내기" disabled={aiBusy} onClick={() => void startAi()}>
                     {aiBusy ? <span className="spinner" aria-hidden="true" /> : <AiIcon size={20} />}
@@ -3514,6 +3538,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               }}
             />
           )}
+
+          {!aiMode && <ClassTools />}
 
           {cutter.piece && (
             <CutFloat

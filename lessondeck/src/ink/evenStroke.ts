@@ -55,6 +55,33 @@ export function curveThrough(pts: P[], radius = 0): P[] {
   return out;
 }
 
+/**
+ * 필압이 있는 점을 지나는 매끈한 곡선 (v0.79): 새로 넣은 점의 필압은 앞뒤 점 사이를 길이로 나눈 값.
+ * 휘갈겨 쓰면 점이 2px씩 떨어져, 1~3px 고리가 각지게 이어지고 외곽선이 모서리를 안쪽으로 깎아 글자가 작아졌다
+ */
+export function inkCurve(pts: InkPoint[], radius: number): InkPoint[] {
+  const n = pts.length;
+  if (n < 3) return pts;
+  const line = curveThrough(pts.map((q): P => [q[0], q[1]]), radius);
+  if (line.length === n) return pts;
+  const out: InkPoint[] = [];
+  let k = 0;
+  for (let i = 0; i < line.length; i++) {
+    const [x, y] = line[i];
+    if (x === pts[k][0] && y === pts[k][1]) {
+      out.push(pts[k]);
+      if (k < n - 1) k++;
+      continue;
+    }
+    const a = pts[k - 1];
+    const b = pts[k];
+    const da = Math.hypot(x - a[0], y - a[1]);
+    const db = Math.hypot(x - b[0], y - b[1]);
+    out.push([x, y, a[2] + (b[2] - a[2]) * (da / Math.max(1e-9, da + db))]);
+  }
+  return out;
+}
+
 /** u → v로 꺾인 각 (rad, 부호 있음) */
 function angleBetween(u: P, v: P): number {
   return Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1]);

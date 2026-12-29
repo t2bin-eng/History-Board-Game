@@ -78,8 +78,7 @@ export function penSamples(path: P[], v: number, noise = 0.12, tremor = 0.2): Pe
 }
 
 /** InkCanvas처럼 떨림을 거른 점 (0~1 좌표) */
-export function keepAll(ss: PenSample[], level: StabilizeLevel): InkPoint[] {
-  const tol = stabilizeOf(level).tol;
+export function keepAll(ss: PenSample[], level: StabilizeLevel, tol = stabilizeOf(level).tol): InkPoint[] {
   const at = (s: PenSample): InkPoint => [s.x / PAGE.width, s.y / PAGE.height, s.p];
   const scr = (q: InkPoint) => ({ x: q[0] * PAGE.width, y: q[1] * PAGE.height });
   const pts: InkPoint[] = [at(ss[0])];
@@ -127,4 +126,21 @@ export function boxOf(l: number[][]): [number, number] {
   const x = l.map((q) => q[0]);
   const y = l.map((q) => q[1]);
   return [Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)];
+}
+
+/** 쓴 길에 굵기 width로 두른 띠와 칠해진 다각형(nonzero)이 겹친 비율 (교집합 ÷ 합집합) */
+export function overlap(path: P[], poly: number[][], width: number, step = 0.4): number {
+  const line = path.filter((_, i) => i % 3 === 0 || i === path.length - 1);
+  const xs = path.map((p) => p[0]);
+  const ys = path.map((p) => p[1]);
+  let both = 0;
+  let any = 0;
+  for (let y = Math.min(...ys) - width; y <= Math.max(...ys) + width; y += step)
+    for (let x = Math.min(...xs) - width; x <= Math.max(...xs) + width; x += step) {
+      const drawn = inside(x, y, poly);
+      const want = lineDist([x, y], line) <= width / 2;
+      if (drawn && want) both++;
+      if (drawn || want) any++;
+    }
+  return both / any;
 }

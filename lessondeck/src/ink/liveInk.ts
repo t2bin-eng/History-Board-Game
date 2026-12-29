@@ -67,8 +67,9 @@ function reachBack(kept: InkPoint[], cut: InkPoint[], atEnd: boolean, scr: (q: I
 /**
  * 펜을 뗀 뒤 남길 점: 댈 때·뗄 때 갈고리(v0.47.2)·미끄러짐 혹(v0.53)을 자른다. zoom은 화면 확대.
  * v0.78: 굵기에 묻히는 짧은 것만 자르고(CUT_LIMIT), 옆으로 튄 것만 없애 획의 길이는 쓴 그대로 둔다
+ * smallWriting (v0.79): 작은 글씨를 쓰는 중 (doubleTap의 writingSmall)
  */
-export function settlePoints(stroke: Stroke, page: PageSize, zoom: number, trim: TrimLevel = 1): InkPoint[] {
+export function settlePoints(stroke: Stroke, page: PageSize, zoom: number, trim: TrimLevel = 1, smallWriting = false): InkPoint[] {
   // 다듬기 끄기 (v0.73, 내 필기에 맞추기): 쓴 그대로
   if (trim === 0) return stroke.points;
   const scr = (q: InkPoint): [number, number] => [q[0] * page.width * zoom, q[1] * page.height * zoom];
@@ -94,7 +95,9 @@ export function settlePoints(stroke: Stroke, page: PageSize, zoom: number, trim:
   }
   const long = Math.max(x1 - x0, y1 - y0);
   const lim = CUT_LIMIT[len > long * COMPLEX_RATIO ? 1 : trim];
-  const maxPx = Math.min(Math.max(lim.min, Math.min(lim.max, widthPx * lim.widths), widthPx * lim.thick), long * lim.share);
+  // 작은 글씨를 쓰는 중 (v0.79): 펜 끝의 둥근 자리에 묻히는 만큼(반지름, 강하게는 지름)만
+  const cap = smallWriting ? widthPx * (strong ? 1 : 0.5) : Math.max(lim.min, Math.min(lim.max, widthPx * lim.widths), widthPx * lim.thick);
+  const maxPx = Math.min(cap, long * lim.share);
   let points = all;
   if (!stroke.simulatePressure) points = trimHooks(points, scr, strong, maxPx);
   points = trimSlips(points, scr, widthPx, strong, maxPx);

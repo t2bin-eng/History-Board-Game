@@ -67,6 +67,16 @@ type Props =
 
 const LEVEL_NAMES = ["가늘게", "보통", "굵게"];
 
+/** 펜 설정 창의 칸 (v0.79) */
+type PenTab = "look" | "write" | "spen";
+const PEN_TABS: { id: PenTab; label: string }[] = [
+  { id: "look", label: "색 · 굵기" },
+  { id: "write", label: "필기감 · 보정" },
+  { id: "spen", label: "S펜" },
+];
+/** 마지막으로 본 칸 (앱을 켜 둔 동안) */
+let lastTab: PenTab = "look";
+
 /** 굵기 다이얼 범위 (v0.56, 페이지 가로 1000 기준): 펜 0.5~12 (0.1씩), 형광펜 4~50 (1씩) */
 export const PEN_DIAL = { min: 0.5, max: 12, step: 0.1 };
 export const HL_DIAL = { min: 4, max: 50, step: 1 };
@@ -180,6 +190,11 @@ export function CalibrateRow({ stabilize }: { stabilize: StabilizeProps }) {
 export function ToolSettings(props: Props) {
   const theme = useTheme();
   const ref = useRef<HTMLDivElement>(null);
+  const [tab, setTabState] = useState<PenTab>(lastTab);
+  const setTab = (t: PenTab) => {
+    lastTab = t;
+    setTabState(t);
+  };
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -215,6 +230,16 @@ export function ToolSettings(props: Props) {
           <div className="ts-title">
             {props.preset.tool === "highlighter" ? "형광펜" : `펜 (${NIB_CHOICES.find((n) => n.id === props.preset.nib)?.label ?? "볼펜"})`}
           </div>
+          {/* 칸 (v0.79): 한 줄로 길어진 창을 셋으로 — 태블릿 화면 안에 스크롤 없이 */}
+          <div className="ts-tabs" role="tablist" aria-label="펜 설정">
+            {PEN_TABS.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : undefined} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {tab === "look" && (
+            <>
           <div className="ts-row ts-colors" role="radiogroup" aria-label="색상">
             {(props.preset.tool === "highlighter" ? RICH_HIGHLIGHTERS : RICH_COLORS).map((c) => (
               <button
@@ -337,6 +362,10 @@ export function ToolSettings(props: Props) {
               </div>
             </>
           )}
+            </>
+          )}
+          {tab === "write" && (
+            <>
           {/* 이 펜의 설정 (v0.33): 형광펜 곧게 긋기 · 펜 필압 */}
           <div className="ts-row ts-toggles" aria-label="이 펜">
             {props.preset.tool === "highlighter" ? (
@@ -391,6 +420,10 @@ export function ToolSettings(props: Props) {
               <CalibrateRow stabilize={props.stabilize} />
             </>
           )}
+            </>
+          )}
+          {tab === "spen" && (
+            <>
           {props.penButton && (
             <>
               <div className="ts-label">S펜 버튼을 누른 채 쓰면</div>
@@ -416,6 +449,8 @@ export function ToolSettings(props: Props) {
                 <Toggle on={props.penDoubleTap.on} onChange={props.penDoubleTap.onChange} label="펜 두 번 톡: 펜 메뉴" hint="같은 자리를 빠르게 두 번 · 끄면 길게 누르기 메뉴로" />
               )}
             </div>
+          )}
+            </>
           )}
         </>
       ) : (

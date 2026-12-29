@@ -55,6 +55,12 @@ export function inkSize(sizes: number[]): number | null {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+/** 작은 글씨를 쓰는 중인지 (v0.79): 최근 글씨 획이 둘 이상이고 그 가운데 크기가 작은 획 기준(화면 px, 기본 28) 안 */
+export function writingSmall(recent: number[], smallPx: number): boolean {
+  const size = inkSize(recent);
+  return recent.length >= 2 && size !== null && size <= smallPx;
+}
+
 /** 두 번째 톡(누른 자리 x·y, 누른 때 startT)이 첫 톡과 함께 펜 메뉴를 부르는가. 아니면 까닭. radius는 sameSpotRadius */
 export function doubleTapVerdict(first: FirstTap, x: number, y: number, startT: number, radius = SAME_SPOT_DEFAULT_PX): DoubleTapVerdict {
   if (startT - first.t > DOUBLE_TAP_MS) return "late";

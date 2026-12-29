@@ -112,12 +112,19 @@ export function framePatch(s: Sticker, frame: Pick<Sticker, "x" | "y" | "w" | "r
   return { x: frame.x, y: frame.y, rotation: frame.rotation, popup: { w: clamp(frame.w, MIN_STICKER_W, MAX_POPUP_ICON_W) } };
 }
 
-/** 크게 볼 때의 자리 (페이지 px): 보이는 부분 비율 그대로 페이지 가로 92%·세로 88% 안에 가장 크게, 가운데 */
-export function popupRect(s: Sticker, imgW: number, imgH: number, page: { width: number; height: number }) {
+/** 크게 본 그림 위에 비워 두는 자리 (화면 px, v0.79): 닫기·판서 되돌리기 단추 줄이 그림을 가리지 않게 */
+export const POPUP_BAR_ROOM = 60;
+
+/**
+ * 크게 볼 때의 자리 (화면 px): 보이는 부분 비율 그대로 화면 가로 92%·세로 88% 안에 가장 크게, 가운데.
+ * bar: 위에 비워 둘 높이 (v0.79) — 그만큼 작아지고, 모자라면 아래로 내려간다
+ */
+export function popupRect(s: Sticker, imgW: number, imgH: number, page: { width: number; height: number }, bar = 0) {
   const a = visibleAspect(s, imgW, imgH);
-  const w = Math.min(page.width * 0.92, page.height * 0.88 * a);
+  const maxH = Math.min(page.height * 0.88, bar ? Math.max(40, page.height - bar - 8) : Infinity);
+  const w = Math.min(page.width * 0.92, maxH * a);
   const h = w / a;
-  return { left: (page.width - w) / 2, top: (page.height - h) / 2, width: w, height: h };
+  return { left: (page.width - w) / 2, top: Math.max(bar, (page.height - h) / 2), width: w, height: h };
 }
 
 function mapStickers(pages: Page[], pageId: string, fn: (list: Sticker[]) => Sticker[]): Page[] {

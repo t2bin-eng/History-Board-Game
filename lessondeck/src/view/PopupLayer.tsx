@@ -3,7 +3,7 @@ import { setLiveIcon } from "./liveIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { inkToFrame, inkToStore } from "../doc/popupInk";
-import { cropOf, popupRect, shownSticker, stickersOf } from "../doc/stickers";
+import { cropOf, POPUP_BAR_ROOM, popupRect, shownSticker, stickersOf } from "../doc/stickers";
 import { mediaAsset, type Asset, type MediaAsset, type Page, type Sticker } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
 import type { Stroke } from "../ink/types";
@@ -183,6 +183,7 @@ const DOUBLE_TAP_MS = 300;
 function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker; asset: MediaAsset; layer: HTMLElement; onClosed: () => void; ink?: PopupInk }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const openedAt = useRef(performance.now());
@@ -193,7 +194,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
     const ar = area.getBoundingClientRect();
     const icon = layer.querySelector<HTMLElement>(`[data-sticker-id="${CSS.escape(sticker.id)}"]`);
     const ir = icon?.getBoundingClientRect();
-    const big = popupRect(sticker, asset.width, asset.height, { width: ar.width, height: ar.height });
+    const big = popupRect(sticker, asset.width, asset.height, { width: ar.width, height: ar.height }, POPUP_BAR_ROOM);
     const from = ir ? { left: ir.left - ar.left, top: ir.top - ar.top, width: ir.width, height: ir.height } : { ...big };
     const radius = icon ? getComputedStyle(icon).borderRadius || "8px" : "8px";
     return { from, to: big, radius };
@@ -218,6 +219,8 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
       easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
     });
     backRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS, easing: "ease-out" });
+    // 단추 줄은 그림이 다 커질 무렵에 (커지는 그림과 겹치지 않게)
+    barRef.current?.animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: OPEN_MS, easing: "ease-out" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
 
@@ -234,6 +237,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         })
       : undefined;
     backRef.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, fill: "forwards" });
+    barRef.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS / 3, fill: "forwards" });
     if (anim) anim.finished.then(onClosed, onClosed);
     else onClosed();
   };
@@ -344,7 +348,6 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
   };
   const onDown = (e: React.PointerEvent) => {
     e.stopPropagation();
-    if ((e.target as Element).closest(".popup-close, .popup-tools")) return;
     if (e.pointerType === "pen") penDown.current.id = e.pointerId;
     // 판서하는 누름은 필기층(InkCanvas)이 받는다 — 여기서 잡으면 획이 끊긴다. 펜이 닿은 동안의 손바닥도 그림을 움직이지 않는다
     if (inkingPointer(e) || palm(e)) return;
@@ -461,27 +464,27 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
               onCommit: commitInk,
             })}
         </div>
+      </div>
+      {/* 단추 줄 (v0.79): 그림 밖 위, 오른쪽 끝 맞춤 — 0.78까지는 그림 위 모서리에 겹쳐 내용을 가렸다 */}
+      <div
+        ref={barRef}
+        className="popup-bar"
+        data-no-gesture
+        style={{ right: `calc(100% - ${geo.to.left + geo.to.width}px)`, top: geo.to.top - 8 }}
+        onPointerDown={swallow}
+        onClick={swallow}
+      >
         {ink && (ink.pen || ink.finger || stored.length > 0) && (
-          <div className="popup-tools" onPointerDown={swallow} onClick={swallow}>
+          <>
             <button type="button" aria-label="판서 실행 취소" title="실행 취소 (Ctrl+Z)" disabled={!history.current.past.length} onClick={undoInk}>
               <Undo2 size={20} strokeWidth={2.4} />
             </button>
             <button type="button" aria-label="판서 다시 실행" title="다시 실행 (Ctrl+Shift+Z)" disabled={!history.current.future.length} onClick={redoInk}>
               <Redo2 size={20} strokeWidth={2.4} />
             </button>
-          </div>
+          </>
         )}
-        <button
-          type="button"
-          className="popup-close"
-          aria-label="크게 본 그림 닫기"
-          title="닫기 (Esc)"
-          onPointerDown={swallow}
-          onClick={(e) => {
-            e.stopPropagation();
-            close();
-          }}
-        >
+        <button type="button" className="popup-close" aria-label="크게 본 그림 닫기" title="닫기 (Esc)" onClick={close}>
           <X size={22} strokeWidth={2.6} />
         </button>
       </div>

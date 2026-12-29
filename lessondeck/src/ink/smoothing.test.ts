@@ -192,9 +192,14 @@ describe("smoothAlong (획 길이로 다듬기, v0.64)", () => {
     expect(depth(old)).toBeLessThan(2 * R - 1.5);
     expect(depth(now)).toBeGreaterThan(2 * R - 0.3);
     expect(wobble(now)).toBeLessThan(0.05);
-    // 보통보다 센 세기만
-    expect([1, 2, undefined].map(curveFloor)).toEqual([1, 1, 1]);
-    expect(curveFloor(4)).toBeCloseTo(1.7 / 3.6, 5);
+    // 바닥은 약하게의 폭 0.6px (v0.79, 0.78은 보통의 1.7px): 약하게·끄기는 그대로, 보통부터 줄어든다
+    expect(curveFloor(1)).toBe(1);
+    expect(curveFloor(undefined)).toBeCloseTo(0.6 / 1.7, 5);
+    expect(curveFloor(4)).toBeCloseTo(0.6 / 3.6, 5);
+    // 보통 세기의 곧은 곳 떨림(폭 2px 간격 0.8px)은 바닥이 낮아져도 거른다
+    const shaky: InkPoint[] = Array.from({ length: 80 }, (_, i) => [i * 0.8, (i % 2 ? 0.3 : -0.3) + 0.2 * Math.sin(i * 1.3), 0.5]);
+    const calm = smoothAlong(shaky, 1.7, 0, 1.7 * curveFloor(undefined));
+    expect(Math.max(...calm.slice(10, -10).map((p) => Math.abs(p[1])))).toBeLessThan(0.2);
   });
   it("폭 0이면 자리 그대로 (끄기), 점 둘 이하도 그대로", () => {
     const pts = dense(10);

@@ -1,5 +1,5 @@
 import { getStroke, getStrokeOutlinePoints, getStrokePoints, type StrokeOptions } from "perfect-freehand";
-import { evenOutline, polygonPath } from "./evenStroke";
+import { evenOutline, inkCurve, polygonPath } from "./evenStroke";
 import { hasShape, shapeDistance, shapeStrokePath } from "./shapes";
 import { curveFloor, SMOOTH_V2, smoothAlong, smoothPoints, strokeSmoothRadius, strokeSmoothSigma } from "./smoothing";
 import { capHeadPressure, PRESSURE_SIGMA, PRESSURE_SIGMA_MIN_PX, smoothPressureAlong, trimFoldBacks, TUCK_TOL, trimTuckedEnds } from "./strokeWidth";
@@ -152,6 +152,8 @@ export function strokeOutline(stroke: Stroke, page: PageSize, last = true, extra
   if (smoothed) pts = settleWidth(pts, opts);
   // v0.32 획(떨림을 이미 거름)은 처음 굵기(size px)만큼의 점을 버리지 않는다 (v0.37): perfect-freehand는 획 처음 size px 안의 점을
   // 건너뛰어 펜을 댈 때의 떨림을 숨기는데, 작은 글씨에서는 ㅐ·ㅔ의 짧은 삐침이나 ㅇ의 시작이 깎여 사라졌다
+  // 듬성한 점은 곡선으로 이어서 (v0.79): 획 길이로 다듬은 펜 획만 (예전 획·형광펜은 그대로)
+  if (sigma !== null && stroke.tool === "pen") pts = inkCurve(pts, sizePx / 2);
   return freehandOutline(pts, opts, smoothed);
 }
 

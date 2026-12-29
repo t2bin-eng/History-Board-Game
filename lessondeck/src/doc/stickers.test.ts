@@ -129,4 +129,18 @@ describe("팝업 그림 (v0.27)", () => {
     expect(t.height).toBeCloseTo(707 * 0.88, 3);
     expect(t.left + t.width / 2).toBeCloseTo(500, 3);
   });
+
+  it("크게 볼 때 단추 줄 자리(위 60px)를 비운다 (v0.79)", () => {
+    const icon = base({ popup: { w: 0.07 } });
+    const area = { width: 1280, height: 676 };
+    for (const [w, h] of [[300, 900], [800, 600], [1600, 400], [100, 100]]) {
+      const r = popupRect(icon, w, h, area, 60);
+      expect(r.top).toBeGreaterThanOrEqual(60);
+      expect(r.top + r.height).toBeLessThanOrEqual(area.height - 7.9);
+      expect(r.width / r.height).toBeCloseTo(w / h, 5);
+      expect(r.left + r.width / 2).toBeCloseTo(area.width / 2, 5);
+    }
+    // 납작한 그림은 위에 자리가 남으므로 그대로 가운데
+    expect(popupRect(icon, 1600, 400, area, 60)).toEqual(popupRect(icon, 1600, 400, area));
+  });
 });

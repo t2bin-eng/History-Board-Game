@@ -34,6 +34,13 @@ export const ABRUPT_RATIO = 0.5;
  */
 const QUICK_DOT_MS = 50;
 
+/**
+ * 작은 글씨를 쓰는 중 (v0.79): 점·짧은 획과 다음 획이 원래 1~3px 안에 붙어 있어 자리로는 가르지 못한다 → 손으로 하기 어려운
+ * 짧은 시간만 튄 것으로. 0.78까지는 휘갈겨 쓴 ㅎ·ㅊ의 윗점, ㅐ의 가운데 획(8px 글씨면 3px)이 튄 점으로 보여 사라졌다(ㅐ → ㅣㅣ)
+ */
+const SMALL_WINDOW: BounceWindow = { joinMs: 30, dotMs: 40 };
+const SMALL_QUICK_MS = 30;
+
 /** 뗄 때 이만큼(화면 px/ms) 넘게 움직이고 있었어야 (멈춰서 뗀 것은 일부러 뗀 것) */
 const MIN_SPEED = 0.25;
 /** 다시 닿은 자리가 움직이던 방향에서 벗어나도 되는 각 */
@@ -78,7 +85,7 @@ export function penStyleKey(s: Stroke): string {
 /**
  * 이번 획(시작 시각 t, 첫 자리 first — 화면 px)과 바로 앞 획(prev)의 관계.
  * "join": 앞 획에 이어 하나로, "dropDot": 앞의 점을 버림, null: 따로.
- * win: 잇는 시간 (v0.73, 기본 BOUNCE_WINDOWS[0] = 0.72까지 그대로)
+ * window: 잇는 시간 (v0.73, 기본 BOUNCE_WINDOWS[0] = 0.72까지 그대로). smallWriting (v0.79): 작은 글씨를 쓰는 중이면 더 짧게
  */
 export function bounceRelation(
   prev: PenLift | null,
@@ -86,9 +93,11 @@ export function bounceRelation(
   first: [number, number],
   style: string,
   widthPx: number,
-  win: BounceWindow = BOUNCE_WINDOWS[0],
+  window: BounceWindow = BOUNCE_WINDOWS[0],
+  smallWriting = false,
 ): "join" | "dropDot" | null {
   if (!prev || prev.style !== style) return null;
+  const win = smallWriting ? SMALL_WINDOW : window;
   const dt = t - prev.t;
   if (dt < 0) return null;
   const gx = first[0] - prev.end[0];
@@ -98,7 +107,7 @@ export function bounceRelation(
   if (dt <= win.dotMs && prev.len <= Math.max(2, widthPx * 1.2) && gap <= Math.max(3, widthPx * 1.5)) return "dropDot";
   if (joins(prev, dt, gap, [gx, gy], first, win)) return "join";
   // 이어지지 않는 짧은 자국 (v0.78): 이어지면 잇는 것이 먼저 — 획 윗부분이 사라지지 않게
-  return dt <= QUICK_DOT_MS && prev.len <= Math.max(3.5, widthPx * 1.8) && gap <= Math.max(4, widthPx * 2) ? "dropDot" : null;
+  return dt <= (smallWriting ? SMALL_QUICK_MS : QUICK_DOT_MS) && prev.len <= Math.max(3.5, widthPx * 1.8) && gap <= Math.max(4, widthPx * 2) ? "dropDot" : null;
 }
 
 /** 앞 획이 움직이던 대로 이어진 획인지 */

@@ -59,7 +59,8 @@ import { TimetableDialog } from "./TimetableDialog";
 import { TEMPLATES, templateUrl } from "../doc/templates";
 import { useThumbRebuild } from "../view/thumbJob";
 import { exportProject, importProject, PROJECT_ACCEPT, PROJECT_EXT } from "../store/projectFile";
-import { ContextMenu, type MenuGroups } from "./ContextMenu";
+import { ContextMenu, type MenuGroups, type MenuRow } from "./ContextMenu";
+import { beforeRow, beforeSelect } from "./menuModel";
 import { CoverDialog, DocCover } from "./DocCover";
 import { DeleteDialog, Dialog, FolderIcon, MoveDialog, NameDialog } from "./FolderDialogs";
 import { itemKey, useCardDrag, type CardItem } from "./useCardDrag";
@@ -509,23 +510,29 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     }
   };
 
-  const menuGroups = (item: CardItem): MenuGroups => {
+  const menuGroups = (item: CardItem): { quick?: MenuRow; groups: MenuGroups } => {
     const many = itemsFor(item);
     if (many.length > 1) {
-      return [
-        [
-          { label: `${many.length}개 옮기기`, icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", ...split(many) }) },
-          split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 표지`, icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: split(many).docIds }) },
-          split(many).docIds.length > 1 && { label: `문서 ${split(many).docIds.length}개 합치기`, icon: <Layers size={18} />, onSelect: () => askMerge(many) },
-          split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 복제`, icon: <Copy size={18} />, onSelect: () => duplicate(split(many).docIds) },
-          split(many).docIds.length > 0 && { label: `문서 ${split(many).docIds.length}개 태그`, icon: <Tag size={18} />, onSelect: () => askTags(split(many).docIds) },
-          split(many).docIds.length > 0 &&
-            (split(many).docIds.every((id) => isPinned(view.lib, id))
-              ? { label: `문서 ${split(many).docIds.length}개 고정 풀기`, icon: <StarOff size={18} />, onSelect: () => void setPinned(split(many).docIds, false) }
-              : { label: `문서 ${split(many).docIds.length}개 즐겨찾기 고정`, icon: <Star size={18} />, onSelect: () => void setPinned(split(many).docIds, true) }),
-          { label: `${many.length}개 삭제`, icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete(many) },
+      const ids = split(many).docIds;
+      const n = ids.length;
+      return {
+        quick: [
+          { label: `${many.length}개 옮기기`, short: "옮기기", icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", ...split(many) }) },
+          n > 0 && { label: `문서 ${n}개 복제`, short: "복제", icon: <Copy size={18} />, onSelect: () => duplicate(ids) },
+          n > 1 && { label: `문서 ${n}개 합치기`, short: "합치기", icon: <Layers size={18} />, onSelect: () => askMerge(many) },
         ],
-      ];
+        groups: [
+          [
+            n > 0 &&
+              (ids.every((id) => isPinned(view.lib, id))
+                ? { label: `문서 ${n}개 고정 풀기`, icon: <StarOff size={18} />, onSelect: () => void setPinned(ids, false) }
+                : { label: `문서 ${n}개 즐겨찾기 고정`, icon: <Star size={18} />, onSelect: () => void setPinned(ids, true) }),
+            n > 0 && { label: `문서 ${n}개 태그`, icon: <Tag size={18} />, onSelect: () => askTags(ids) },
+            n > 0 && { label: `문서 ${n}개 표지`, icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: ids }) },
+          ],
+          [{ label: `${many.length}개 삭제`, icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete(many) }],
+        ],
+      };
     }
     const select = !selecting && {
       label: "선택",
@@ -537,8 +544,8 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     };
     if (item.kind === "folder") {
       const folder = view.folders.get(item.id);
-      if (!folder) return [];
-      return [
+      if (!folder) return { groups: [] };
+      const groups: MenuGroups = [
         [
           { label: "열기", icon: <FolderOpen size={18} />, onSelect: () => go(folder.id) },
           { label: "이름·색", icon: <Pencil size={18} />, onSelect: () => setDialog({ type: "editFolder", folder }) },
@@ -547,38 +554,61 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         ],
         [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete([item]) }],
       ];
+      return { groups };
     }
     const doc = docById.get(item.id);
-    if (!doc) return [];
-    return [
-      [
+    if (!doc) return { groups: [] };
+    return {
+      quick: [
         { label: "열기", icon: <FileText size={18} />, onSelect: () => onOpen(doc.id) },
-        searching && {
-          label: "폴더 열기",
-          icon: <FolderOpen size={18} />,
-          onSelect: () => go(docFolderOf.get(doc.id) ?? null),
-        },
-        isPinned(view.lib, doc.id)
-          ? { label: "고정 풀기", icon: <StarOff size={18} />, onSelect: () => void setPinned([doc.id], false) }
-          : { label: "즐겨찾기 고정", icon: <Star size={18} />, onSelect: () => void setPinned([doc.id], true) },
-        { label: "이름 바꾸기", icon: <Pencil size={18} />, onSelect: () => setDialog({ type: "renameDoc", doc }) },
-        { label: "복제", icon: <Copy size={18} />, onSelect: () => duplicate([doc.id]) },
-        { label: "태그", icon: <Tag size={18} />, onSelect: () => askTags([doc.id]) },
-        { label: "표지", icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: [doc.id] }) },
+        { label: "이름 바꾸기", short: "이름", icon: <Pencil size={18} />, onSelect: () => setDialog({ type: "renameDoc", doc }) },
         { label: "옮기기", icon: <FolderInput size={18} />, onSelect: () => setDialog({ type: "move", docIds: [doc.id], folderIds: [] }) },
-        { label: "내보내기", icon: <Share2 size={18} />, onSelect: () => onExport(doc) },
-        { label: "PDF로 내보내기", icon: <FileDown size={18} />, onSelect: () => setDialog({ type: "pdf", doc }) },
-        select,
+        { label: "복제", icon: <Copy size={18} />, onSelect: () => duplicate([doc.id]) },
       ],
-      [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete([item]) }],
-    ];
+      groups: [
+        [
+          searching && {
+            label: "폴더 열기",
+            icon: <FolderOpen size={18} />,
+            onSelect: () => go(docFolderOf.get(doc.id) ?? null),
+          },
+          isPinned(view.lib, doc.id)
+            ? { label: "고정 풀기", icon: <StarOff size={18} />, onSelect: () => void setPinned([doc.id], false) }
+            : { label: "즐겨찾기 고정", icon: <Star size={18} />, onSelect: () => void setPinned([doc.id], true) },
+          {
+            label: "꾸미기",
+            icon: <Palette size={18} />,
+            children: [
+              [
+                { label: "표지", icon: <Palette size={18} />, onSelect: () => setDialog({ type: "cover", docIds: [doc.id] }) },
+                { label: "태그", icon: <Tag size={18} />, onSelect: () => askTags([doc.id]) },
+              ],
+            ],
+          },
+          {
+            label: "내보내기",
+            icon: <Share2 size={18} />,
+            children: [
+              [
+                { label: "레슨덱 파일로", short: "레슨덱 파일", note: "다른 기기·선생님과 나누기 (필기까지 그대로)", icon: <Share2 size={18} />, onSelect: () => onExport(doc) },
+                { label: "PDF로 내보내기", short: "PDF", icon: <FileDown size={18} />, onSelect: () => setDialog({ type: "pdf", doc }) },
+              ],
+            ],
+          },
+          select,
+        ],
+        [{ label: "삭제", icon: <Trash2 size={18} />, danger: true, onSelect: () => askDelete([item]) }],
+      ],
+    };
   };
 
   /** 한 개만 고른 채 연 메뉴(길게 누르기 v0.58.1): 항목을 고르면 선택도 끝낸다. 메뉴를 그냥 닫으면 계속 고를 수 있다 */
-  const endSelectingAfter = (groups: MenuGroups): MenuGroups =>
-    groups.map((g) =>
-      g ? g.map((i) => (i ? { ...i, onSelect: () => (setSelecting(false), i.onSelect()) } : i)) : g,
-    );
+  const cardMenu = (item: CardItem) => {
+    const m = menuGroups(item);
+    if (!selecting || itemsFor(item).length !== 1) return m;
+    const end = () => setSelecting(false);
+    return { quick: m.quick && beforeRow(m.quick, end), groups: beforeSelect(m.groups, end) };
+  };
 
   const openMenuFromButton = (item: CardItem, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -978,7 +1008,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           x={menu.x}
           y={menu.y}
           title={itemsFor(menu.item).length > 1 ? `${itemsFor(menu.item).length}개 선택` : undefined}
-          groups={selecting && itemsFor(menu.item).length === 1 ? endSelectingAfter(menuGroups(menu.item)) : menuGroups(menu.item)}
+          {...cardMenu(menu.item)}
           onClose={() => setMenu(null)}
         />
       )}
