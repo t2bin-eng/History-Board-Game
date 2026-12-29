@@ -1,4 +1,4 @@
-import { Maximize2, Redo2, Undo2, X } from "lucide-react";
+import { Eraser, Maximize2, PenLine, Redo2, Undo2, X } from "lucide-react";
 import { setLiveIcon } from "./liveIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -39,6 +39,25 @@ export interface PopupInk {
   finger: boolean;
   /** 그림 기준으로 바꾼 판서 저장 (비었으면 빈 배열) */
   onChange: (id: string, ink: Stroke[]) => void;
+  /** 단추 줄의 펜 바·지우개 (v0.80): 강의 모드처럼 도구 막대가 없어도 고를 수 있게 */
+  tools?: { palette: boolean; onPalette: () => void; erasing: boolean; onEraser: () => void; color: string };
+}
+
+/** 펜 바 옆에 띄울 자리 (화면 px). 이보다 좁은 화면에서는 비키지 않고 겹쳐 둔다 */
+const PALETTE_GAP = 14;
+const PALETTE_ROOM_MIN_W = 620;
+
+/** 펜 바가 가장자리에 있으면 그림이 비켜 줄 폭 (가운데로 옮겨 두었으면 그대로 겹친다) */
+function paletteRoom(area: HTMLElement): { left: number; right: number } {
+  const none = { left: 0, right: 0 };
+  const bar = area.querySelector<HTMLElement>(":scope > .pen-palette, .pen-palette");
+  const a = area.getBoundingClientRect();
+  const r = bar?.getBoundingClientRect();
+  if (!r?.width || a.width < PALETTE_ROOM_MIN_W) return none;
+  const mid = (r.left + r.width / 2 - a.left) / a.width;
+  if (mid < 0.25) return { left: r.right - a.left + PALETTE_GAP, right: 0 };
+  if (mid > 0.75) return { left: 0, right: a.right - r.left + PALETTE_GAP };
+  return none;
 }
 
 /** 이만큼 넘게 움직이면 누름이 아니다 (넘기기·필기) */
@@ -194,7 +213,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
     const ar = area.getBoundingClientRect();
     const icon = layer.querySelector<HTMLElement>(`[data-sticker-id="${CSS.escape(sticker.id)}"]`);
     const ir = icon?.getBoundingClientRect();
-    const big = popupRect(sticker, asset.width, asset.height, { width: ar.width, height: ar.height }, POPUP_BAR_ROOM);
+    const big = popupRect(sticker, asset.width, asset.height, { width: ar.width, height: ar.height }, POPUP_BAR_ROOM, ink?.tools ? paletteRoom(area) : undefined);
     const from = ir ? { left: ir.left - ar.left, top: ir.top - ar.top, width: ir.width, height: ir.height } : { ...big };
     const radius = icon ? getComputedStyle(icon).borderRadius || "8px" : "8px";
     return { from, to: big, radius };
@@ -207,6 +226,37 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 펜 바 (v0.80): 크게 본 동안 그림 위로 올리고, 펴거나 접거나 옮기면 그림이 비킬 자리를 다시 잰다.
+  // 0.79까지는 펜 바·펜 설정 창이 어두운 배경과 그림 아래에 깔려 고를 수 없었다
+  const paletteOn = !!ink?.tools?.palette;
+  useEffect(() => {
+    const area = layer.closest<HTMLElement>(".page-area");
+    if (!area) return;
+    area.dataset.popup = "open";
+    const again = () =>
+      setGeo((g) => {
+        const n = measure();
+        return g && n && g.to.left === n.to.left && g.to.top === n.to.top && g.to.width === n.to.width ? g : n;
+      });
+    const frame = requestAnimationFrame(again);
+    const onUp = (e: PointerEvent) => {
+      if ((e.target as Element).closest?.(".pen-palette")) setTimeout(again, 60);
+    };
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      delete area.dataset.popup;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointerup", onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paletteOn]);
+  // 펜 설정 창이 열려 있을 때의 바깥 누름·Esc는 그 창만 닫는다
+  const panelOpen = useRef(false);
+  useEffect(() => {
+    const onDown = () => (panelOpen.current = !!document.querySelector(".tool-settings"));
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
   }, []);
   const px = (r: Box) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
 
@@ -302,7 +352,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         else undoRef.current.undoInk();
         return;
       }
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || document.querySelector(".tool-settings, .pen-wheel")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       closeRef.current();
@@ -436,7 +486,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         onPointerDown={swallow}
         onClick={(e) => {
           e.stopPropagation();
-          if (performance.now() - openedAt.current < CLOSE_GUARD_MS) return;
+          if (panelOpen.current || performance.now() - openedAt.current < CLOSE_GUARD_MS) return;
           close();
         }}
       />
@@ -474,6 +524,17 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         onPointerDown={swallow}
         onClick={swallow}
       >
+        {ink?.tools && (
+          <>
+            <button type="button" aria-label={ink.tools.palette ? "펜 바 감추기" : "펜 바 보이기"} aria-pressed={ink.tools.palette} title="펜 바: 펜·색 고르기" onClick={ink.tools.onPalette}>
+              <PenLine size={20} strokeWidth={2.4} />
+              <i style={{ background: ink.tools.color }} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="지우개" aria-pressed={ink.tools.erasing} title="지우개" onClick={ink.tools.onEraser}>
+              <Eraser size={20} strokeWidth={2.4} />
+            </button>
+          </>
+        )}
         {ink && (ink.pen || ink.finger || stored.length > 0) && (
           <>
             <button type="button" aria-label="판서 실행 취소" title="실행 취소 (Ctrl+Z)" disabled={!history.current.past.length} onClick={undoInk}>

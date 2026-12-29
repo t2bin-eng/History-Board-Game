@@ -2,6 +2,8 @@
 // - 좌표는 페이지 크기 대비 0~1 비율: x = 가로 비율, y = 세로 비율
 // - width는 "페이지 가로 = 1000" 기준 단위라서 화면 크기가 바뀌어도 굵기 비율이 유지된다
 
+import type { SolidKind } from "./solids";
+
 export type InkTool = "pen" | "highlighter";
 /** laser (v0.33): 레이저 펜 — 그리고 잠깐 뒤 사라짐, 저장 안 함. lasso (v0.43): 올가미 — 둘러싼 필기를 고름. scissors (v0.77): 가위 — 둘러싼 자리를 자름 */
 export type Tool = InkTool | "eraser" | "laser" | "lasso" | "scissors";
@@ -56,7 +58,11 @@ export type ShapeKind =
   | "hexagon"
   | "star"
   | "heart"
-  | "polygon";
+  | "polygon"
+  // v0.80: 호 · 부채꼴 · 입체 도형 (ShapeSpec.arc · solid)
+  | "arc"
+  | "sector"
+  | "solid";
 
 /** 도형 (SPEC 5장 "도형 획") */
 export interface ShapeSpec {
@@ -75,6 +81,12 @@ export interface ShapeSpec {
   curve?: [number, number, number, number];
   /** 화살촉 모양 (v0.30, arrow·arrow2만). 없으면 열린 V */
   head?: ArrowHead;
+  /** 호·부채꼴 (v0.80): [시작, 벌어진 각] 도 — 오른쪽 0°, 시계 방향 + */
+  arc?: [number, number];
+  /** 입체 도형 (v0.80) */
+  solid?: SolidKind;
+  /** 입체 도형: "none"이면 가려진 모서리를 그리지 않음 */
+  back?: "none";
 }
 
 export interface PenPreset {

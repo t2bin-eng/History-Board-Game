@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCrop, clampCrop, framePatch, newSticker, placePasted, POPUP_ICON_W, popupRect, reorderSticker, shownSticker, snapAngle, stickerHeight, togglePopup, visibleAspect } from "./stickers";
+import { applyCrop, clampCrop, framePatch, freeSpot, newSticker, placePasted, POPUP_ICON_W, popupRect, reorderSticker, shownSticker, snapAngle, stickerHeight, togglePopup, visibleAspect } from "./stickers";
 import type { Page, Sticker } from "./types";
 
 const base = (extra: Partial<Sticker> = {}): Sticker => ({ id: "s1", asset: "img", x: 0.2, y: 0.3, w: 0.4, ...extra });
@@ -142,5 +142,30 @@ describe("팝업 그림 (v0.27)", () => {
     }
     // 납작한 그림은 위에 자리가 남으므로 그대로 가운데
     expect(popupRect(icon, 1600, 400, area, 60)).toEqual(popupRect(icon, 1600, 400, area));
+  });
+
+  it("새 수식은 있는 것 아래로, 아래가 차면 위로 비켜 놓인다 (v0.80)", () => {
+    const want = { x: 0.3, y: 0.4 };
+    expect(freeSpot(want, 0.3, 0.1, [])).toEqual(want);
+    // 옆에 있는 것은 그대로 둔다
+    expect(freeSpot(want, 0.3, 0.1, [{ x: 0.7, y: 0.4, w: 0.2, h: 0.2 }])).toEqual(want);
+    const two = [{ x: 0.3, y: 0.38, w: 0.3, h: 0.1 }, { x: 0.35, y: 0.5, w: 0.3, h: 0.1 }];
+    expect(freeSpot(want, 0.3, 0.1, two).y).toBeCloseTo(0.615);
+    expect(freeSpot(want, 0.3, 0.1, [{ x: 0, y: 0.35, w: 1, h: 0.6 }]).y).toBeCloseTo(0.235);
+    expect(freeSpot(want, 0.3, 0.5, [{ x: 0, y: 0.2, w: 1, h: 0.6 }])).toEqual(want);
+  });
+
+  it("펜 바 옆으로 비켜서 뜬다 (v0.80)", () => {
+    const icon = base({ popup: { w: 0.07 } });
+    const area = { width: 1280, height: 676 };
+    for (const [w, h] of [[1600, 400], [1600, 900], [300, 900]])
+      for (const side of [{ left: 114, right: 0 }, { left: 0, right: 114 }]) {
+        const r = popupRect(icon, w, h, area, 60, side);
+        expect(r.left).toBeGreaterThanOrEqual(side.left);
+        expect(r.left + r.width).toBeLessThanOrEqual(area.width - side.right + 1e-6);
+        expect(r.width / r.height).toBeCloseTo(w / h, 5);
+      }
+    // 좁은 그림은 겹치지 않으므로 그대로 가운데
+    expect(popupRect(icon, 300, 900, area, 60, { left: 114, right: 0 })).toEqual(popupRect(icon, 300, 900, area, 60));
   });
 });

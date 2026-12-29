@@ -11,6 +11,7 @@ import {
   Maximize2,
   MoveUpRight,
   Paintbrush,
+  Pencil,
   RotateCcw,
   RotateCw,
   Scissors,
@@ -72,6 +73,8 @@ interface Props {
   onPopup: () => void;
   /** 팝업 그림에서 화살표 내기 (v0.52): 다음에 누른 곳·상자·팝업 그림을 가리킴 */
   onArrow?: () => void;
+  /** 수식·그래프 고치기 (v0.80) */
+  onEditMath?: () => void;
   /** 잠그기 (v0.57): 옮기기·크기·꾸미기·지우기를 하지 않게 (길게 눌러 풀기) */
   onLock?: () => void;
 }
@@ -432,6 +435,11 @@ export function StickerEditor(props: Props) {
           </>
         ) : (
           <>
+            {props.onEditMath && (
+              <ToolButton label={sticker.math?.kind === "graph" ? "그래프 고치기" : "수식 고치기"} onClick={props.onEditMath} className="st-popup">
+                <Pencil size={17} /> 고치기
+              </ToolButton>
+            )}
             <ToolButton
               label={sticker.popup ? "팝업 끄기 (원래 크기로)" : "팝업: 작은 아이콘, 누르면 크게"}
               onClick={props.onPopup}

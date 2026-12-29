@@ -55,8 +55,11 @@ import {
   Lock,
   LockOpen,
   Timer,
+  ChartSpline,
+  DraftingCompass,
+  Sigma,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   addBox,
   boxesOf,
@@ -83,6 +86,7 @@ import { pageAssetIds, pdfPagesUsed, planPaste } from "./doc/pageClip";
 import {
   addStickers,
   copyStickers,
+  freeSpot,
   newSticker,
   patchSticker,
   placePasted,
@@ -92,6 +96,7 @@ import {
   stickerHeight,
   togglePopup,
   stickersOf,
+  MIN_STICKER_W,
 } from "./doc/stickers";
 import { normalizeUrl } from "./doc/html";
 import { loadHtmlAsset, loadPdfAsset, pagesForAsset } from "./doc/load";
@@ -116,6 +121,7 @@ import {
   type TextBox,
   type BoxArrow,
   type BoxBorder,
+  type MathSpec,
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
@@ -131,7 +137,7 @@ import type { InkTool, PenPreset, Stroke, Tool } from "./ink/types";
 import type { PageSize } from "./ink/geometry";
 import { safeFileName, shareOrDownload } from "./lib/files";
 import { onPenDown, onSideButtonChange, palmActive, penButtonRecently, pointerKind } from "./lib/inputState";
-import { hasShape, SHAPE_NAMES, shapeAt, withShape, type ShapeCorrection, type ShapeTool } from "./ink/shapes";
+import { hasShape, SHAPE_NAMES, shapeAt, shapeName, withShape, type ShapeCorrection, type ShapeTool } from "./ink/shapes";
 import { shiftStroke } from "./ink/shift";
 import {
   frameAffine,
@@ -194,6 +200,11 @@ import { DocTabs } from "./ui/DocTabs";
 import { PenWheel } from "./ui/PenWheel";
 import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
 import { ClassTools } from "./ui/ClassTools";
+import { MathPanel } from "./ui/MathPanel";
+import { InstrumentLayer } from "./view/InstrumentLayer";
+import { changeTool, getMathTools, INSTRUMENTS, placeTool, setMathTools, useMathTools, type Instrument } from "./lib/mathTools";
+import { hinge, pxPerCm } from "./math/instruments";
+import { FORMULA_EM } from "./math/formula";
 import { setClassTools, useClassTools } from "./lib/classTools";
 import { ContextMenu, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
@@ -217,11 +228,17 @@ import { InkCanvas } from "./ink/InkCanvas";
 import { fittedSize, measureFor } from "./view/textMeasure";
 import { heightForSize } from "./doc/textLayout";
 
+// 수식·그래프 창은 열 때만 부른다 (v0.80, 수식 창은 약 2.4MB)
+const FormulaDialog = lazy(() => import("./ui/FormulaDialog"));
+const GraphDialog = lazy(() => import("./ui/GraphDialog"));
+
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
   | { kind: "eraser"; left: number; top: number }
   /** 도형 고르기 (고르면 도형 모드) */
-  | { kind: "shapes"; left: number; top: number }
+  | { kind: "shapes"; left: number; top: number; solids?: true }
+  /** 수학 도구 (v0.80) */
+  | { kind: "math"; left: number; top: number }
   /** 빈 페이지 바탕 바꾸기 (v0.45) */
   | { kind: "template"; pageId: string; left: number; top: number }
   | null;
@@ -285,6 +302,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 테마 고르기 창 (v0.49) */
   const [themeOpen, setThemeOpen] = useState(false);
   const classToolsOpen = useClassTools().open;
+  const mathOut = useMathTools().tools.length > 0;
+  /** 수식·그래프 창 (v0.80): 새로 넣기(at: 가운데로 둘 자리)나 고치기(id) */
+  const [mathDialog, setMathDialog] = useState<{ kind: MathSpec["kind"]; id?: string; at?: { x: number; y: number } } | null>(null);
   /** PDF로 내보내기 창 (v0.58) */
   const [pdfOpen, setPdfOpen] = useState(false);
   /** AI 창: 기기 저장소에 아무것도 쓰지 않는다 */
@@ -2020,6 +2040,95 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     }
   };
 
+  /** 수식·그래프 (v0.80): 그림을 만들어 스티커로 넣거나, 고친 그림으로 바꾼다 */
+  const saveMath = async (math: MathSpec, picture: { svg: string; width: number; height: number; em?: number }) => {
+    const target = mathDialog;
+    setMathDialog(null);
+    const pageId = currentIdRef.current;
+    try {
+      const blob = new Blob([picture.svg], { type: "image/svg+xml" });
+      const id = newId("img");
+      await storeAsset(docRef.current.id, id, blob);
+      const name = math.kind === "graph" ? "함수 그래프" : "수식";
+      const asset: Asset = { kind: "image", id, name, mime: blob.type, width: picture.width, height: picture.height, url: URL.createObjectURL(blob) };
+      const old = target?.id ? findSticker(target.id) : null;
+      if (old) {
+        // 글자 크기가 그대로이게 그림 폭의 비율만큼. 자르기는 새 그림에 맞지 않으므로 뺀다
+        const was = mediaAsset(docRef.current.assets, old.sticker.asset)?.width || picture.width;
+        const w = Math.max(MIN_STICKER_W, Math.min(math.kind === "graph" ? 1 : 1.5, (old.sticker.w * picture.width) / was));
+        const { crop: _crop, ...rest } = old.sticker;
+        void _crop;
+        setDoc((d) => ({ ...d, assets: { ...d.assets, [id]: asset }, pages: replaceSticker(d.pages, old.page.id, { ...rest, asset: id, w, math }) }));
+        selectSticker(old.sticker.id);
+        return;
+      }
+      const page = docRef.current.pages.find((p) => p.id === pageId);
+      if (!page) return;
+      const aspect = pageAspect(page, docRef.current.assets);
+      const at = target?.at ?? visibleSpot();
+      const first = newSticker(id, picture.width, picture.height, aspect, at);
+      // 그래프는 가로 60%(세로로 길면 절반 높이까지), 수식은 글자 크기에 맞춘 폭
+      const w = math.kind === "graph" ? Math.min(0.6, (0.5 * picture.width) / picture.height / aspect) : Math.min(0.9, ((picture.em ?? 4) * FORMULA_EM) / 1000);
+      const h = (w * aspect * picture.height) / picture.width;
+      const inside = (c: number, len: number) => Math.max(0, Math.min(1 - len, c - len / 2));
+      const taken = stickersOf(page).map((s) => {
+        const a = mediaAsset(docRef.current.assets, s.asset);
+        return { x: s.x, y: s.y, w: s.w, h: a ? stickerHeight(s, a.width, a.height, aspect) : 0 };
+      });
+      const sticker: Sticker = { ...first, w, ...freeSpot({ x: inside(at?.x ?? 0.5, w), y: inside(at?.y ?? 0.5, h) }, w, h, taken), math };
+      setDoc((d) => ({ ...d, assets: { ...d.assets, [id]: asset }, pages: addStickers(d.pages, pageId, [sticker]) }));
+      selectSticker(sticker.id);
+      showToast(`${math.kind === "graph" ? "그래프를" : "수식을"} 넣었습니다. 끌어서 옮기고, "고치기"로 다시 열기`);
+    } catch (err) {
+      console.error(err);
+      showToast(math.kind === "graph" ? "그래프를 넣지 못했습니다" : "수식을 넣지 못했습니다");
+    }
+  };
+  const editMath = (id: string) => {
+    const math = findSticker(id)?.sticker.math;
+    if (math) setMathDialog({ kind: math.kind, id });
+  };
+  /** 지금 화면에 보이는 페이지 부분의 가운데와 높이 (페이지 대비) */
+  const visibleSpot = (): { x: number; y: number; high: number } | undefined => {
+    const g = pageGeometry();
+    const area = document.querySelector(".page-area")?.getBoundingClientRect();
+    if (!g?.rect.width || !area) return undefined;
+    const mid = (a0: number, a1: number, b0: number, b1: number) => (Math.max(a0, b0) + Math.min(a1, b1)) / 2;
+    return {
+      x: Math.max(0, Math.min(1, (mid(g.rect.left, g.rect.right, area.left, area.right) - g.rect.left) / g.rect.width)),
+      y: Math.max(0, Math.min(1, (mid(g.rect.top, g.rect.bottom, area.top, area.bottom) - g.rect.top) / g.rect.height)),
+      high: Math.max(0, Math.min(1, (Math.min(g.rect.bottom, area.bottom) - Math.max(g.rect.top, area.top)) / g.rect.height)),
+    };
+  };
+  /** 자·삼각자·각도기·컴퍼스를 보이는 곳 가운데에 꺼내기. 여러 개면 조금씩 비켜서 */
+  const takeOutTool = (kind: Instrument) => {
+    const g = pageGeometry();
+    const at = visibleSpot();
+    if (!g || !at) return;
+    if (tool !== "pen" && tool !== "highlighter") setTool(activePreset.tool);
+    if (textMode) leaveTextMode();
+    if (onInteractive) setWebMode("ink");
+    const u = pxPerCm(g.size);
+    const n = getMathTools().pageId === currentIdRef.current ? getMathTools().tools.length : 0;
+    // 이미 꺼낸 것이 있으면 위·아래로 번갈아 (보이는 높이의 1/3까지) 비켜 놓는다
+    const step = Math.min(5.5, (at.high * g.size.height) / u / 3) * [0, -1, 1, -0.5, 0.5][n % 5];
+    placeTool(kind, currentIdRef.current, (at.x * g.size.width) / u - (kind === "compass" ? 1.5 : 0), (at.y * g.size.height) / u + step + (kind === "protractor" || kind === "compass" ? 2 : 0));
+    // 컴퍼스 머리·각도기 위쪽이 보이는 곳 밖으로 나가지 않게 (자리가 모자라면 아래 끝 가까이까지만)
+    const put = getMathTools().tools.find((t) => t.kind === kind);
+    const up = put && (kind === "compass" ? 1 - hinge(put.size)[1] : kind === "protractor" ? put.size + 1 : 0);
+    if (put && up) {
+      const [high, low] = [at.y - at.high / 2, at.y + at.high / 2].map((v) => (v * g.size.height) / u);
+      changeTool(kind, { y: Math.max(put.y, Math.min(high + up, low - 2)) });
+    }
+    showToast(
+      kind === "compass"
+        ? "컴퍼스: 빨간 바늘을 옮기고, ↔로 벌리고, 연필을 끌어 돌리면 호가 그려집니다"
+        : kind === "protractor"
+          ? "각도기: 팔 끝을 끌면 각을 읽습니다. 물결 단추로 그 각을 그립니다"
+          : `${INSTRUMENTS.find((i) => i.kind === kind)!.label}: 손가락으로 옮기고, 변에 펜을 대고 그으세요`,
+    );
+  };
+
   const deleteSticker = (id: string, message = "스티커를 지웠습니다") => {
     const found = findSticker(id);
     if (!found) return;
@@ -2255,6 +2364,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       void _old;
       editSticker(id, (pages, pageId) => replaceSticker(pages, pageId, strokes.length ? { ...rest, ink: strokes } : rest));
     },
+    tools: reading
+      ? undefined
+      : {
+          palette: paletteOpen,
+          onPalette: () => {
+            setPopover(null);
+            setPaletteOpen((v) => !v);
+          },
+          erasing,
+          onEraser: () => (erasing ? selectPreset(activePresetId) : setTool("eraser")),
+          color: activePreset.color,
+        },
     render: ({ strokes, page: p, zoom: z, scale, onCommit }) => (
       <InkCanvas
         key={lowLatency ? "ll" : "std"}
@@ -2280,6 +2401,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         shapeOnLift={shapeOnLift}
         beautify={beautify}
         active={popupInkTool}
+        onPenDoubleTap={reading || !penDoubleTap ? undefined : openWheel}
         onCommit={onCommit}
         shapeTool={shapeTool}
       />
@@ -2441,7 +2563,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (!s || !hasShape(s)) return { groups: [] };
       const id = s.id;
       return {
-        title: SHAPE_NAMES[s.shape.kind],
+        title: shapeName(s.shape),
         groups: [
           [
             { label: "크기·회전", icon: <Move size={18} />, onSelect: () => setSelectedShape(id) },
@@ -2490,6 +2612,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         ],
         groups: [
           [
+            found.sticker.math && { label: found.sticker.math.kind === "graph" ? "그래프 고치기" : "수식 고치기", icon: <Pencil size={18} />, onSelect: () => editMath(id) },
             { label: "크기·위치", icon: <Move size={18} />, onSelect: () => selectSticker(id) },
             {
               label: findSticker(id)?.sticker.popup ? "팝업 끄기" : "팝업 (누르면 크게)",
@@ -2601,6 +2724,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   },
                   { label: "이미지", icon: <ImagePlus size={18} />, onSelect: () => pickFile("sticker", pageIndex, at) },
                   { label: "도형", icon: <Shapes size={18} />, onSelect: () => setPopover({ kind: "shapes", ...pickerAt(menu.x, menu.y) }) },
+                  { label: "수식", icon: <Sigma size={18} />, onSelect: () => setMathDialog({ kind: "formula", at: at ?? undefined }) },
+                  { label: "함수 그래프", short: "그래프", icon: <ChartSpline size={18} />, onSelect: () => setMathDialog({ kind: "graph", at: at ?? undefined }) },
+                  !aiMode && { label: "자·각도기·컴퍼스", short: "수학 도구", icon: <DraftingCompass size={18} />, onSelect: () => setPopover({ kind: "math", ...pickerAt(menu.x, menu.y) }) },
                   at && !aiMode && { label: "링크", icon: <Link2 size={18} />, onSelect: () => createLinkBox(at) },
                   at && {
                     label: "베일 (가리기)",
@@ -3185,8 +3311,21 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setWheel({ x, y });
   };
 
+  /** 고치는 수식·그래프의 내용 */
+  const mathOf = <K extends MathSpec["kind"]>(id: string | undefined, kind: K): Extract<MathSpec, { kind: K }> | undefined => {
+    const math = id ? findSticker(id)?.sticker.math : undefined;
+    return math?.kind === kind ? (math as Extract<MathSpec, { kind: K }>) : undefined;
+  };
+
   /** 이어 보기 (v0.44): 강의 모드는 늘 한 장씩 */
   const scrollView = viewMode === "scroll" && !lecture;
+  // 꺼내 놓은 자·컴퍼스 (v0.80): 한 장씩 볼 때는 넘긴 페이지로 따라온다. 이어 보기는 놓은 페이지에 그대로 (다른 문서를 열면 치움)
+  useEffect(() => {
+    const t = getMathTools();
+    if (aiMode || !t.tools.length || t.pageId === currentId) return;
+    if (!docRef.current.pages.some((p) => p.id === t.pageId)) setMathTools({ tools: [] });
+    else if (!scrollView) setMathTools({ pageId: currentId });
+  }, [aiMode, scrollView, currentId]);
   /** 맨 아래에서 밀어 올려 새 페이지: 마지막 페이지와 같은 비율·바탕(빈 페이지면) */
   const addPageAtEnd = () => {
     const last = docRef.current.pages[docRef.current.pages.length - 1];
@@ -3331,6 +3470,20 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   connectFrom={current ? connectFrom : null}
                   ink={current ? popupInk : undefined}
                 />
+                {!aiMode && (
+                  <InstrumentLayer
+                    pageId={page.id}
+                    size={size}
+                    strokes={current ? strokes : NO_STROKES}
+                    preset={activePreset}
+                    canDraw={(tool === "pen" || tool === "highlighter") && !reading && !textMode}
+                    fingerDraw={fingerDraw}
+                    onDraw={(added) => {
+                      const sh = inkShiftRef.current[page.id] ?? { x: 0, y: 0 };
+                      onCommitPage(page.id, [...(inkRef.current[page.id]?.present ?? []), ...added.map((s) => shiftStroke(s, sh.x, sh.y))]);
+                    }}
+                  />
+                )}
                 {current && (() => {
                   const sticker = stickersOf(page).find((s) => s.id === selectedSticker);
                   if (!sticker) return null;
@@ -3354,6 +3507,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                       onDelete={() => deleteSticker(id)}
                       onOrder={(to) => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, to))}
                       onPopup={() => toggleStickerPopup(id)}
+                      onEditMath={sticker.math ? () => editMath(id) : undefined}
                       onLock={() => setStickerLocked(id, true)}
                       onArrow={() => {
                         startConnect(id);
@@ -3478,6 +3632,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   onClick={() => (classToolsOpen ? setClassTools({ open: false }) : openClassTools())}
                 >
                   <Timer size={20} />
+                </button>
+                <button
+                  data-math-open
+                  aria-label="수학 도구"
+                  title="수학 도구: 자 · 각도기 · 컴퍼스 · 수식 · 그래프"
+                  className={mathOut || popover?.kind === "math" ? "on" : undefined}
+                  disabled={!currentPage || reading}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setPopover(popover?.kind === "math" ? null : { kind: "math", left: pickerAt(r.left - 150, 0).left, top: Math.max(8, r.top - 350) });
+                  }}
+                >
+                  <DraftingCompass size={20} />
                 </button>
                 {onAi && (
                   <button aria-label="AI로 보내기" disabled={aiBusy} onClick={() => void startAi()}>
@@ -3775,6 +3942,21 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         >
           <Icon name="shapes" />
         </IconButton>
+        {!aiMode && (
+          <span data-math-open style={{ display: "contents" }}>
+            <IconButton
+              label="수학 도구 (자·각도기·컴퍼스·수식·그래프)"
+              active={mathOut || popover?.kind === "math"}
+              disabled={!currentPage}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setPopover(popover?.kind === "math" ? null : { kind: "math", ...pickerAt(r.left - 120, r.bottom + 8) });
+              }}
+            >
+              <DraftingCompass size={22} />
+            </IconButton>
+          </span>
+        )}
         <IconButton label={pasteHereLabel()} disabled={!currentPage} onClick={() => void pasteHere()}>
           <ClipboardPaste size={22} />
         </IconButton>
@@ -4063,6 +4245,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <ShapePicker
           anchor={popover}
           current={shapeTool}
+          solids={popover.solids}
           correction={shapeCorrection}
           onCorrection={setShapeCorrection}
           onPick={enterShapeMode}
@@ -4073,6 +4256,46 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           }}
           onClose={closePopover}
         />
+      )}
+      {popover?.kind === "math" && currentPage && (
+        <MathPanel
+          anchor={popover}
+          pageId={currentPage.id}
+          onTool={takeOutTool}
+          onFormula={() => {
+            setPopover(null);
+            setMathDialog({ kind: "formula" });
+          }}
+          onGraph={() => {
+            setPopover(null);
+            setMathDialog({ kind: "graph" });
+          }}
+          onSolid={() => setPopover({ ...popover, kind: "shapes", solids: true })}
+          onClose={closePopover}
+        />
+      )}
+      {mathDialog && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          {mathDialog.kind === "graph" ? (
+            <GraphDialog
+              initial={mathOf(mathDialog.id, "graph")}
+              onDone={(math, picture) => void saveMath(math, picture)}
+              onClose={() => setMathDialog(null)}
+            />
+          ) : (
+            <FormulaDialog
+              initial={mathOf(mathDialog.id, "formula")}
+              onDone={(math, picture) => void saveMath(math, picture)}
+              onClose={() => setMathDialog(null)}
+            />
+          )}
+        </Suspense>
       )}
       {popover?.kind === "eraser" && (
         <ToolSettings

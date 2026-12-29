@@ -1,6 +1,7 @@
 import { Wand2, X } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { pickIconSpec, SHAPE_CORRECTIONS, shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapeCorrection, type ShapePick, type ShapeTool } from "../ink/shapes";
+import { useEffect, useRef, useState } from "react";
+import { SOLID_KINDS, solidAspect } from "../ink/solids";
+import { isSolid, pickIconSpec, SHAPE_CORRECTIONS, shapeOutlinePath, shapePathsPx, SHAPE_KINDS, type ShapeCorrection, type ShapePick, type ShapeTool } from "../ink/shapes";
 
 interface Props {
   anchor: { left: number; top: number };
@@ -12,6 +13,8 @@ interface Props {
   onPick: (kind: ShapeTool) => void;
   onOff: () => void;
   onClose: () => void;
+  /** 처음 열 칸 (v0.80). 없으면 지금 고른 도형이 있는 칸 */
+  solids?: boolean;
 }
 
 const ICON = 30;
@@ -19,6 +22,11 @@ const ICON_PAGE = { width: ICON, height: ICON };
 
 /** 고르기 단추의 작은 그림 */
 function icon(kind: ShapePick): string {
+  if (isSolid(kind)) {
+    const k = solidAspect(kind);
+    const w = 24 / Math.max(1, k);
+    return shapeOutlinePath(shapePathsPx(pickIconSpec(kind, w / ICON, (w * k) / ICON), ICON_PAGE, 1.1), 1.1);
+  }
   const line = kind === "line" || kind === "arrow" || kind === "arrow2";
   const w = line ? 24 / ICON : 22 / ICON;
   const h = line ? 0 : kind === "rect" || kind === "roundrect" || kind === "parallelogram" || kind === "trapezoid" ? 16 / ICON : kind === "blockarrow" ? 15 / ICON : 22 / ICON;
@@ -27,7 +35,9 @@ function icon(kind: ShapePick): string {
 
 // 도형 모드 고르기: 도형을 고르면 도형 모드가 켜지고, 펜을 대는 곳에서부터 끌어 그린다.
 // 맨 위는 도형 보정(그린 획을 도형으로 바꾸기: 끄기 · 멈추면 · 뗄 때마다, v0.68)
-export function ShapePicker({ anchor, current, correction, onCorrection, onPick, onOff, onClose }: Props) {
+export function ShapePicker({ anchor, current, correction, onCorrection, onPick, onOff, onClose, solids }: Props) {
+  // 평면 · 입체 (v0.80)
+  const [tab, setTab] = useState<"flat" | "solid">((solids ?? (!!current && isSolid(current))) ? "solid" : "flat");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -57,9 +67,16 @@ export function ShapePicker({ anchor, current, correction, onCorrection, onPick,
         </div>
         <small>{SHAPE_CORRECTIONS.find((c) => c.id === correction)?.hint}</small>
       </div>
-      <div className="ts-label">끌어서 그리기</div>
+      <div className="ts-tabs" role="tablist" aria-label="도형 종류">
+        {([["flat", "평면 도형"], ["solid", "입체 도형"]] as const).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : undefined} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="ts-label">끌어서 그리기 · 톡 누르면 기본 크기</div>
       <div className="shape-grid">
-        {SHAPE_KINDS.map(({ kind, label }) => (
+        {(tab === "solid" ? SOLID_KINDS : SHAPE_KINDS).map(({ kind, label }) => (
           <button key={kind} className={current === kind ? "on" : undefined} aria-label={label} aria-pressed={current === kind} title={label} onClick={() => onPick(kind)}>
             <svg width={ICON} height={ICON} aria-hidden="true">
               <path d={icon(kind)} fill="currentColor" />

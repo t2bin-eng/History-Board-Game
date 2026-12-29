@@ -1375,7 +1375,8 @@ button {
 /* ── 도구 설정 팝오버 ───────────────── */
 .tool-settings {
   position: fixed;
-  z-index: 20;
+  /* 크게 본 그림(21)·그 위의 펜 바(22)보다 위 (v0.80) */
+  z-index: 24;
   overflow-y: auto;
   overscroll-behavior: contain;
   min-width: 248px;
@@ -4487,6 +4488,31 @@ body:has(.select-bar) .toast {
   touch-action: manipulation;
 }
 
+.popup-bar button {
+  position: relative;
+}
+
+.popup-bar button[aria-pressed="true"] {
+  border-color: #fff;
+  background: var(--accent);
+}
+
+/* 지금 펜의 색 */
+.popup-bar button i {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+/* 크게 본 그림이 떠 있는 동안 펜 바는 그 위에 (v0.80) */
+.page-area[data-popup="open"] .pen-palette {
+  z-index: 22;
+}
+
 .popup-bar button:disabled {
   opacity: 0.35;
   cursor: default;
@@ -5029,6 +5055,22 @@ body:has(.select-bar) .toast {
   height: 16px;
   border-style: dashed;
   cursor: grab;
+}
+
+/* 재는 값 (v0.80): 부채꼴의 각, 자·컴퍼스의 길이 */
+.se-angle {
+  position: absolute;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(38, 32, 28, 0.86);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(var(--iz, 1));
 }
 
 .se-handle.nw { left: -10px; top: -10px; cursor: nwse-resize; }
@@ -10054,5 +10096,818 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .class-tools.done {
     animation: none;
+  }
+}
+
+/* ── 수학 도구 (v0.80): 도구 창 (src/ui/MathPanel.tsx) ── */
+.math-panel {
+  width: 308px;
+  box-sizing: border-box;
+}
+
+.math-panel-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 6px 0 12px;
+}
+
+.math-panel-tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 68px;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(var(--ink-rgb), 0.05);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.math-panel .ts-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.math-panel-tools button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.math-panel-tools button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+/* ── 종이 위의 자·삼각자·각도기·컴퍼스 (src/view/InstrumentLayer.tsx). 종이는 늘 희므로 색은 테마를 따르지 않는다 ── */
+.instruments {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.instrument {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.instrument > svg {
+  position: absolute;
+  overflow: visible;
+}
+
+.ins-edge {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+  touch-action: none;
+}
+
+.ins-body {
+  fill: rgba(186, 222, 240, 0.42);
+  stroke: rgba(38, 98, 132, 0.75);
+  stroke-width: 1.3;
+  pointer-events: all;
+  touch-action: none;
+  cursor: grab;
+}
+
+.set45 .ins-body {
+  fill: rgba(190, 232, 204, 0.42);
+  stroke: rgba(38, 112, 72, 0.75);
+}
+
+.set30 .ins-body {
+  fill: rgba(250, 224, 176, 0.42);
+  stroke: rgba(150, 98, 24, 0.75);
+}
+
+.protractor .ins-body {
+  fill: rgba(222, 208, 246, 0.36);
+  stroke: rgba(92, 66, 150, 0.75);
+}
+
+.ins-hole {
+  fill: rgba(255, 255, 255, 0.5);
+  stroke: rgba(60, 60, 60, 0.25);
+  pointer-events: none;
+}
+
+.ins-ticks {
+  fill: none;
+  stroke: rgba(30, 45, 60, 0.8);
+  stroke-width: 0.8;
+  pointer-events: none;
+}
+
+.ins-nums {
+  fill: #22323f;
+  font-family: var(--font-ui, "Pretendard", sans-serif);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.ins-nums .inner {
+  fill: #a04a3a;
+}
+
+.ins-guide {
+  fill: none;
+  stroke: rgba(38, 98, 132, 0.6);
+  pointer-events: none;
+}
+
+.ins-arm path {
+  fill: none;
+  stroke: #d32f2f;
+  pointer-events: none;
+}
+
+.ins-leg {
+  fill: #b9c2cb;
+  stroke: #5d6872;
+  stroke-width: 1;
+  pointer-events: all;
+  touch-action: none;
+  cursor: grab;
+}
+
+.ins-leg.pencil {
+  fill: #d8b56a;
+  stroke: #8a6a2a;
+}
+
+.ins-top {
+  fill: none;
+  stroke: #5d6872;
+  stroke-linecap: round;
+}
+
+.ins-hinge {
+  fill: #7c8790;
+  stroke: #4b555e;
+  stroke-width: 1.2;
+  pointer-events: all;
+  cursor: grab;
+}
+
+.ins-knob {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transform: scale(var(--iz, 1));
+}
+
+/* 가운데 점은 정확한 자리, 둘레는 잡는 곳 */
+.ins-knob.needle::after,
+.ins-knob.tip::after,
+.ins-knob.arm::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #d32f2f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.ins-knob.needle {
+  border: 1.5px dashed rgba(211, 47, 47, 0.55);
+}
+
+.ins-knob.tip {
+  border: 1.5px solid currentColor;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.ins-knob.tip::after {
+  background: currentColor;
+}
+
+.ins-knob.arm {
+  border: 1.5px solid rgba(211, 47, 47, 0.8);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.ins-knob.spread {
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28);
+  color: #35424d;
+}
+
+.ins-tools {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  transform: translate(-50%, -50%) scale(var(--iz, 1));
+}
+
+.ins-tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  color: #35424d;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* 도구를 돌려도 그림은 바로 */
+.ins-tools button svg {
+  transform: rotate(var(--turn, 0deg));
+}
+
+.ins-tools button:disabled {
+  opacity: 0.4;
+}
+
+.ins-tools .ins-turn {
+  cursor: grab;
+}
+
+.ins-label {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #22323f;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) scale(var(--iz, 1));
+}
+
+.ins-label.strong {
+  background: rgba(38, 32, 28, 0.86);
+  color: #fff;
+}
+
+.ins-draft {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* ── 수식·그래프 창 (v0.80, src/ui/FormulaDialog.tsx · GraphDialog.tsx) ── */
+.modal.math-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(900px, 100%);
+  padding-bottom: 14px;
+}
+
+.math-dialog .modal-head strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 수식·그래프가 놓일 곳은 흰 종이 */
+.formula-paper {
+  flex: none;
+  min-height: 92px;
+  max-height: 30vh;
+  overflow: auto;
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.formula-field {
+  display: block;
+  min-height: 90px;
+  padding: 10px 18px;
+  border: 0;
+  outline: none;
+  background: #fff;
+  color: inherit;
+  font-size: 30px;
+  --caret-color: #1565c0;
+  --selection-background-color: rgba(21, 101, 192, 0.18);
+  --contains-highlight-background-color: transparent;
+  --placeholder-color: #8aa4bd;
+}
+
+.formula-field::part(virtual-keyboard-toggle),
+.formula-field::part(menu-toggle) {
+  display: none;
+}
+
+.math-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.math-colors {
+  display: flex;
+  gap: 6px;
+}
+
+.math-colors button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--panel-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.math-colors button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.math-note {
+  flex: 1;
+  min-width: 150px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.math-note[role="alert"],
+.graph-item p[role="alert"] {
+  color: var(--danger-text, #c62828);
+  font-weight: 600;
+}
+
+.math-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.math-chip.on,
+.math-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.math-chip:disabled {
+  opacity: 0.4;
+}
+
+.math-korean {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.math-korean input,
+.graph-item input,
+.graph-range input {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.math-korean input {
+  flex: 1;
+}
+
+.math-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.math-tabs .ts-tabs {
+  flex: none;
+  width: 136px;
+  margin: 0;
+}
+
+.math-groups {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.math-groups button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.math-groups button.on {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.formula-grid,
+.formula-list {
+  flex: 1 1 auto;
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 6px;
+  height: 212px;
+  min-height: 120px;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.formula-grid {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+
+.formula-list {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.formula-grid button,
+.formula-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 58px;
+  padding: 7px 6px;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.formula-list button {
+  align-items: flex-start;
+  padding: 8px 12px 10px;
+}
+
+.formula-grid button:active,
+.formula-list button:active,
+.math-keys button:active,
+.graph-quick button:active {
+  background: var(--accent-soft);
+}
+
+.formula-list small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.formula-grid .tex,
+.formula-list .tex {
+  display: block;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.tex svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.math-keys {
+  display: grid;
+  flex: none;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.math-keys > div {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.math-keys button {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.math-keys button.var {
+  font-family: "Times New Roman", serif;
+  font-style: italic;
+}
+
+.math-keys button.act {
+  background: rgba(var(--ink-rgb), 0.08);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.math-keys button.wide {
+  flex-grow: 2.1;
+}
+
+.math-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.math-foot > span {
+  flex: 1;
+}
+
+/* 그래프 */
+.modal.graph-dialog {
+  width: min(1060px, 100%);
+}
+
+.graph-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.graph-paper {
+  max-height: min(56vh, 560px);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+  background: #fff;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.graph-paper svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.graph-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.graph-range span,
+.graph-span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.graph-range em,
+.graph-span em {
+  color: var(--text-muted);
+  font-family: "Times New Roman", serif;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.graph-range input {
+  width: 62px;
+  height: 34px;
+  padding: 0 6px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.graph-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graph-items > .math-chip {
+  align-self: flex-start;
+}
+
+.graph-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 1px solid var(--divider);
+  border-radius: 14px;
+}
+
+.graph-item.on {
+  border-color: var(--accent);
+}
+
+.graph-item > input {
+  flex: 1;
+  font-size: 17px;
+}
+
+.graph-item input[aria-invalid="true"] {
+  border-color: #d9826f;
+}
+
+.graph-item p {
+  flex-basis: 100%;
+  margin: 0 0 2px 36px;
+  font-size: 12.5px;
+}
+
+.graph-color {
+  width: 28px;
+  height: 28px;
+  margin: 0 2px;
+  padding: 0;
+  border: 2px solid var(--panel-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.graph-span {
+  flex-basis: 100%;
+  padding-left: 36px;
+}
+
+.graph-span input {
+  width: 70px;
+  height: 32px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.graph-span small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.graph-params {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.graph-params label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.graph-params i {
+  width: 14px;
+  font-family: "Times New Roman", serif;
+  font-size: 18px;
+}
+
+.graph-params input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  touch-action: none;
+}
+
+.graph-params input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(var(--ink-rgb), 0.16);
+}
+
+.graph-params input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  appearance: none;
+}
+
+.graph-params output {
+  width: 40px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.graph-quick {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin: 10px 0;
+}
+
+.graph-quick button {
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.graph-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+@media (max-width: 760px) {
+  .graph-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formula-grid,
+  .formula-list {
+    height: 170px;
+  }
+}
+
+/* 낮은 화면 (작은 태블릿 가로): "넣기" 단추까지 한 화면에 */
+@media (max-height: 700px) {
+  .formula-grid,
+  .formula-list {
+    height: 104px;
+    min-height: 0;
+  }
+
+  .math-keys button {
+    height: 34px;
+  }
+
+  .math-row,
+  .math-tabs {
+    margin-block: 5px;
   }
 }

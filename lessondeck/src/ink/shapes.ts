@@ -5,6 +5,7 @@
 import { headParts, trimEnd, trimStart } from "./arrowHeads";
 import { snapLineEnd } from "./beautify";
 import type { ShapeGuess } from "./shapeRecognize";
+import { dashed, ellipseArc, isRegularSolid, SOLID_KINDS, solidAspect, solidLines, type SolidKind } from "./solids";
 import { PAGE_UNITS, type InkPoint, type InkTool, type ShapeKind, type ShapeSpec, type Stroke } from "./types";
 
 type P = [number, number];
@@ -18,7 +19,7 @@ interface Size {
  */
 export type PolyForm = "parallelogram" | "trapezoid" | "blockarrow";
 /** 도형 목록에서 고를 수 있는 것: 도형 종류(다각형 빼고)와 이름 있는 다각형 */
-export type ShapePick = Exclude<ShapeKind, "polygon"> | PolyForm;
+export type ShapePick = Exclude<ShapeKind, "polygon" | "arc" | "solid"> | PolyForm | SolidKind;
 
 /** 이름 있는 다각형의 본 (w×h 상자 안 -0.5~0.5): 평행사변형은 윗변이 오른쪽으로 20%, 사다리꼴은 윗변이 아랫변의 60%, 블록 화살표는 오른쪽을 가리킴 */
 export const POLY_FORMS: Record<PolyForm, P[]> = {
@@ -28,9 +29,15 @@ export const POLY_FORMS: Record<PolyForm, P[]> = {
 };
 
 export const isPolyForm = (k: ShapePick): k is PolyForm => k in POLY_FORMS;
+const SOLIDS = new Set<ShapePick>(SOLID_KINDS.map((s) => s.kind));
+export const isSolid = (k: ShapePick): k is SolidKind => SOLIDS.has(k);
+/** 부채꼴의 처음 벌어진 각 */
+const SECTOR_SWEEP = 60;
 
 /** 고른 것 → 저장하는 도형 (상자 cx·cy 0~1 비율, w·h 페이지 가로 비율) */
 function pickSpec(kind: ShapePick, cx: number, cy: number, w: number, h: number): ShapeSpec {
+  if (isSolid(kind)) return { kind: "solid", cx, cy, w, h, rot: 0, solid: kind };
+  if (kind === "sector") return { kind, cx, cy, w, h, rot: 0, arc: [-90 - SECTOR_SWEEP / 2, SECTOR_SWEEP] };
   return isPolyForm(kind) ? { kind: "polygon", cx, cy, w, h, rot: 0, pts: POLY_FORMS[kind].map(([x, y]): P => [x, y]) } : { kind, cx, cy, w, h, rot: 0 };
 }
 
@@ -52,12 +59,18 @@ export const SHAPE_KINDS: { kind: ShapePick; label: string }[] = [
   { kind: "parallelogram", label: "평행사변형" },
   { kind: "trapezoid", label: "사다리꼴" },
   { kind: "blockarrow", label: "블록 화살표" },
+  { kind: "sector", label: "부채꼴" },
 ];
 
-export const SHAPE_NAMES: Record<ShapePick | "polygon", string> = {
-  ...(Object.fromEntries(SHAPE_KINDS.map((s) => [s.kind, s.label])) as Record<ShapePick, string>),
+export const SHAPE_NAMES: Record<ShapePick | ShapeKind, string> = {
+  ...(Object.fromEntries([...SHAPE_KINDS, ...SOLID_KINDS].map((s) => [s.kind, s.label])) as Record<ShapePick, string>),
   polygon: "다각형",
+  arc: "호",
+  solid: "입체 도형",
 };
+
+/** 저장된 도형의 이름 */
+export const shapeName = (s: ShapeSpec): string => SHAPE_NAMES[s.solid ?? s.kind];
 
 /** 도형 모드: 고른 도형을 펜으로 끌어 그리기, auto는 그린 획을 뗄 때 알아본 도형으로 */
 /** 도형 모드에서 끌어 그릴 도형 (v0.68: 0.67까지의 "auto"는 도형 보정 "뗄 때마다"로 합침) */
@@ -73,7 +86,8 @@ export const SHAPE_CORRECTIONS: { id: ShapeCorrection; label: string; hint: stri
 ];
 
 /** 반듯해 보이는 세로/가로 비율 (끌어 그릴 때 이 비율 ±10%면 딱 맞춘다) */
-const REGULAR_ASPECT: Record<ShapePick, number> = {
+const REGULAR_ASPECT: Record<Exclude<ShapePick, SolidKind>, number> = {
+  sector: 1,
   line: 0,
   arrow: 0,
   arrow2: 0,
@@ -97,17 +111,24 @@ const REGULAR_ASPECT: Record<ShapePick, number> = {
  * 선·화살표는 두 끝(가로·세로·45° 근처 붙음), 그 밖은 두 점을 맞모서리로 한 상자(반듯한 비율 ±10%면 딱 맞춤)
  */
 export function dragShape(kind: ShapePick, start: P, end: P, page: Size): ShapeSpec {
-  if (!isPolyForm(kind) && isLineShape(kind)) {
+  if (kind === "sector") {
+    // 부채꼴 (v0.80): 댄 곳이 원의 중심, 끈 쪽으로 벌어진다
+    const d = 2 * Math.max(4, Math.hypot(end[0] - start[0], end[1] - start[1]));
+    const mid = Math.round((Math.atan2(end[1] - start[1], end[0] - start[0]) * 180) / Math.PI);
+    return { ...pickSpec(kind, start[0] / page.width, start[1] / page.height, d / page.width, d / page.width), arc: [mid - SECTOR_SWEEP / 2, SECTOR_SWEEP] };
+  }
+  if (isLinePick(kind)) {
     // 가로·세로·45° 근처면 붙음: 짧은 선은 너그럽게, 긴 선은 엄격하게 (v0.32, beautify.snapLineEnd)
     const e = snapLineEnd(start[0], start[1], end[0], end[1], page.width);
     return lineSpec(kind, start, [e.x, e.y], page);
   }
   const dx = end[0] - start[0];
   const dy = end[1] - start[1];
-  const w = Math.max(4, Math.abs(dx));
+  let w = Math.max(4, Math.abs(dx));
   let h = Math.max(4, Math.abs(dy));
-  const ratio = REGULAR_ASPECT[kind];
-  if (Math.abs(h / w - ratio) < ratio * 0.1) h = w * ratio;
+  const ratio = isSolid(kind) ? solidAspect(kind) : REGULAR_ASPECT[kind];
+  if (isSolid(kind) && isRegularSolid(kind)) w = Math.max(w, h / ratio);
+  if (Math.abs(h / w - ratio) < ratio * 0.1 || (isSolid(kind) && isRegularSolid(kind))) h = w * ratio;
   const cx = start[0] + (dx < 0 ? -w : w) / 2;
   const cy = start[1] + (dy < 0 ? -h : h) / 2;
   return pickSpec(kind, cx / page.width, cy / page.height, w / page.width, h / page.width);
@@ -117,6 +138,8 @@ export function dragShape(kind: ShapePick, start: P, end: P, page: Size): ShapeS
 export function isLineShape(kind: ShapeKind): boolean {
   return kind === "line" || kind === "arrow" || kind === "arrow2";
 }
+
+const isLinePick = (kind: ShapePick): kind is "line" | "arrow" | "arrow2" => kind === "line" || kind === "arrow" || kind === "arrow2";
 
 /** 굵기 단위 → px */
 function widthPx(units: number, page: Size): number {
@@ -241,7 +264,8 @@ export function flipLineSpec(spec: ShapeSpec): ShapeSpec {
   return next;
 }
 
-function localPaths(spec: ShapeSpec, w: number, h: number, lineW: number): P[][] {
+/** whole: 입체의 가려진 모서리를 점선으로 끊지 않고 (저장하는 점·부분 지우개) */
+function localPaths(spec: ShapeSpec, w: number, h: number, lineW: number, whole = false): P[][] {
   const scale = (pts: P[]): P[] => pts.map(([x, y]) => [x * w, y * h]);
   switch (spec.kind) {
     case "line":
@@ -294,6 +318,19 @@ function localPaths(spec: ShapeSpec, w: number, h: number, lineW: number): P[][]
       return [close([[-w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]])];
     case "diamond":
       return [close([[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]])];
+    case "arc":
+    case "sector": {
+      const [from, sweep] = spec.arc ?? [0, 90];
+      const path = ellipseArc(0, 0, w / 2, h / 2, from, from + sweep);
+      return [spec.kind === "arc" ? path : close([[0, 0], ...path])];
+    }
+    case "solid": {
+      if (!spec.solid) return [];
+      const { front, back } = solidLines(spec.solid, w, h);
+      if (spec.back === "none") return front;
+      const on = Math.max(1, lineW * 3);
+      return [...front, ...(whole ? back : back.flatMap((b) => dashed(b, on, on)))];
+    }
     case "polygon":
       return spec.pts && spec.pts.length >= 2 ? [close(scale(spec.pts))] : [];
     default: {
@@ -315,11 +352,11 @@ export function shapeFrame(spec: ShapeSpec, page: Size): { cx: number; cy: numbe
 }
 
 /** 페이지 px 좌표의 선들 */
-export function shapePathsPx(spec: ShapeSpec, page: Size, lineW: number): P[][] {
+export function shapePathsPx(spec: ShapeSpec, page: Size, lineW: number, whole = false): P[][] {
   const f = shapeFrame(spec, page);
   const cos = Math.cos(f.rad);
   const sin = Math.sin(f.rad);
-  return localPaths(spec, f.w, f.h, lineW).map((path) =>
+  return localPaths(spec, f.w, f.h, lineW, whole).map((path) =>
     path.map(([x, y]): P => [f.cx + x * cos - y * sin, f.cy + x * sin + y * cos]),
   );
 }
@@ -404,7 +441,7 @@ const round = (v: number, k = 10000) => Math.round(v * k) / k;
 /** 도형 획의 points: 선들의 꼭짓점 (비율 좌표, 필압 하나). shape를 모르는 옛 버전도 비슷하게 그린다 */
 export function shapePoints(spec: ShapeSpec, page: Size, widthUnits: number): InkPoint[] {
   const out: InkPoint[] = [];
-  for (const path of shapePathsPx(spec, page, widthPx(widthUnits, page))) {
+  for (const path of shapePathsPx(spec, page, widthPx(widthUnits, page), true)) {
     for (const [x, y] of path) out.push([round(x / page.width), round(y / page.height), 0.5]);
   }
   return out;
@@ -531,7 +568,8 @@ export function shapeAt(strokes: Stroke[], x: number, y: number, page: Size, tol
 /** 새로 넣는 도형의 기본 모양 (페이지 px 자리 at 중심) */
 export function defaultShape(kind: ShapePick, at: P, page: Size): ShapeSpec {
   const w = 0.24;
-  if (isPolyForm(kind)) return pickSpec(kind, at[0] / page.width, at[1] / page.height, w, w * REGULAR_ASPECT[kind]);
+  if (isSolid(kind)) return pickSpec(kind, at[0] / page.width, at[1] / page.height, w, w * solidAspect(kind));
+  if (isPolyForm(kind) || kind === "sector") return pickSpec(kind, at[0] / page.width, at[1] / page.height, w, w * REGULAR_ASPECT[kind]);
   const tall = kind === "star" || kind === "pentagon" ? 0.95 : kind === "hexagon" ? 0.866 : kind === "heart" ? 0.9 : 1;
   const h = isLineShape(kind) ? 0 : kind === "rect" || kind === "roundrect" ? w * 0.66 : w * tall;
   return { kind, cx: at[0] / page.width, cy: at[1] / page.height, w, h, rot: 0 };
@@ -539,7 +577,9 @@ export function defaultShape(kind: ShapePick, at: P, page: Size): ShapeSpec {
 
 /** 도형 목록 단추의 작은 그림용 도형 (가운데 0.5, 크기는 상자 대비) */
 export function pickIconSpec(kind: ShapePick, w: number, h: number): ShapeSpec {
-  return isLineShape(kind as ShapeKind) && !isPolyForm(kind) ? { kind: kind as ShapeKind, cx: 0.5, cy: 0.5, w, h: 0, rot: -35 } : pickSpec(kind, 0.5, 0.5, w, h);
+  // 부채꼴은 위쪽만 보이므로 원을 아래로 내려 가운데에
+  if (kind === "sector") return { ...pickSpec(kind, 0.5, 0.5 + w / 2, w * 2, h * 2) };
+  return isLinePick(kind) ? { kind, cx: 0.5, cy: 0.5, w, h: 0, rot: -35 } : pickSpec(kind, 0.5, 0.5, w, h);
 }
 
 /** 알아본 도형(페이지 px) → 저장하는 모양 (비율 좌표, 크기는 페이지 가로 비율) */

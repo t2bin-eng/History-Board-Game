@@ -1,3 +1,5 @@
+import type { MathSpecFormula } from "../math/formula";
+import type { GraphSpec } from "../math/graph";
 import type { ArrowHead, Stroke } from "../ink/types";
 import type { PDFDocumentProxy } from "../pdf/pdfjs";
 
@@ -202,7 +204,12 @@ export interface Sticker {
   locked?: true;
   /** 크게 본 그림 위 판서 (v0.64): 그림 전체 기준 좌표(0~1, 자르기·뒤집기 전), 굵기는 그림 가로 1000. 팝업을 꺼도 남는다 */
   ink?: Stroke[];
+  /** 수식·함수 그래프 (v0.80): 그림을 만든 내용 — 있으면 "고치기"로 다시 연다 */
+  math?: MathSpec;
 }
+
+/** 수식·함수 그래프 (v0.80, SPEC 5장 stickers "수식·함수 그래프") */
+export type MathSpec = MathSpecFormula | ({ kind: "graph" } & GraphSpec);
 
 /** 자른 고리 (v0.77): 자르기 전 원래 페이지의 0~1 점들, 닫는 점은 적지 않는다 */
 export type CutRing = [number, number][];

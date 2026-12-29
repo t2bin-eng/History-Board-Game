@@ -1,4 +1,5 @@
 import { unitsToPx, type PageSize } from "./geometry";
+import { shapePathsPx } from "./shapes";
 import type { InkPoint, Stroke } from "./types";
 
 // 지우개가 지울 것 (v0.32, SPEC 5장 기기 설정 lessondeck.eraserTarget · 6장 지우개)
@@ -78,29 +79,44 @@ const round = (n: number) => Math.round(n * 1e5) / 1e5;
  * 도형 획은 shape를 떼고 그 선의 점으로 된 고른 굵기 획이 된다.
  */
 export function eraseStrokeArea(stroke: Stroke, cx: number, cy: number, r: number, page: PageSize, newId: () => string): Stroke[] | null {
-  const reach = r + unitsToPx(stroke.width, page) / 4;
-  const pts = stroke.points;
-  if (!pts.length) return null;
-  const px = (q: InkPoint) => q[0] * page.width;
-  const py = (q: InkPoint) => q[1] * page.height;
-  const inside = (x: number, y: number) => Math.hypot(x - cx, y - cy) <= reach;
-  // 닿는지 먼저 (점 사이 선분까지)
-  let touches = pts.length === 1 && inside(px(pts[0]), py(pts[0]));
-  for (let i = 1; i < pts.length && !touches; i++) {
-    const ax = px(pts[i - 1]);
-    const ay = py(pts[i - 1]);
-    const bx = px(pts[i]);
-    const by = py(pts[i]);
-    const dx = bx - ax;
-    const dy = by - ay;
+  const lineW = unitsToPx(stroke.width, page);
+  const reach = r + lineW / 4;
+  if (!stroke.points.length) return null;
+  // 도형은 선마다 따로 (v0.80): 떨어진 선(화살촉·입체의 모서리)이 한 줄로 이어지지 않게
+  const lines: InkPoint[][] = stroke.shape
+    ? shapePathsPx(stroke.shape, page, lineW).map((path) => path.map(([x, y]): InkPoint => [round(x / page.width), round(y / page.height), 0.5]))
+    : [stroke.points];
+  if (!lines.some((pts) => touchesLine(pts, cx, cy, reach, page))) return null;
+  if (stroke.points.length === 1) return [];
+  const pieces = lines.flatMap((pts) => (touchesLine(pts, cx, cy, reach, page) ? cutLine(pts, cx, cy, reach, page) : [pts])).filter((p) => p.length >= 2);
+
+  const base: Stroke = { ...stroke };
+  if (base.shape) {
+    delete base.shape;
+    base.fixedWidth = true;
+  }
+  return pieces.map((points, i) => ({ ...base, id: i === 0 ? stroke.id : newId(), points }));
+}
+
+/** 줄이 원에 닿는지 (점 사이 선분까지) */
+function touchesLine(pts: InkPoint[], cx: number, cy: number, reach: number, page: PageSize): boolean {
+  if (pts.length === 1) return Math.hypot(pts[0][0] * page.width - cx, pts[0][1] * page.height - cy) <= reach;
+  for (let i = 1; i < pts.length; i++) {
+    const ax = pts[i - 1][0] * page.width;
+    const ay = pts[i - 1][1] * page.height;
+    const dx = pts[i][0] * page.width - ax;
+    const dy = pts[i][1] * page.height - ay;
     const len2 = dx * dx + dy * dy;
     const t = len2 ? Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / len2)) : 0;
-    touches = inside(ax + dx * t, ay + dy * t);
+    if (Math.hypot(ax + dx * t - cx, ay + dy * t - cy) <= reach) return true;
   }
-  if (!touches) return null;
-  if (pts.length === 1) return [];
+  return false;
+}
 
-  // 촘촘히 채우기
+/** 줄에서 원 안에 든 부분을 뺀 조각들. 잘린 끝이 원 가장자리에 맞도록 점 사이를 촘촘히 채운다 */
+function cutLine(pts: InkPoint[], cx: number, cy: number, reach: number, page: PageSize): InkPoint[][] {
+  const px = (q: InkPoint) => q[0] * page.width;
+  const py = (q: InkPoint) => q[1] * page.height;
   const step = Math.max(0.4, reach / 3);
   const dense: InkPoint[] = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
@@ -119,7 +135,7 @@ export function eraseStrokeArea(stroke: Stroke, cx: number, cy: number, r: numbe
   const runs: InkPoint[][] = [];
   let run: InkPoint[] = [];
   for (const q of dense) {
-    if (inside(px(q), py(q))) {
+    if (Math.hypot(px(q) - cx, py(q) - cy) <= reach) {
       if (run.length) runs.push(run);
       run = [];
     } else {
@@ -127,12 +143,5 @@ export function eraseStrokeArea(stroke: Stroke, cx: number, cy: number, r: numbe
     }
   }
   if (run.length) runs.push(run);
-  const pieces = runs.filter((r2) => r2.length >= 2);
-
-  const base: Stroke = { ...stroke };
-  if (base.shape) {
-    delete base.shape;
-    base.fixedWidth = true;
-  }
-  return pieces.map((points, i) => ({ ...base, id: i === 0 ? stroke.id : newId(), points }));
+  return runs;
 }

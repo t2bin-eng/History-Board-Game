@@ -57,6 +57,25 @@ export function newSticker(asset: string, imgW: number, imgH: number, pageAspect
   };
 }
 
+/**
+ * 새 수식·그래프를 놓을 자리 (v0.80): 원하는 자리에 다른 스티커가 있으면 그 아래로, 아래가 차면 위로 비킨다.
+ * 비킬 자리가 없으면 원하는 자리. taken: 이미 있는 것들의 네모, w·h: 놓을 크기 (모두 페이지 대비)
+ */
+export function freeSpot(want: { x: number; y: number }, w: number, h: number, taken: { x: number; y: number; w: number; h: number }[]): { x: number; y: number } {
+  const gap = 0.015;
+  const over = (y: number) => taken.find((r) => want.x < r.x + r.w && want.x + w > r.x && y < r.y + r.h && y + h > r.y);
+  for (const down of [true, false]) {
+    let y = want.y;
+    for (let i = 0; i <= taken.length; i++) {
+      const r = over(y);
+      if (!r) return { x: want.x, y };
+      y = down ? r.y + r.h + gap : r.y - h - gap;
+      if (y < 0 || y + h > 1) break;
+    }
+  }
+  return want;
+}
+
 // ── 팝업 그림 (v0.27, SPEC 5장 stickers "팝업 그림") ──
 
 /** 처음 아이콘 폭 · 가장 큰 아이콘 폭 (페이지 가로 대비) */
@@ -117,14 +136,16 @@ export const POPUP_BAR_ROOM = 60;
 
 /**
  * 크게 볼 때의 자리 (화면 px): 보이는 부분 비율 그대로 화면 가로 92%·세로 88% 안에 가장 크게, 가운데.
- * bar: 위에 비워 둘 높이 (v0.79) — 그만큼 작아지고, 모자라면 아래로 내려간다
+ * bar: 위에 비워 둘 높이 (v0.79) — 그만큼 작아지고, 모자라면 아래로 내려간다.
+ * side: 왼쪽·오른쪽에 비워 둘 폭 (v0.80, 펜 바) — 가운데 두어도 겹치지 않으면 그대로
  */
-export function popupRect(s: Sticker, imgW: number, imgH: number, page: { width: number; height: number }, bar = 0) {
+export function popupRect(s: Sticker, imgW: number, imgH: number, page: { width: number; height: number }, bar = 0, side = { left: 0, right: 0 }) {
   const a = visibleAspect(s, imgW, imgH);
   const maxH = Math.min(page.height * 0.88, bar ? Math.max(40, page.height - bar - 8) : Infinity);
-  const w = Math.min(page.width * 0.92, maxH * a);
+  const room = side.left || side.right ? page.width - Math.max(8, side.left) - Math.max(8, side.right) : Infinity;
+  const w = Math.min(page.width * 0.92, room, maxH * a);
   const h = w / a;
-  return { left: (page.width - w) / 2, top: Math.max(bar, (page.height - h) / 2), width: w, height: h };
+  return { left: Math.max(side.left, Math.min((page.width - w) / 2, page.width - side.right - w)), top: Math.max(bar, (page.height - h) / 2), width: w, height: h };
 }
 
 function mapStickers(pages: Page[], pageId: string, fn: (list: Sticker[]) => Sticker[]): Page[] {
