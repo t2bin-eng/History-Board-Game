@@ -10914,8 +10914,12 @@ body {
 }
 
 .cal-what em {
+  /* 줄 높이 안에 들어가게 (줄이 넘침을 잘라 아래가 납작해지던 것) */
+  display: inline-block;
   margin-right: 6px;
-  padding: 1px 7px;
+  padding: 0 7px;
+  line-height: 16px;
+  vertical-align: 1px;
   border-radius: 999px;
   background: var(--accent);
   color: var(--on-accent);
