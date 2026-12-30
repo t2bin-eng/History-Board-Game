@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badPeriods, lessonAt, nextPeriod } from "../lib/timetable";
-import { DEFAULT_PERIODS, emptyLibrary, expiredTrash, isPinned, isTrashed, libraryKey, mergeLibrary, parseLibrary, parseTimetable, trashDaysLeft, type Library, type Timetable } from "./folders";
+import { DEFAULT_PERIODS, emptyLibrary, expiredTrash, isPinned, isTrashed, libraryKey, mergeLibrary, parseLibrary, parseTimetable, trashDaysLeft, type Library } from "./folders";
 
 // 폴더 정리 v0.60: 즐겨찾기 고정 · 휴지통 · 수업 시간표 (SPEC 5장 pins · trash · timetable)
 const DAY = 86_400_000;
@@ -43,10 +42,6 @@ describe("고정·휴지통 (v0.60)", () => {
 });
 
 describe("수업 시간표 (v0.60)", () => {
-  const tt = (slots: Timetable["slots"] = {}): Timetable => ({ periods: { list: DEFAULT_PERIODS, updatedAt: 1 }, slots });
-  // 2026-11-30은 월요일
-  const at = (h: number, m: number, d = 30) => new Date(2026, 10, d, h, m);
-
   it("읽기: 틀린 교시·칸 버림, 교시가 다 틀리면 기본 교시, 이름은 40자", () => {
     const t = parseTimetable({
       periods: { list: [{ start: "09:00", end: "08:00" }, { start: "25:00", end: "26:00" }], updatedAt: 3 },
@@ -58,25 +53,5 @@ describe("수업 시간표 (v0.60)", () => {
     expect(t.slots["1-2"]).toEqual({ updatedAt: 1 });
     expect(t.slots["2-3"].label).toHaveLength(40);
     expect(parseTimetable(null)).toBeUndefined();
-  });
-
-  it("지금 수업 · 쉬는 시간엔 다음 수업 · 빈 칸 건너뜀 · 주말·끝난 뒤 없음", () => {
-    const t = tt({ "1-1": { label: "1반", updatedAt: 1 }, "1-3": { label: "3반", updatedAt: 1 }, "2-2": { label: "화2", updatedAt: 1 } });
-    expect(lessonAt(t, at(9, 10))).toMatchObject({ state: "now", day: 1, period: 1 });
-    expect(lessonAt(t, at(8, 30))).toMatchObject({ state: "next", period: 1 });
-    // 9:55 쉬는 시간, 2교시는 빈 칸 → 3교시
-    expect(lessonAt(t, at(9, 55))).toMatchObject({ state: "next", period: 3, slot: { label: "3반" } });
-    expect(lessonAt(t, at(11, 49))).toMatchObject({ state: "now", period: 3 });
-    expect(lessonAt(t, at(11, 50))).toBeNull();
-    expect(lessonAt(t, at(10, 0, 29))).toBeNull(); // 일요일
-    expect(lessonAt(t, at(10, 30, 1 + 30))).toMatchObject({ state: "now", day: 2, period: 2 }); // 12월 1일 화요일
-    expect(lessonAt(undefined, at(9, 10))).toBeNull();
-  });
-
-  it("교시 확인 · 새 교시", () => {
-    expect(badPeriods(DEFAULT_PERIODS)).toEqual([]);
-    expect(badPeriods([{ start: "09:00", end: "09:50" }, { start: "09:40", end: "10:30" }, { start: "11:00", end: "10:00" }])).toEqual([2, 3]);
-    expect(nextPeriod(DEFAULT_PERIODS)).toEqual({ start: "16:50", end: "17:40" });
-    expect(nextPeriod([])).toEqual({ start: "09:00", end: "09:50" });
   });
 });

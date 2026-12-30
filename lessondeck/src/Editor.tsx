@@ -18,6 +18,7 @@ import {
   Copy,
   CopyPlus,
   ExternalLink,
+  NotebookPen,
   Pencil,
   Scissors,
   ClipboardPaste,
@@ -125,6 +126,7 @@ import {
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
+import { infoOf, knownClasses } from "./store/docInfo";
 import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
 import { pageBaseImage, pageExportImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
 import { eraserTakes } from "./ink/eraser";
@@ -163,6 +165,7 @@ import { cleanToolFormat, newBoxFormat, type BoxFormat } from "./doc/boxFonts";
 import { josa } from "./lib/josa";
 import { art } from "./ui/art";
 import { useTheme } from "./lib/theme";
+import { DocInfoDialog } from "./ui/DocInfoDialog";
 import { ThemeDialog } from "./ui/ThemeDialog";
 import { NameDialog } from "./ui/FolderDialogs";
 import { Icon } from "./ui/Icon";
@@ -308,6 +311,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const theme = useTheme();
   /** 테마 고르기 창 (v0.49) */
   const [themeOpen, setThemeOpen] = useState(false);
+  /** 문서 정보 창 (v0.81): 메모 · 학반별 진도 */
+  const [infoOpen, setInfoOpen] = useState(false);
   const classToolsOpen = useClassTools().open;
   const mathOut = useMathTools().tools.length > 0;
   /** 수식·그래프 창 (v0.80): 새로 넣기(at: 가운데로 둘 자리)나 고치기(id) */
@@ -1549,7 +1554,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     leaveTextMode();
     setTool("scissors");
     setPopover(null);
-    showToast("가위: 자를 곳을 펜으로 둘러싸세요. 떠오른 조각을 끌어 옮기거나 아래 단추를 누르세요");
+    showToast("가위: 자를 곳을 펜으로 둘러싸세요. 떼지 않고 잠깐 멈추면 반듯한 모양이 됩니다");
   };
   /** 실행 취소: 필기를 다 되돌렸으면 자르기를 되돌린다 */
   const canUndo = !!pageInk?.past.length || cutter.canUndo(currentPage?.id);
@@ -2813,6 +2818,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               ],
             ],
           },
+          !aiMode && libraryView && { label: "문서 정보 · 진도", icon: <NotebookPen size={18} />, onSelect: () => setInfoOpen(true) },
           !aiMode && { label: "문서 복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateThisDoc() },
         ],
         [
@@ -4330,6 +4336,26 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} {...menuGroups()} onClose={() => setMenu(null)} />}
       {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {infoOpen &&
+        libraryView &&
+        (() => {
+          const initial = infoOf(libraryView.lib, doc.id);
+          return (
+            <DocInfoDialog
+              docId={doc.id}
+              title={doc.title}
+              manifest={doc}
+              initial={initial}
+              known={knownClasses(libraryView.lib, Object.keys(libraryView.lib.info ?? {}), initial.rows.map((r) => r.name))}
+              currentPage={currentId}
+              onOpenPage={(pageId) => {
+                setInfoOpen(false);
+                setCurrentId(pageId);
+              }}
+              onClose={() => setInfoOpen(false)}
+            />
+          );
+        })()}
       {renameOpen && (
         <NameDialog
           title="문서 이름"

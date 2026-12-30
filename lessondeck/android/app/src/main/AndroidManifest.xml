@@ -51,4 +51,6 @@
     <!-- 필기와 함께 녹음 (v0.63): 웹뷰의 마이크 (Capacitor가 처음 녹음할 때 권한을 묻는다) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 홈 캘린더 위젯 (v0.81): 태블릿에 동기화된 구글 캘린더를 읽기만 한다 ("캘린더 연결"을 누를 때 묻는다) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 </manifest>

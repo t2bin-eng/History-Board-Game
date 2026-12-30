@@ -64,6 +64,31 @@ export interface TagMark {
   updatedAt: number;
 }
 
+/** 학반 하나의 진도 (v0.81) */
+export interface ClassProgress {
+  /** 어디까지 했는지: 페이지 id */
+  page?: string;
+  note?: string;
+  /** 진도를 마지막으로 적은 때 */
+  at?: number;
+  order: number;
+  updatedAt: number;
+  /** 뺀 학반 */
+  deleted?: boolean;
+}
+
+/** 문서 정보 (v0.81): 짧은 메모와 학반별 진도. 메모·학반마다 따로 합친다 */
+export interface DocInfo {
+  memo?: { text: string; updatedAt: number };
+  classes: Record<string, ClassProgress>;
+}
+
+/** 캘린더 일정 제목에 연결한 문서·폴더 (v0.81) */
+export interface EventLink {
+  target?: { type: "doc" | "folder"; id: string };
+  updatedAt: number;
+}
+
 export interface Library {
   version: 1;
   folders: Record<string, Folder>;
@@ -75,6 +100,9 @@ export interface Library {
   timetable?: Timetable;
   /** v0.70 (없으면 빈 것 — 0.69까지 만든 정리) */
   tags?: Record<string, TagMark>;
+  /** v0.81 (없으면 빈 것) */
+  info?: Record<string, DocInfo>;
+  events?: Record<string, EventLink>;
 }
 
 /** 시간표 기본 교시 (v0.60, SPEC 5장) */
@@ -112,6 +140,19 @@ export function cleanTags(raw: readonly unknown[]): string[] {
   return out;
 }
 
+/** 문서 정보 (v0.81) */
+export const MEMO_MAX = 1000;
+export const CLASS_NAME_MAX = 12;
+export const CLASS_NOTE_MAX = 80;
+export const CLASSES_PER_DOC = 30;
+export const EVENT_TITLE_MAX = 80;
+
+const oneLine = (raw: string, max: number) => [...raw.replace(/\s+/g, " ").trim()].slice(0, max).join("").trim();
+export const cleanClassName = (raw: string) => oneLine(raw, CLASS_NAME_MAX);
+export const cleanClassNote = (raw: string) => oneLine(raw, CLASS_NOTE_MAX);
+/** 일정 제목 → 연결을 찾는 키 */
+export const eventKey = (title: string) => oneLine(title, EVENT_TITLE_MAX);
+
 export const FOLDER_COLORS = ["#4dabf7", "#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9", "#b197fc", "#f783ac"];
 export const DEFAULT_FOLDER_COLOR = "#8fa3b8";
 
@@ -131,6 +172,8 @@ export function parseLibrary(raw: unknown): Library {
     trash?: Record<string, Partial<TrashMark>>;
     timetable?: unknown;
     tags?: Record<string, Partial<TagMark>>;
+    info?: Record<string, unknown>;
+    events?: Record<string, unknown>;
   };
   for (const [id, f] of Object.entries(r.folders ?? {})) {
     if (!f || typeof f.name !== "string") continue;
@@ -167,7 +210,45 @@ export function parseLibrary(raw: unknown): Library {
     if (!t || typeof t !== "object" || !Array.isArray(t.list)) continue;
     lib.tags![docId] = { list: cleanTags(t.list), updatedAt: Number(t.updatedAt) || 0 };
   }
+  for (const [docId, v] of Object.entries(r.info ?? {})) {
+    const info = parseDocInfo(v);
+    if (info) (lib.info ??= {})[docId] = info;
+  }
+  for (const [title, v] of Object.entries(r.events ?? {})) {
+    const key = eventKey(title);
+    if (!key || !v || typeof v !== "object") continue;
+    const target = parseTarget((v as EventLink).target);
+    (lib.events ??= {})[key] = { ...(target ? { target } : {}), updatedAt: Number((v as EventLink).updatedAt) || 0 };
+  }
   return lib;
+}
+
+function parseTarget(raw: unknown): EventLink["target"] {
+  const t = raw as { type?: unknown; id?: unknown } | undefined;
+  return t && (t.type === "doc" || t.type === "folder") && typeof t.id === "string" && t.id ? { type: t.type, id: t.id } : undefined;
+}
+
+/** 문서 정보 읽기: 틀린 값은 버리고, 남는 것이 없으면 undefined */
+export function parseDocInfo(raw: unknown): DocInfo | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as { memo?: { text?: unknown; updatedAt?: unknown }; classes?: Record<string, unknown> };
+  const out: DocInfo = { classes: {} };
+  if (typeof r.memo?.text === "string") out.memo = { text: [...r.memo.text].slice(0, MEMO_MAX).join(""), updatedAt: Number(r.memo.updatedAt) || 0 };
+  for (const [name, v] of Object.entries(r.classes ?? {})) {
+    const key = cleanClassName(name);
+    if (!key || !v || typeof v !== "object") continue;
+    const c = v as Partial<ClassProgress>;
+    const note = typeof c.note === "string" ? cleanClassNote(c.note) : "";
+    out.classes[key] = {
+      ...(typeof c.page === "string" && c.page ? { page: c.page } : {}),
+      ...(note ? { note } : {}),
+      ...(Number(c.at) > 0 ? { at: Number(c.at) } : {}),
+      order: Number(c.order) || 0,
+      updatedAt: Number(c.updatedAt) || 0,
+      ...(c.deleted ? { deleted: true } : {}),
+    };
+  }
+  return out.memo || Object.keys(out.classes).length ? out : undefined;
 }
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -235,7 +316,18 @@ export function libraryKey(lib: Library): string {
   const tags = Object.keys(tagMap)
     .sort()
     .map((id) => [id, tagMap[id].list, tagMap[id].updatedAt]);
-  // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60, 태그 v0.70)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
+  const sorted = <T>(map: Record<string, T> | undefined) =>
+    Object.keys(map ?? {})
+      .sort()
+      .map((id): [string, T] => [id, map![id]]);
+  const info = sorted(lib.info).map(([id, v]) => [
+    id,
+    v.memo ? [v.memo.text, v.memo.updatedAt] : null,
+    sorted(v.classes).map(([name, c]) => [name, c.page ?? null, c.note ?? null, c.at ?? 0, c.order, c.updatedAt, !!c.deleted]),
+  ]);
+  const events = sorted(lib.events).map(([title, e]) => [title, e.target ? [e.target.type, e.target.id] : null, e.updatedAt]);
+  if (info.length || events.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags, info, events]);
+  // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60, 태그 v0.70, 문서 정보·일정 연결 v0.81)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
   if (tags.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags]);
   if (pins.length || trash.length || timetable) return JSON.stringify([folders, placements, covers, pins, trash, timetable]);
   return JSON.stringify(covers.length ? [folders, placements, covers] : [folders, placements]);
@@ -302,12 +394,23 @@ export function mergeLibrary(a: Library, b: Library): Library {
   const tags: Record<string, TagMark> = {};
   for (const id of new Set([...Object.keys(at), ...Object.keys(bt)])) tags[id] = pickLatest(at[id], bt[id]);
   out.tags = tags;
+  for (const id of new Set([...Object.keys(a.info ?? {}), ...Object.keys(b.info ?? {})])) (out.info ??= {})[id] = mergeInfo(a.info?.[id], b.info?.[id]);
+  for (const key of new Set([...Object.keys(a.events ?? {}), ...Object.keys(b.events ?? {})])) (out.events ??= {})[key] = pickLatest(a.events?.[key], b.events?.[key]);
+  return out;
+}
+
+/** 메모 하나·학반 하나마다 더 최근 것 */
+function mergeInfo(a: DocInfo | undefined, b: DocInfo | undefined): DocInfo {
+  if (!a || !b) return (a ?? b)!;
+  const out: DocInfo = { classes: {} };
+  if (a.memo || b.memo) out.memo = pickLatest(a.memo, b.memo);
+  for (const name of new Set([...Object.keys(a.classes), ...Object.keys(b.classes)])) out.classes[name] = pickLatest(a.classes[name], b.classes[name]);
   return out;
 }
 
 /** 드라이브에 올릴 정리가 있나 (폴더를 만들었거나 표지를 고친 적이 있음) */
 export function hasOrganization(lib: Library): boolean {
-  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable || Object.keys(lib.tags ?? {}).length > 0;
+  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable || [lib.tags, lib.info, lib.events].some((m) => Object.keys(m ?? {}).length > 0);
 }
 
 /** 휴지통에 있는 문서인가 (v0.60) */

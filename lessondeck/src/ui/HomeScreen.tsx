@@ -1,6 +1,4 @@
 import {
-  CalendarClock,
-  CalendarDays,
   ChevronRight,
   Check,
   Clock,
@@ -20,6 +18,7 @@ import {
   FileText,
   Layers,
   Moon,
+  NotebookPen,
   Sun,
   FolderInput,
   FolderOpen,
@@ -54,8 +53,10 @@ import { createFolder, deleteFolders, editFolder, editTags, moveItems, placeDoc,
 import { useSyncState } from "../sync/syncEngine";
 import { SYNC_BADGE_LABEL, syncBadge, type SyncBadge } from "../lib/syncBadge";
 import { loadTextCache, searchText, useTextIndexer, useTextIndexVersion } from "../lib/textSearch";
-import { lessonAt } from "../lib/timetable";
-import { TimetableDialog } from "./TimetableDialog";
+import { calendarAvailable, useCalendarPrefs } from "../lib/calendarSource";
+import { hasInfo, infoOf, knownClasses, numberedPages, progressLine } from "../store/docInfo";
+import { CalendarWidget } from "./CalendarWidget";
+import { DocInfoDialog } from "./DocInfoDialog";
 import { TEMPLATES, templateUrl } from "../doc/templates";
 import { useThumbRebuild } from "../view/thumbJob";
 import { exportProject, importProject, PROJECT_ACCEPT, PROJECT_EXT } from "../store/projectFile";
@@ -86,7 +87,7 @@ type DialogState =
   | { type: "merge"; docIds: string[] }
   | { type: "tags"; docIds: string[] }
   | { type: "purge"; docIds: string[]; all?: boolean }
-  | { type: "timetable"; slot?: string }
+  | { type: "info"; docId: string; cls?: string }
   | { type: "import"; files: File[] };
 
 /** 문서를 열었다 돌아오면 보던 폴더 (앱을 켜 둔 동안) */
@@ -131,7 +132,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const mainRef = useRef<HTMLElement>(null);
   const loadedView = useLibraryView();
   const view = useMemo(() => loadedView ?? viewLibrary(emptyLibrary()), [loadedView]);
-  /** 휴지통에 없는 문서 (홈 목록·최근 작업·찾기·합치기·시간표) · 휴지통 문서 (v0.60) */
+  /** 휴지통에 없는 문서 (홈 목록·최근 작업·찾기·합치기·캘린더 일정 연결) · 휴지통 문서 (v0.60) */
   const docs = useMemo(() => allDocs && allDocs.filter((d) => !isTrashed(view.lib, d.id)), [allDocs, view]);
   const trashedDocs = useMemo(() => (allDocs ?? []).filter((d) => isTrashed(view.lib, d.id)), [allDocs, view]);
 
@@ -225,8 +226,13 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
       const hit = (s: string) => s.toLocaleLowerCase("ko").includes(q);
       return {
         shownFolders: tagFilter ? [] : [...view.folders.values()].filter((f) => hit(f.name)).sort((a, b) => byName(a.name, b.name)),
-        // 제목 또는 태그 (v0.70)
-        shownDocs: sortDocs((docs ?? []).filter((d) => tagged(d) && (hit(d.title) || tagsOf(view.lib, d.id).some(hit)))),
+        // 제목 · 태그 (v0.70) · 문서 정보의 메모와 진도 (v0.81)
+        shownDocs: sortDocs(
+          (docs ?? []).filter((d) => {
+            const info = infoOf(view.lib, d.id);
+            return tagged(d) && (hit(d.title) || tagsOf(view.lib, d.id).some(hit) || hit(info.memo) || info.rows.some((r) => hit(r.name) || hit(r.note)));
+          }),
+        ),
       };
     }
     if (tagFilter) return { shownFolders: [], shownDocs: sortDocs((docs ?? []).filter(tagged)) };
@@ -575,6 +581,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           isPinned(view.lib, doc.id)
             ? { label: "고정 풀기", icon: <StarOff size={18} />, onSelect: () => void setPinned([doc.id], false) }
             : { label: "즐겨찾기 고정", icon: <Star size={18} />, onSelect: () => void setPinned([doc.id], true) },
+          { label: "문서 정보 · 진도", icon: <NotebookPen size={18} />, onSelect: () => setDialog({ type: "info", docId: doc.id }) },
           {
             label: "꾸미기",
             icon: <Palette size={18} />,
@@ -694,10 +701,6 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
             setSettingsOpen(false);
             setThemeOpen(true);
           }}
-          onTimetable={() => {
-            setSettingsOpen(false);
-            setDialog({ type: "timetable" });
-          }}
         />
       )}
 
@@ -728,7 +731,14 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               </div>
             )}
           </section>
-          <RecentDocs docs={docs} view={view} onOpen={onOpen} onGo={go} badgeOf={badgeOf} onTimetable={(slot) => setDialog({ type: "timetable", slot })} />
+          <RecentDocs
+            docs={docs}
+            view={view}
+            onOpen={(id, page) => (page ? openAt(id, page) : onOpen(id))}
+            onGo={go}
+            badgeOf={badgeOf}
+            onInfo={(docId, cls) => setDialog({ type: "info", docId, cls })}
+          />
         </div>
 
         {trashView ? (
@@ -928,6 +938,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                       )}
                     </span>
                   </button>
+                  <InfoLine doc={doc} view={view} onClick={() => (selecting ? activate(item) : setDialog({ type: "info", docId: doc.id }))} />
                   {cornerButton(item, doc.title)}
                 </article>
               );
@@ -1192,7 +1203,30 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           </footer>
         </Dialog>
       )}
-      {dialog?.type === "timetable" && <TimetableDialog docs={docs ?? []} view={view} initialSlot={dialog.slot} onClose={() => setDialog(null)} />}
+      {dialog?.type === "info" &&
+        (() => {
+          const doc = docById.get(dialog.docId);
+          if (!doc) return null;
+          const initial = infoOf(view.lib, doc.id);
+          return (
+            <DocInfoDialog
+              key={doc.id}
+              docId={doc.id}
+              title={doc.title}
+              manifest={doc.manifest}
+              createdAt={doc.createdAt}
+              updatedAt={doc.updatedAt}
+              initial={initial}
+              known={knownClasses(view.lib, (docs ?? []).map((d) => d.id), initial.rows.map((r) => r.name))}
+              focusClass={dialog.cls}
+              onOpenPage={(pageId) => {
+                setDialog(null);
+                openAt(doc.id, pageId);
+              }}
+              onClose={() => setDialog(null)}
+            />
+          );
+        })()}
       {dialog?.type === "delete" &&
         (() => {
           const { docIds, folderIds } = dialog;
@@ -1278,7 +1312,7 @@ function SyncIcon({ badge }: { badge: SyncBadge | null }) {
 
 /**
  * 최근 작업 (v0.59, SPEC 6장): 홈 위쪽 오른쪽 빈 곳. 맨 위는 가장 최근 작업한 문서 "이어서",
- * 그다음 즐겨찾기로 고정한 문서(v0.60), 나머지는 최근 작업 순. 위에는 지금 수업(v0.60 시간표)
+ * 그다음 즐겨찾기로 고정한 문서(v0.60), 나머지는 최근 작업 순. 위에는 구글 캘린더 위젯(v0.81, 0.80까지 시간표의 지금 수업)
  */
 function RecentDocs({
   docs,
@@ -1286,15 +1320,16 @@ function RecentDocs({
   onOpen,
   onGo,
   badgeOf,
-  onTimetable,
+  onInfo,
 }: {
   docs: DocRecord[] | null;
   view: LibraryView;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, pageId?: string) => void;
   onGo: (folderId: string | null) => void;
   badgeOf: (d: DocRecord) => SyncBadge | null;
-  onTimetable: (slot?: string) => void;
+  onInfo: (docId: string, cls?: string) => void;
 }) {
+  const calendar = useCalendarPrefs().on && calendarAvailable;
   const opened = useMemo(() => loadOpened(), [docs]);
   const list = useMemo(() => {
     const sorted = recentDocs(docs ?? [], opened, Infinity);
@@ -1307,12 +1342,25 @@ function RecentDocs({
   }, [docs, opened, view]);
   return (
     <aside className="recent-panel" aria-label="최근 작업">
-      <LessonNow docs={docs ?? []} view={view} opened={opened} onOpen={onOpen} onGo={onGo} onTimetable={onTimetable} />
+      {calendar && (
+        <CalendarWidget
+          docs={docs ?? []}
+          view={view}
+          recentIn={(folderId) => {
+            const inside = view.subtree(folderId);
+            return recentDocs(
+              (docs ?? []).filter((d) => inside.has(view.folderOfDoc(d.id) ?? "")),
+              opened,
+              1,
+            )[0];
+          }}
+          onOpen={onOpen}
+          onGo={onGo}
+          onInfo={onInfo}
+        />
+      )}
       <header className="recent-head">
         <Clock size={16} /> 최근 작업
-        <button type="button" className="recent-tt" onClick={() => onTimetable()}>
-          <CalendarDays size={15} /> 시간표
-        </button>
       </header>
       {docs && !list.length ? (
         <p className="recent-empty">문서를 열거나 고치면 여기서 바로 이어서 할 수 있습니다.</p>
@@ -1352,65 +1400,16 @@ function RecentDocs({
   );
 }
 
-/** 지금 수업 (v0.60): 시간표에서 지금 교시, 쉬는 시간엔 오늘 다음 수업. 30초마다 다시 본다 */
-function LessonNow({
-  docs,
-  view,
-  opened,
-  onOpen,
-  onGo,
-  onTimetable,
-}: {
-  docs: DocRecord[];
-  view: LibraryView;
-  opened: Record<string, number>;
-  onOpen: (id: string) => void;
-  onGo: (folderId: string | null) => void;
-  onTimetable: (slot?: string) => void;
-}) {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  const lesson = lessonAt(view.lib.timetable, now);
-  if (!lesson) return null;
-  const { slot } = lesson;
-  const key = `${lesson.day}-${lesson.period}`;
-  const doc = slot.target?.type === "doc" ? docs.find((d) => d.id === slot.target!.id) : undefined;
-  const folder = slot.target?.type === "folder" ? view.folders.get(slot.target.id) : undefined;
-  const folderDoc = folder
-    ? (() => {
-        const inside = view.subtree(folder.id);
-        return recentDocs(
-          docs.filter((d) => inside.has(view.folderOfDoc(d.id) ?? "")),
-          opened,
-          1,
-        )[0];
-      })()
-    : undefined;
-  const targetName = doc?.title ?? (folder ? folder.name : undefined);
-  const open = () => {
-    if (doc) onOpen(doc.id);
-    else if (folderDoc) onOpen(folderDoc.id);
-    else if (folder) onGo(folder.id);
-    else onTimetable(key);
-  };
+/** 문서 정보 한 줄 (v0.81): 카드 아래 "2-3 12쪽 · 2-4 10쪽"(없으면 메모 첫 줄). 누르면 문서 정보 창 */
+function InfoLine({ doc, view, onClick }: { doc: DocRecord; view: LibraryView; onClick: () => void }) {
+  const info = infoOf(view.lib, doc.id);
+  if (!hasInfo(info)) return null;
+  const memo = info.memo.trim().split("\n")[0];
+  const line = progressLine(info.rows, numberedPages(doc.manifest)) || memo || `학반 ${info.rows.length}개`;
   return (
-    <div className={`lesson-now ${lesson.state}`}>
-      <span className="lesson-when">
-        <CalendarClock size={15} /> {lesson.state === "now" ? "지금" : "다음"} {lesson.period}교시 · {lesson.time.start}–{lesson.time.end}
-      </span>
-      <span className="lesson-body">
-        <span className="lesson-text">
-          <strong>{slot.label || targetName || "(없어진 문서)"}</strong>
-          {slot.label && (targetName || folderDoc) && <small>{folderDoc ? `${folder!.name} › ${folderDoc.title}` : targetName}</small>}
-        </span>
-        <button type="button" className="lesson-open" onClick={open}>
-          {doc || folderDoc ? "열기" : folder ? "폴더" : "연결하기"} <ChevronRight size={14} />
-        </button>
-      </span>
-    </div>
+    <button type="button" className="doc-note" title={[line, memo !== line && memo].filter(Boolean).join("\n")} aria-label={`문서 정보: ${line}`} onClick={onClick}>
+      <NotebookPen size={13} /> <span>{line}</span>
+    </button>
   );
 }
 

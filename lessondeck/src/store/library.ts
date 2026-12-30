@@ -2,7 +2,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { newId } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { deleteDoc, listDocs } from "./docStore";
-import { editTagList, expiredTrash, libraryKey, mergeLibrary, parseLibrary, viewLibrary, type Library, type LibraryView, type Period, type TimetableSlot, DEFAULT_PERIODS } from "./folders";
+import { applyInfo, copiedInfo, type InfoDraft } from "./docInfo";
+import { editTagList, eventKey, expiredTrash, libraryKey, mergeLibrary, parseLibrary, viewLibrary, type EventLink, type Library, type LibraryView } from "./folders";
 
 // 홈의 폴더 정리 저장 (meta "library" 한 건). 문서 내용과 따로 두어 문서 updatedAt·동기화 충돌과 무관하다.
 
@@ -194,6 +195,7 @@ export async function purgeDocs(docIds: string[]) {
       delete lib.trash[id];
       delete lib.pins[id];
       delete lib.tags?.[id];
+      delete lib.info?.[id];
     }
   });
 }
@@ -229,24 +231,30 @@ export async function copyOrganization(fromId: string, toId: string) {
     if (cover) lib.covers[toId] = { ...cover, updatedAt: now };
     const tags = lib.tags?.[fromId]?.list;
     if (tags?.length) (lib.tags ??= {})[toId] = { list: [...tags], updatedAt: now };
+    const info = copiedInfo(lib.info?.[fromId], now);
+    if (info) (lib.info ??= {})[toId] = info;
   });
 }
 
-// ── 수업 시간표 (v0.60, SPEC 5장 timetable) ──
+// ── 문서 정보 (v0.81, SPEC 5장 info) ──
 
-export async function setPeriods(list: Period[]) {
+export async function saveDocInfo(docId: string, draft: InfoDraft) {
+  // 바뀐 것이 없으면 쓰지 않는다 (창을 열었다 닫기만 해도 동기화하지 않게)
+  if (!applyInfo((await loadLibrary()).info?.[docId], draft, 0)) return;
   await change((lib, _v, now) => {
-    const slots = lib.timetable?.slots ?? {};
-    lib.timetable = { periods: { list: list.map((p) => ({ start: p.start, end: p.end })), updatedAt: now }, slots };
+    const next = applyInfo(lib.info?.[docId], draft, now);
+    if (next) (lib.info ??= {})[docId] = next;
   });
 }
 
-/** 시간표 한 칸 (null = 비우기) */
-export async function setSlot(key: string, slot: Omit<TimetableSlot, "updatedAt"> | null) {
+// ── 캘린더 일정에 연결한 문서 (v0.81, SPEC 5장 events) ──
+
+/** target 없음 = 연결 풀기 */
+export async function setEventLink(title: string, target?: EventLink["target"]) {
+  const key = eventKey(title);
+  if (!key) return;
   await change((lib, _v, now) => {
-    const tt = lib.timetable ?? { periods: { list: DEFAULT_PERIODS.map((p) => ({ ...p })), updatedAt: now }, slots: {} };
-    tt.slots[key] = { ...(slot?.label ? { label: slot.label } : {}), ...(slot?.target ? { target: slot.target } : {}), updatedAt: now };
-    lib.timetable = tt;
+    (lib.events ??= {})[key] = { ...(target ? { target } : {}), updatedAt: now };
   });
 }
 

@@ -8,6 +8,7 @@ import { beautifyStroke, pathLengthPx, snapLineEnd } from "./beautify";
 import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
 import { fillStroke, HIGHLIGHT_LAYER_STYLE, isHighlighter } from "./inkPaint";
 import { defaultShape, dragShape, lineSpec, makeShapeStroke, type ShapeTool } from "./shapes";
+import { tidyCut } from "./cutShape";
 import { holdResult, liftResult, writingSize } from "./holdShape";
 import { pairArrow } from "./arrowPair";
 import { recordingNow } from "../lib/recorder";
@@ -85,6 +86,8 @@ interface Gesture {
   lasso: [number, number][] | null;
   /** 가위 (v0.77): 둘러싼 자리를 자른다 (올가미와 같은 자국) */
   scissors?: boolean;
+  /** 가위 (v0.81): 멈춰서 반듯해진 고리(페이지 px). 멈춘 자리에서 다시 움직이면 버리고 이어 긋는다 */
+  cutShape?: [number, number][] | null;
   /** 레이저 펜 자국 (mode laser) */
   laser: Laser | null;
   /** 곧게 긋는 형광펜 (v0.33): 댄 곳부터 늘 직선, 뗀 뒤 고르지 않음 */
@@ -502,7 +505,8 @@ export function InkCanvas(props: Props) {
     };
 
     /** 올가미 (v0.43): 지나간 자리를 점선으로, 처음 점까지 닫힌 모양으로 옅게 칠한다 */
-    const drawLasso = (pts: [number, number][]) => {
+    /** neat: 가위가 멈춰서 반듯해진 고리 — 실선으로 (v0.81) */
+    const drawLasso = (pts: [number, number][], neat = false) => {
       clearLive();
       const z = viewScale();
       const target = liveTarget(false);
@@ -524,10 +528,10 @@ export function InkCanvas(props: Props) {
       });
       liveCtx.closePath();
       // 올가미 자국: 테마 포인트 색 (v0.49)
-      liveCtx.fillStyle = `rgba(${cssToken("--accent-rgb") || "241, 131, 73"}, 0.08)`;
+      liveCtx.fillStyle = `rgba(${cssToken("--accent-rgb") || "241, 131, 73"}, ${neat ? 0.16 : 0.08})`;
       liveCtx.fill();
-      liveCtx.setLineDash([6 / z, 4 / z]);
-      liveCtx.lineWidth = 1.6 / z;
+      liveCtx.setLineDash(neat ? [] : [6 / z, 4 / z]);
+      liveCtx.lineWidth = (neat ? 2 : 1.6) / z;
       // 종이 위 선이라 어둡게(v0.76)에서도 밝은 종이에 맞춘 짙은 포인트 색
       liveCtx.strokeStyle = cssToken("--paper-accent-text") || "#9c3d15";
       liveCtx.stroke();
@@ -764,6 +768,7 @@ export function InkCanvas(props: Props) {
         gesture.lasso = [[x, y]];
         gesture.scissors = tool === "scissors" && button !== "lasso";
         drawLasso(gesture.lasso);
+        if (gesture.scissors) armCut(gesture);
         return;
       }
       gesture.stroke = {
@@ -818,6 +823,20 @@ export function InkCanvas(props: Props) {
       clearTimeout(g.holdTimer);
       if (!propsRef.current.straighten || g.straight || g.shaped || g.drag) return;
       g.holdTimer = window.setTimeout(() => snapShape(g), HOLD_MS);
+    };
+
+    // ── 가위 (v0.81): 두르다 멈추면 펜의 도형 보정과 같은 판정으로 반듯한 고리 (떼면 그대로 자르고, 더 그으면 도로 그은 그대로) ──
+    const armCut = (g: Gesture) => {
+      clearTimeout(g.holdTimer);
+      g.holdTimer = window.setTimeout(() => {
+        if (gesture !== g || !g.lasso || g.cutShape) return;
+        const z = g.scale;
+        const tidy = tidyCut(g.lasso.map(([x, y]): [number, number] => [x * z, y * z]), screenPage(z));
+        if (!tidy) return;
+        g.cutShape = tidy.ring.map(([x, y]): [number, number] => [x / z, y / z]);
+        navigator.vibrate?.(10);
+        drawLasso(g.cutShape, true);
+      }, HOLD_MS);
     };
 
     const snapShape = (g: Gesture) => {
@@ -1022,6 +1041,16 @@ export function InkCanvas(props: Props) {
       }
       if (gesture.mode === "lasso") {
         const pts = gesture.lasso!;
+        if (gesture.scissors) {
+          const far = Math.hypot(e.clientX - gesture.holdAt.x, e.clientY - gesture.holdAt.y);
+          // 반듯해진 뒤 멈춘 자리의 떨림·뗄 때 미끄러짐은 무시, 더 그으면 그은 그대로 이어 간다
+          if (gesture.cutShape && far <= HOLD_KEEP) return;
+          if (far > HOLD_SLOP) {
+            gesture.cutShape = null;
+            gesture.holdAt = { x: e.clientX, y: e.clientY };
+            armCut(gesture);
+          }
+        }
         for (const ev of events) {
           const { x, y } = toPagePx(ev, gesture.rect);
           const last = pts[pts.length - 1];
@@ -1126,7 +1155,7 @@ export function InkCanvas(props: Props) {
         const pts = g.lasso!;
         let len = 0;
         for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        propsRef.current.onLasso?.(pts, len * g.scale < LASSO_TAP_PX, !!g.scissors);
+        propsRef.current.onLasso?.(g.cutShape ?? pts, len * g.scale < LASSO_TAP_PX, !!g.scissors);
         return;
       }
       if (cancelled && g.pointerType === "touch") {

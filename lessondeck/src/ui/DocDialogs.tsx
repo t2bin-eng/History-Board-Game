@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp, CalendarDays, Check, FileDown, FileUp, FolderPlus, Layers, Minus, Palette, Plus, Settings, Tag } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, FileDown, FileUp, FolderPlus, Layers, Minus, Palette, Plus, Settings, Tag } from "lucide-react";
 import { cleanTag, TAG_MAX_LEN, TAGS_PER_DOC } from "../store/folders";
+import { calendarAvailable, setCalendarPrefs, useCalendarPrefs } from "../lib/calendarSource";
 import { setHomeMenuStyle, useHomeMenuStyle } from "../lib/homePrefs";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, FolderTreePicker } from "./FolderDialogs";
@@ -213,9 +214,10 @@ export function MergeDialog({
   );
 }
 
-/** 홈 설정 (v0.59): 새 문서 메뉴 모양 · 테마 */
-export function HomeSettingsDialog({ onClose, onTheme, onTimetable }: { onClose: () => void; onTheme: () => void; onTimetable: () => void }) {
+/** 홈 설정 (v0.59): 새 문서 메뉴 모양 · 캘린더 위젯(v0.81) · 테마 */
+export function HomeSettingsDialog({ onClose, onTheme }: { onClose: () => void; onTheme: () => void }) {
   const menu = useHomeMenuStyle();
+  const calendar = useCalendarPrefs().on;
   return (
     <Dialog title="홈 설정" icon={<Settings size={18} />} className="doc-dialog" onClose={onClose}>
       <Choice
@@ -230,12 +232,25 @@ export function HomeSettingsDialog({ onClose, onTheme, onTimetable }: { onClose:
       <p className="dialog-text">
         <small>3D 회전: 끌거나 휠을 굴려 돌리고, 앞 카드를 누르면 시작합니다. 기기에서 "애니메이션 줄이기"를 켜 두면 움직임 없이 바로 바뀝니다.</small>
       </p>
+      {/* 구글 캘린더 위젯 (v0.81): 0.80까지의 수업 시간표를 대신한다 */}
+      {calendarAvailable ? (
+        <Choice
+          label="구글 캘린더 위젯"
+          value={calendar ? "on" : "off"}
+          onChange={(v) => setCalendarPrefs({ on: v === "on" })}
+          options={[
+            { id: "on", label: "보이기" },
+            { id: "off", label: "숨기기" },
+          ]}
+        />
+      ) : (
+        <p className="dialog-text">
+          <small>구글 캘린더 위젯은 안드로이드 앱에서 보입니다 (태블릿에 동기화된 캘린더를 읽습니다).</small>
+        </p>
+      )}
       <footer className="dialog-actions">
         <button type="button" className="btn left" onClick={onTheme}>
           <Palette size={18} /> 테마 · 화면 밝기…
-        </button>
-        <button type="button" className="btn" onClick={onTimetable}>
-          <CalendarDays size={18} /> 수업 시간표…
         </button>
         <button type="button" className="btn primary" onClick={onClose}>
           닫기
