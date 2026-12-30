@@ -281,6 +281,13 @@ interface Props {
   onOpenDoc?: (docId: string) => void;
 }
 
+/**
+ * 글을 쓰는 중이거나 창(수식·그래프·링크 등)이 떠 있어 자판·클립보드를 페이지가 가로채면 안 되는지.
+ * 0.80까지는 "수식 고치기" 창에서 백스페이스를 누르면 뒤에 고른 스티커가 지워졌다
+ */
+const keysTaken = (e: Event) =>
+  !!(e.target as Element)?.closest?.("input, textarea, [contenteditable], math-field") || !!document.querySelector(".modal-backdrop");
+
 function lastPageKey(docId: string) {
   return `lessondeck.lastPage.${docId}`;
 }
@@ -1432,7 +1439,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       setSelDragging(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as Element)?.closest?.("input, textarea, [contenteditable]")) return;
+      if (keysTaken(e)) return;
       if (e.key === "Escape") setSelection(null);
       else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
@@ -3086,10 +3093,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     copySelection,
   };
   useEffect(() => {
-    const typing = (e: Event) => !!(e.target as Element)?.closest?.("input, textarea, [contenteditable]");
     const onCopyCut = (e: ClipboardEvent) => {
       const c = clipRef.current;
-      if (typing(e) || c.editingBox || window.getSelection()?.toString()) return;
+      if (keysTaken(e) || c.editingBox || window.getSelection()?.toString()) return;
       // 올가미로 고른 필기 (v0.43): 시스템 클립보드는 비워 둔다
       if (c.selection) {
         c.copySelection(e.type === "cut");
@@ -3113,7 +3119,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       e.preventDefault();
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (typing(e)) return;
+      if (keysTaken(e)) return;
       const c = clipRef.current;
       // 복사한 그림(스크린샷 등) → 스티커
       const images = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -3175,8 +3181,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   arrowKeys.current = { selectedArrow, connectFrom, deleteArrow };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // 주소 입력 중에는 단축키를 쓰지 않는다
-      if ((e.target as Element)?.closest?.("input, textarea, [contenteditable]")) return;
+      // 글을 쓰는 중이거나 창이 떠 있으면 단축키를 쓰지 않는다
+      if (keysTaken(e)) return;
       // 누르고 있어 반복되는 넘김 키는 무시한다: S펜 버튼·리모컨·키보드를 누르고 있으면 키가 자동으로 되풀이돼
       // 끝 쪽까지 쭉 넘어갔다 (Enter·Space도 막아 고른 단추가 되풀이해 눌리지 않게)
       const pageKey = e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "PageDown" || e.key === "PageUp";

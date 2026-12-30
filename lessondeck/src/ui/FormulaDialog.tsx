@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, Delete, Eraser, Sigma, Type, X } from "lu
 import { MathfieldElement } from "mathlive";
 import "mathlive/fonts.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { eraseBackward, isBackspace } from "../math/erase";
 import { cleanTex, FORMULA_COLORS, FORMULAS, previewTex, TEMPLATES, type MathSpecFormula } from "../math/formula";
 import { formulaSvg, type FormulaPicture } from "../math/tex2svg";
 
@@ -31,6 +32,15 @@ const ABC_KEYS: Key[][] = [
   [{ act: "shift", label: "⇧" }, ..."zxcvbnm", { act: "left" }, { act: "right" }],
 ];
 
+/** code 없이 오는 키 (안드로이드 자판): 라이브러리는 code만 보므로 직접 잇는다 */
+const PLAIN_KEYS: Record<string, "moveToPreviousChar" | "moveToNextChar" | "moveUp" | "moveDown" | "deleteForward"> = {
+  ArrowLeft: "moveToPreviousChar",
+  ArrowRight: "moveToNextChar",
+  ArrowUp: "moveUp",
+  ArrowDown: "moveDown",
+  Delete: "deleteForward",
+};
+
 const PAGES = [...TEMPLATES.map((g) => ({ ...g, formula: false })), ...FORMULAS.map((g) => ({ ...g, id: `f-${g.id}`, formula: true }))];
 
 export default function FormulaDialog({ initial, onDone, onClose }: Props) {
@@ -45,6 +55,25 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [empty, setEmpty] = useState(!initial?.tex);
   const page = PAGES.find((p) => p.id === tab)!;
+  /** 방금 넣고 아직 손대지 않은 서식: 백스페이스 한 번에 통째로 되돌린다 */
+  const fresh = useRef<{ before: string; at: number; from: number; to: number; after: string } | null>(null);
+
+  const changed = () => {
+    setEmpty(!field.current!.value.trim());
+    setError(null);
+  };
+  /** 지우기 (백스페이스 키와 ⌫ 단추) */
+  const erase = () => {
+    const f = field.current!;
+    const last = fresh.current;
+    if (last && f.getValue("latex") === last.after && f.position >= last.from && f.position <= last.to) {
+      f.value = last.before;
+      f.position = last.at;
+      fresh.current = null;
+    } else eraseBackward(f);
+    toMath();
+    changed();
+  };
 
   /** 다음 빈칸, 없으면 지금 칸 밖으로 */
   const next = () => {
@@ -62,17 +91,28 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
     // 자체 메뉴·단추는 쓰지 않는다
     f.menuItems = [];
     f.value = (initial?.tex ?? "").replace(/\\square\s?/g, "\\placeholder{}");
-    f.addEventListener("input", () => {
-      setEmpty(!f.value.trim());
-      setError(null);
-    });
+    f.addEventListener("input", changed);
     f.addEventListener(
       "keydown",
       (e) => {
-        if (e.key !== "Tab" || e.shiftKey) return;
+        const plain = !e.code && !e.isComposing ? PLAIN_KEYS[e.key] : undefined;
+        if (isBackspace(e)) erase();
+        else if (e.key === "Tab" && !e.shiftKey) next();
+        else if (plain) f.executeCommand(plain);
+        else return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        next();
+      },
+      { capture: true },
+    );
+    // 키 없이 "앞 글자 지우기"만 보내는 자판
+    f.addEventListener(
+      "beforeinput",
+      (e) => {
+        if (e.isComposing || e.inputType !== "deleteContentBackward") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        erase();
       },
       { capture: true },
     );
@@ -85,9 +125,21 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      // 초점이 입력칸을 벗어나 있어도 (단추를 누른 뒤) 쓰고 지우는 키는 입력칸으로
+      const on = e.target as Element | null;
+      if (on === field.current || on?.closest?.("input")) return;
+      const back = isBackspace(e);
+      if (!back && (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey)) return;
+      toField();
+      if (!back) return;
+      e.preventDefault();
       e.stopPropagation();
-      onClose();
+      erase();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -112,10 +164,12 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
     const f = field.current!;
     toField();
     toMath();
+    const [a, b] = f.selection.ranges[0] ?? [f.position, f.position];
+    const before = { before: f.getValue("latex"), at: f.position, from: Math.min(a, b), rest: f.lastOffset - Math.max(a, b) };
     f.insert(tex, { focus: true, mode: "math", selectionMode: tex.includes("#") ? "placeholder" : "after", insertionMode: "replaceSelection" });
     toMath();
-    setEmpty(!f.value.trim());
-    setError(null);
+    fresh.current = /#[?@]/.test(tex) ? { before: before.before, at: before.at, from: before.from, to: f.lastOffset - before.rest, after: f.getValue("latex") } : null;
+    changed();
   };
 
   const press = (k: Key) => {
@@ -129,7 +183,8 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
     toField();
     if (k.act === "shift") setUpper((v) => !v);
     else if (k.act === "next") next();
-    else f.executeCommand(k.act === "back" ? "deleteBackward" : k.act === "left" ? "moveToPreviousChar" : "moveToNextChar");
+    else if (k.act === "back") erase();
+    else f.executeCommand(k.act === "left" ? "moveToPreviousChar" : "moveToNextChar");
   };
 
   const done = () => {
@@ -166,13 +221,13 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
         <div className="math-row">
           <div className="math-colors" role="group" aria-label="수식 색">
             {FORMULA_COLORS.map((c) => (
-              <button key={c} aria-label={`색 ${c}`} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />
+              <button key={c} aria-label={`색 ${c}`} aria-pressed={color === c} style={{ background: c }} {...hold} onClick={() => setColor(c)} />
             ))}
           </div>
           <span className="math-note" role={error ? "alert" : undefined}>
             {error ?? "빈칸(□)을 채우면 다음 칸으로"}
           </span>
-          <button className="math-chip" {...hold} aria-pressed={korean !== null} onClick={() => setKorean(korean === null ? "" : null)}>
+          <button className="math-chip" {...hold} aria-pressed={korean !== null} onClick={() => { if (korean !== null) toField(); setKorean(korean === null ? "" : null); }}>
             <Type size={15} /> 한글
           </button>
           <button className="math-chip" {...hold} disabled={empty} onClick={() => { field.current!.value = ""; setEmpty(true); toField(); toMath(); }}>
@@ -204,6 +259,7 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
                 role="tab"
                 aria-selected={formulas === f}
                 className={formulas === f ? "on" : undefined}
+                {...hold}
                 onClick={() => {
                   setFormulas(f);
                   setTab(PAGES.find((p) => p.formula === f)!.id);
@@ -215,7 +271,7 @@ export default function FormulaDialog({ initial, onDone, onClose }: Props) {
           </div>
           <div className="math-groups" role="tablist" aria-label="갈래">
             {PAGES.filter((p) => p.formula === formulas).map((p) => (
-              <button key={p.id} role="tab" aria-selected={tab === p.id} className={tab === p.id ? "on" : undefined} onClick={() => setTab(p.id)}>
+              <button key={p.id} role="tab" aria-selected={tab === p.id} className={tab === p.id ? "on" : undefined} {...hold} onClick={() => setTab(p.id)}>
                 {p.label}
               </button>
             ))}
