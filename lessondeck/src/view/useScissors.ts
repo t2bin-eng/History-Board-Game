@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 import { boxLabel } from "../doc/boxes";
 import type { AppClip } from "../doc/clipboard";
 import { canUndoCut, findCutUndo, makeCutUndo, undoCutInk, undoCutPages, type CutUndo } from "../doc/cutUndo";
-import { canCut, cutPage, placeCut, ringBox, ringFromLasso, uncutPage, type CutContext } from "../doc/pageCut";
+import { canCut, cutPage, placeCut, ringBox, ringFromLasso, uncutPage, type CutContext, type PagePart } from "../doc/pageCut";
+import { growPage, trimPage, type GrowSide } from "../doc/pageGrow";
 import { addStickers, shownSticker, stickerHeight, togglePopup } from "../doc/stickers";
 import { basePageAspect, mediaAsset, newId, pageAspect, type DocState, type MediaAsset, type Page, type Sticker } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
@@ -258,20 +259,42 @@ export function useScissors(deps: Deps) {
     if (e && undoEntry(e)) showToast(e.pieceId ? "자르기를 되돌렸습니다 (새 페이지는 없앴습니다)" : "되돌렸습니다");
   };
 
-  /** 자른 페이지를 자르기 전 모양으로 (다른 곳으로 간 조각은 그대로) */
-  const uncut = (pageId: string) => {
+  /** 페이지 하나를 새 모양으로 바꾼다 (자르기 전 모양·늘리기·줄이기). 바꿨으면 되돌리기 */
+  const reshape = (pageId: string, make: (page: Page, strokes: Stroke[], ctx: CutContext) => PagePart | null): (() => void) | null => {
     const { docRef, inkRef, setDoc, setInk, onBeforeCut } = d.current;
     const before = docRef.current.pages;
     const page = before.find((x) => x.id === pageId);
-    const res = page && uncutPage(page, inkRef.current[pageId]?.present ?? NONE, context(page));
-    if (!res) return;
+    const res = page && make(page, inkRef.current[pageId]?.present ?? NONE, context(page));
+    if (!res) return null;
     onBeforeCut();
     const put = (pages: Page[]) => pages.map((x) => (x.id === pageId ? res.page : x));
     const entry = makeCutUndo(before, put(before), pageId, undefined, inkRef.current[pageId], { [pageId]: res.strokes });
     log.current = [...log.current.slice(-19), entry];
     setDoc((doc) => ({ ...doc, pages: put(doc.pages) }));
     setInk((b) => ({ ...b, [pageId]: { past: [], present: res.strokes, future: [] } }));
-    showToast("자르기 전 모양으로 바꿨습니다", { label: "되돌리기", run: () => void undoEntry(entry) });
+    return () => {
+      if (!undoEntry(entry)) showToast("그 뒤에 고친 것이 있어 되돌리지 않았습니다");
+    };
+  };
+
+  /** 자른 페이지를 자르기 전 모양으로 (다른 곳으로 간 조각은 그대로) */
+  const uncut = (pageId: string) => {
+    const undoIt = reshape(pageId, uncutPage);
+    if (undoIt) showToast("자르기 전 모양으로 바꿨습니다", { label: "되돌리기", run: undoIt });
+  };
+
+  /** 페이지 늘리기 (v1.1): 한쪽에 종이를 붙인다 */
+  const grow = (pageId: string, side: GrowSide, amount: number): boolean => {
+    const undoIt = reshape(pageId, (p, s, ctx) => growPage(p, s, side, amount, ctx));
+    if (!undoIt) showToast("더 늘릴 수 없습니다 (가로·세로 원래의 5배까지). 새 페이지를 쓰세요");
+    return !!undoIt;
+  };
+
+  /** 늘린 곳에서 비어 있는 쪽을 줄인다 */
+  const trim = (pageId: string): boolean => {
+    const undoIt = reshape(pageId, trimPage);
+    if (!undoIt) showToast("줄일 빈 곳이 없습니다");
+    return !!undoIt;
   };
 
   const act = async (action: CutAction, at: ClientBox, select = true) => {
@@ -300,5 +323,5 @@ export function useScissors(deps: Deps) {
     showToast("조각을 잘라냈습니다. 붙일 곳(다른 페이지·문서도)을 길게 눌러 붙여넣기", { label: "되돌리기", run: undoIt });
   };
 
-  return { piece, start, act, drop, canUndo, undo, uncut };
+  return { piece, start, act, drop, canUndo, undo, uncut, grow, trim };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eraserTakes, eraseStrokeArea } from "./eraser";
+import { eraserTakes, eraseStrokeArea, inkColors, readEraserTarget } from "./eraser";
 import type { Stroke } from "./types";
 
 const stroke = (tool: Stroke["tool"], shape = false): Stroke => ({
@@ -9,6 +9,30 @@ const stroke = (tool: Stroke["tool"], shape = false): Stroke => ({
   width: 2,
   points: [[0, 0, 0.5]],
   ...(shape ? { shape: { kind: "line", cx: 0.5, cy: 0.5, w: 0.2, h: 0, rot: 0 } } : {}),
+});
+
+describe("고른 색만 지우기 (v1.1)", () => {
+  const red = { ...stroke("pen"), color: "#C92A2A" };
+  const mark = { ...stroke("highlighter"), color: "#c92a2a" };
+  const blue = { ...stroke("pen"), color: "#1c4fd8" };
+  it("펜·형광펜을 가리지 않고 그 색만", () => {
+    expect(eraserTakes("#c92a2a", red)).toBe(true);
+    expect(eraserTakes("#c92a2a", mark)).toBe(true);
+    expect(eraserTakes("#c92a2a", blue)).toBe(false);
+  });
+  it("쓰인 색을 많은 차례로", () => {
+    expect(inkColors([blue, red, mark])).toEqual([
+      { color: "#c92a2a", count: 2 },
+      { color: "#1c4fd8", count: 1 },
+    ]);
+    expect(inkColors([])).toEqual([]);
+  });
+  it("저장된 값 읽기: 모르는 값은 전부", () => {
+    expect(readEraserTarget("#c92a2a")).toBe("#c92a2a");
+    expect(readEraserTarget("pen")).toBe("pen");
+    expect(readEraserTarget("#zzz")).toBe("all");
+    expect(readEraserTarget(undefined)).toBe("all");
+  });
 });
 
 describe("eraserTakes (지울 것)", () => {

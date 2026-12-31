@@ -173,6 +173,8 @@ export async function deleteDoc(docId: string, kind: ChangeKind = "deleted"): Pr
   for (const key of await tx.objectStore("assets").index("byDoc").getAllKeys(docId)) await tx.objectStore("assets").delete(key);
   // 문서 글자 색인 (v0.60)
   await tx.objectStore("meta").delete(IDBKeyRange.bound(`text:${docId}:`, `text:${docId}:\uffff`));
+  // 베일 형성평가의 지난 결과 (v1.1)
+  await tx.objectStore("meta").delete(`quiz:${docId}`);
   for (const key of await tx.objectStore("ink").index("byDoc").getAllKeys(docId)) await tx.objectStore("ink").delete(key);
   const sync = await tx.objectStore("sync").get(docId);
   if (sync?.docFileId && kind === "deleted") {

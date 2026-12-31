@@ -6,7 +6,7 @@ import { newId, newPageId, type BoxArrow, type CutRing, type Page, type PageCut,
 // 가위 (v0.77, SPEC 5장 "자른 페이지" · 6장 "가위"): 올가미처럼 두른 고리로 페이지를 조각과 나머지로 나눈다.
 // 고리와 틀은 늘 자르기 전 원래 페이지의 0~1. 화면·저장소와 무관한 순수 함수만 둔다.
 
-type Frame = PageCut["frame"];
+export type Frame = PageCut["frame"];
 
 export const FULL_FRAME: Frame = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -23,6 +23,48 @@ const MAX_WIDTH = 5000;
 
 export function frameOf(page: Pick<Page, "cut"> | undefined): Frame {
   return page?.cut?.frame ?? FULL_FRAME;
+}
+
+/** a와 b가 겹친 네모 (없으면 null) */
+export function overlap(a: Frame, b: Frame): Frame | null {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 1e-6 && h > 1e-6 ? { x, y, w, h } : null;
+}
+
+/** 둘을 모두 감싸는 네모 */
+export function union(a: Frame, b: Frame): Frame {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
+/** a가 b 안에 드는가 */
+export function within(a: Frame, b: Frame, e = 1e-5): boolean {
+  return a.x >= b.x - e && a.y >= b.y - e && a.x + a.w <= b.x + b.w + e && a.y + a.h <= b.y + b.h + e;
+}
+
+/** 늘린 페이지인가 (v1.1): 틀이 바탕 밖으로 나가 있다 */
+export function isGrown(page: Pick<Page, "cut"> | undefined): boolean {
+  const cut = page?.cut;
+  return !!cut && !within(cut.frame, cut.sheet ?? FULL_FRAME);
+}
+
+/** 바탕(PDF 쪽·그림)이 보이는 곳, 원래 페이지의 0~1. 새로 늘린 종이만 잘라 낸 페이지면 null */
+export function baseRect(cut: PageCut | undefined): Frame | null {
+  if (!cut) return FULL_FRAME;
+  const f = overlap(cut.frame, FULL_FRAME);
+  return f && cut.sheet ? overlap(f, cut.sheet) : f;
+}
+
+/** 자른 모양이 있는가 (자르기 전 모양으로 돌릴 것이 있는가). 늘리기만 한 페이지는 아님 */
+export function hasShape(cut: PageCut | undefined): boolean {
+  if (!cut) return false;
+  if (cut.keep?.length || cut.holes?.length) return true;
+  const b = baseRect(cut);
+  return !b || !within(FULL_FRAME, b);
 }
 
 /** 자를 수 있는 페이지인가 (웹앱·동영상은 못 자름) */
@@ -306,7 +348,7 @@ function restFrame(cut: PageCut, baseAspect: number): Frame | null {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-const roundFrame = (f: Frame): Frame => {
+export const roundFrame = (f: Frame): Frame => {
   const x = round6(f.x);
   const y = round6(f.y);
   return { x, y, w: round6(f.x + f.w - x), h: round6(f.y + f.h - y) };
@@ -321,9 +363,11 @@ function holesIn(holes: CutRing[] | undefined, f: Frame): CutRing[] | undefined 
   return out?.length ? out : undefined;
 }
 
-function tidyCut(frame: Frame, keep: CutRing[] | undefined, holes: CutRing[] | undefined): PageCut {
+export function tidyCut(frame: Frame, keep: CutRing[] | undefined, holes: CutRing[] | undefined, sheet?: Frame): PageCut {
   const h = holesIn(holes, frame);
-  return { frame: roundFrame(frame), ...(keep?.length ? { keep } : {}), ...(h ? { holes: h } : {}) };
+  // 틀이 바탕 네모 안이면 바탕은 틀로 정해진다
+  const s = sheet && !within(frame, sheet) ? sheet : undefined;
+  return { frame: roundFrame(frame), ...(keep?.length ? { keep } : {}), ...(h ? { holes: h } : {}), ...(s ? { sheet: s } : {}) };
 }
 
 // ── 나누기 ──
@@ -405,7 +449,7 @@ function stickerInside(s: Sticker, box: { w: number; h: number }, ring: readonly
 }
 
 /** 틀 F의 페이지에 있던 것을 틀 G의 페이지로 옮겨 적는다 (원래 페이지의 같은 자리·같은 크기) */
-function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
+export function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
   const same = Math.abs(F.x - G.x) < 1e-7 && Math.abs(F.y - G.y) < 1e-7 && Math.abs(F.w - G.w) < 1e-7 && Math.abs(F.h - G.h) < 1e-7;
   /** 페이지 가로 대비 길이·"페이지 가로 = 1000" 단위가 커지는 배율 */
   const k = F.w / G.w;
@@ -427,7 +471,8 @@ function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
       if (b.w == null || b.h == null) {
         const s = ctx.boxSize(b);
         const w = s.w * k * 1.01;
-        if (out.x + w > 1) {
+        // 페이지 끝에서 줄이 바뀌던 상자는 페이지가 넓어져도 그 폭 그대로 (v1.1)
+        if (out.x + w > 1 || (b.w == null && k < 1 && b.x + s.w > 0.97)) {
           out.w = round5(w);
           out.h = round5((s.h * F.h) / G.h);
         }
@@ -518,8 +563,8 @@ export function cutPage(page: Page, strokes: Stroke[], ring: readonly Pt[], ctx:
   };
 
   return {
-    piece: part("in", tidyCut(pf, pieceRaw.keep, pieceRaw.holes), newPageId(), pieceInk),
-    rest: rf ? part("out", tidyCut(rf, restRaw.keep, restRaw.holes), page.id, restInk) : null,
+    piece: part("in", tidyCut(pf, pieceRaw.keep, pieceRaw.holes, page.cut?.sheet), newPageId(), pieceInk),
+    rest: rf ? part("out", tidyCut(rf, restRaw.keep, restRaw.holes, page.cut?.sheet), page.id, restInk) : null,
   };
 }
 
@@ -540,12 +585,18 @@ export function placeCut(pages: Page[], pageId: string, res: CutResult, withPiec
   return pages.flatMap((p) => (p.id !== pageId ? [fixBack(p)] : withPiece ? [fixBack(rest.page), fixBack(res.piece.page)] : [fixBack(rest.page)]));
 }
 
-/** 자르기 전 모양으로: 가려진 바탕을 다시 보이고, 지금 페이지에 있는 것은 원래 자리·크기로. 자르지 않은 페이지면 null */
+/** 자르기 전 모양으로: 가려진 바탕을 다시 보이고, 지금 페이지에 있는 것은 원래 자리·크기로. 자르지 않은 페이지면 null. 늘린 종이(v1.1)는 남긴다 */
 export function uncutPage(page: Page, strokes: Stroke[], ctx: CutContext): PagePart | null {
-  if (!page.cut) return null;
-  const move = mover(page.cut.frame, FULL_FRAME, ctx.baseAspect, ctx);
+  if (!page.cut || !hasShape(page.cut)) return null;
+  return reframe(page, strokes, isGrown(page) ? { frame: roundFrame(union(FULL_FRAME, page.cut.frame)) } : undefined, ctx);
+}
+
+/** 페이지를 새 틀로 (바탕은 그대로, 위에 있는 것은 원래 페이지의 같은 자리·크기로). cut이 원래 페이지 그대로면 적지 않는다 */
+export function reframe(page: Page, strokes: Stroke[], cut: PageCut | undefined, ctx: CutContext): PagePart {
+  const plain = !cut || (!hasShape(cut) && within(cut.frame, FULL_FRAME));
+  const move = mover(frameOf(page), plain ? FULL_FRAME : cut.frame, ctx.baseAspect, ctx);
   const { cut: _cut, ...rest } = page;
-  const next = { ...rest } as Page;
+  const next = (plain ? { ...rest } : { ...rest, cut }) as Page;
   if (page.boxes) next.boxes = page.boxes.map(move.box);
   if (page.arrows) next.arrows = page.arrows.map(move.arrow);
   if (page.stickers) next.stickers = page.stickers.map(move.sticker);
@@ -608,5 +659,37 @@ export function wholeSheet(cut: PageCut): boolean {
 /** 자른 고리들의 가장자리 (얇은 선) */
 export function edgePaths(cut: PageCut, size: PageSize): string[] {
   const { keep, holes } = cutRingsPx(cut, size);
-  return [...keep, ...holes].map(ringPath);
+  if (!isGrown({ cut })) return [...keep, ...holes].map(ringPath);
+  // 늘린 페이지 (v1.1): 자른 자리와 새 종이가 맞닿은 곳에는 선을 긋지 않는다 — 양쪽이 다 종이면 가장자리가 아니다
+  const paper = (x: number, y: number) => visibleAt(cut, x / size.width, y / size.height);
+  const out: string[] = [];
+  for (const r of [...keep, ...holes]) {
+    let run: Pt[] = [];
+    const flush = () => {
+      if (run.length > 1) out.push(`M${run.map(([x, y]) => `${num(x)} ${num(y)}`).join("L")}`);
+      run = [];
+    };
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i];
+      const b = r[(i + 1) % r.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1e-3) continue;
+      const nx = (-(b[1] - a[1]) / len) * 0.6;
+      const ny = ((b[0] - a[0]) / len) * 0.6;
+      // 긴 변은 일부만 가장자리일 수 있다 (잘린 네모의 옆변)
+      const n = Math.max(1, Math.ceil(len / 6));
+      for (let k = 0; k < n; k++) {
+        const p: Pt = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+        const q: Pt = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
+        const mx = (p[0] + q[0]) / 2;
+        const my = (p[1] + q[1]) / 2;
+        if (paper(mx + nx, my + ny) !== paper(mx - nx, my - ny)) {
+          if (!run.length) run.push(p);
+          run.push(q);
+        } else flush();
+      }
+    }
+    flush();
+  }
+  return out;
 }

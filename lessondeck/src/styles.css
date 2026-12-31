@@ -1468,6 +1468,51 @@ button {
   cursor: pointer;
 }
 
+.ts-target:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ts-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 지울 색 고르기 (v1.1): 이 페이지에 쓰인 색 */
+.ts-ink-colors {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ts-ink-colors button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.ts-ink-colors button.active {
+  border-color: var(--accent);
+}
+
+.ts-ink-colors span {
+  width: 27px;
+  height: 27px;
+  border: 1px solid rgba(var(--ink-rgb), 0.2);
+  border-radius: 50%;
+}
+
+.ts-danger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .ts-target.active {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -12362,5 +12407,667 @@ body {
     width: max-content;
     max-width: calc(100% - 12px);
     border-radius: 26px;
+  }
+}
+
+/* ── 페이지 늘리기 (v1.1, src/ui/GrowPanel.tsx) ── */
+.grow-panel {
+  position: absolute;
+  right: 18px;
+  bottom: 84px;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 236px;
+  max-width: calc(100% - 16px);
+  padding: 8px 12px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.grow-panel.dragging {
+  cursor: grabbing;
+}
+
+.grow-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.grow-panel button {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.grow-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.grow-panel header button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: -6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.gp-pad {
+  display: grid;
+  grid-template: 42px 78px 42px / 42px 78px 42px;
+  gap: 4px;
+  justify-content: center;
+  place-items: center;
+}
+
+.gp-side {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent-text, var(--text));
+}
+
+.gp-side:active:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.gp-side.top {
+  grid-area: 1 / 2;
+}
+
+.gp-side.left {
+  grid-area: 2 / 1;
+}
+
+.gp-side.right {
+  grid-area: 2 / 3;
+}
+
+.gp-side.bottom {
+  grid-area: 3 / 2;
+}
+
+.gp-map {
+  grid-area: 2 / 2;
+}
+
+.gp-map .paper {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-dasharray: 3 2;
+}
+
+.gp-map .base {
+  fill: var(--accent);
+  opacity: 0.28;
+}
+
+.gp-amount {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.07);
+}
+
+.gp-amount button {
+  flex: 1;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gp-amount button.active {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(var(--shadow-rgb), 0.18);
+  color: var(--text);
+}
+
+.gp-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.gp-actions button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 6px;
+  border: 1px solid var(--divider);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* ── 베일 형성평가 (v1.1): 가린 곳만 모아 한 문제씩 ── */
+.vq {
+  z-index: 55;
+}
+
+.vq-setup,
+.vq-result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(560px, 100%);
+}
+
+.vq .modal-head strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vq-lead,
+.vq-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.vq-empty {
+  padding: 10px 0 14px;
+}
+
+.vq-lead b,
+.vq-empty b {
+  color: var(--text);
+}
+
+.vq-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.12);
+  font-size: 14px;
+}
+
+.vq-last b {
+  font-size: 18px;
+}
+
+.vq-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vq-label button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vq-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-height: 172px;
+  margin-top: -8px;
+  overflow-y: auto;
+}
+
+.vq-pages button {
+  min-width: 62px;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.vq-pages button.on {
+  border-color: var(--btn-on-border);
+  background: var(--btn-on-bg);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.vq-pages small {
+  margin-left: 3px;
+  opacity: 0.65;
+  font-weight: 400;
+}
+
+.vq-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vq-opts .ts-toggle {
+  min-height: 48px;
+}
+
+.vq-go {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vq-go .btn.primary {
+  min-width: 128px;
+}
+
+/* 풀기: 화면 가득 */
+.vq-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas-bg);
+  color: var(--text);
+}
+
+.vq-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--bar-bg);
+}
+
+.vq-bar strong {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vq-bar strong small {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.vq-bar button,
+.vq-pad-tools button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.vq-bar button:hover,
+.vq-pad-tools button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.vq-bar button.on,
+.vq-pad-tools button.on {
+  border-color: var(--btn-on-border);
+  background: var(--btn-on-bg);
+}
+
+.vq-track {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  margin: 0 8px;
+}
+
+.vq-track i {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 44px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(var(--ink-rgb), 0.13);
+}
+
+.vq-track i.right {
+  background: var(--ok);
+}
+
+.vq-track i.wrong {
+  background: var(--danger);
+}
+
+.vq-track i.now {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.vq-where {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.vq-stage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  margin: 14px;
+}
+
+.vq-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: var(--page-shadow);
+}
+
+.vq-card .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.vq-missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #605751;
+}
+
+.vq-shot {
+  position: absolute;
+  inset: 0;
+}
+
+.vq-shot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 같은 그림에 걸친 다른 문제: 답이 보이지 않게 종이색으로 덮고 점선 */
+.vq-other {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border: 1.5px dashed rgba(40, 35, 31, 0.35);
+  border-radius: 5px;
+  background: #ece7e1;
+}
+
+.vq-answer {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border-radius: 6px;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  pointer-events: none;
+}
+
+.vq-answer.fresh {
+  animation: vq-answer 0.62s ease-out both;
+}
+
+@keyframes vq-answer {
+  from {
+    outline-color: transparent;
+    outline-offset: 14px;
+  }
+}
+
+.vq-pad {
+  position: relative;
+  flex: none;
+  height: clamp(110px, 24vh, 260px);
+  margin: 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 12px;
+  /* 펜 색이 그대로 보이게 화면 밝기와 상관없이 종이색 */
+  background: #fffdf9;
+  touch-action: none;
+}
+
+.vq-pad-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(40, 35, 31, 0.35);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.vq-pad-tools {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  --icon: #28231f;
+}
+
+.vq-pad-tools button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.vq-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.vq-foot .btn {
+  min-height: 52px;
+  white-space: nowrap;
+}
+
+.vq-foot .btn:first-child {
+  margin-right: auto;
+}
+
+.vq-foot .btn:last-child {
+  margin-left: auto;
+}
+
+.vq-show {
+  min-width: 200px;
+  font-size: 17px;
+}
+
+.vq-right,
+.vq-wrong {
+  min-width: 132px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.vq-right {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.vq-wrong {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.vq-o {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 3.5px solid currentcolor;
+  border-radius: 50%;
+}
+
+.vq-score {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.vq-score b {
+  font-size: 52px;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.vq-score span {
+  color: var(--text-muted);
+  font-size: 22px;
+}
+
+.vq-score em {
+  margin-left: auto;
+  color: var(--accent-text);
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.vq-meter {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(var(--ink-rgb), 0.1);
+}
+
+.vq-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--ok);
+}
+
+.vq-review {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  max-height: 44vh;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.vq-review button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vq-review button > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vq-mini {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.vq-mini .vq-answer {
+  outline-width: 2px;
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .vq-foot {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+
+  .vq-foot .btn {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .vq-show {
+    min-width: 0;
+  }
+
+  .vq-right,
+  .vq-wrong {
+    min-width: 0;
+  }
+}
+
+@media (max-height: 460px) {
+  .vq-pad {
+    height: 96px;
+  }
+
+  .vq-stage {
+    margin: 8px 14px;
+  }
+
+  .vq-foot {
+    padding-block: 8px;
+  }
+
+  .vq-foot .btn {
+    min-height: 44px;
   }
 }

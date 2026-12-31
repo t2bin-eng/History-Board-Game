@@ -306,6 +306,22 @@ export function ScrollView(props: Props) {
     return () => window.removeEventListener("lessondeck:fit-current", fit);
   }, [setView, stopAnim]);
 
+  // 페이지를 아래로 늘렸을 때 (v1.1): 새로 붙은 종이가 화면 아래에 가려 있으면 이음매가 화면 가운데쯤 오게
+  useEffect(() => {
+    const show = (e: Event) => {
+      const { pageId, y } = (e as CustomEvent<{ pageId: string; y: number }>).detail;
+      const slot = layoutRef.current.slots.find((s) => s.id === pageId);
+      const a = areaSizeRef.current;
+      if (!slot || !a.height) return;
+      const v = view.current;
+      const seam = slot.top + slot.height * y;
+      if ((seam - v.y) * v.z < a.height * 0.6) return;
+      animateTo(clampScroll({ ...v, y: seam - (a.height * 0.45) / v.z }, layoutRef.current, a), 320, false);
+    };
+    window.addEventListener("lessondeck:show-part", show);
+    return () => window.removeEventListener("lessondeck:show-part", show);
+  }, [animateTo]);
+
   /** 펜·손가락 필기·톡으로 다른 페이지에 대면 그 페이지가 지금 페이지 */
   const pageOf = (el: Element | null): string | null => el?.closest?.<HTMLElement>(".page[data-page-id]")?.dataset.pageId ?? null;
   const takeCurrent = useCallback((id: string | null, sync = false) => {

@@ -21,6 +21,7 @@ import {
   NotebookPen,
   Pencil,
   Scissors,
+  Expand,
   ClipboardPaste,
   Eraser,
   Eye,
@@ -32,6 +33,7 @@ import {
   FileStack,
   Lasso,
   Link2,
+  ListChecks,
   Minimize2,
   Minus,
   MousePointer2,
@@ -138,7 +140,7 @@ import { applyInk, type InkAction, type InkBook } from "./ink/history";
 import { infoOf, knownClasses } from "./store/docInfo";
 import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
 import { pageBaseImage, pageExportImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
-import { eraserTakes } from "./ink/eraser";
+import { eraserTakes, inkColors, isColorTarget } from "./ink/eraser";
 import { usePenSettings } from "./ink/usePenSettings";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "./ink/smoothing";
 import { pickColorAt } from "./lib/eyedropper";
@@ -182,6 +184,10 @@ import { ShapeEditor } from "./view/ShapeEditor";
 import { SelectionEditor } from "./view/SelectionEditor";
 import { CutFloat } from "./view/CutFloat";
 import { useScissors } from "./view/useScissors";
+import { frameOf as cutFrameOf, hasShape as hasCutShape } from "./doc/pageCut";
+import { canGrow, type GrowSide } from "./doc/pageGrow";
+import { GrowPanel } from "./ui/GrowPanel";
+import { canQuiz, type QuizItem } from "./doc/veilQuiz";
 import { canCut, visibleAt } from "./doc/pageCut";
 import { SpaceEditor } from "./view/SpaceEditor";
 import { shiftDown, strokesBelow } from "./ink/spacing";
@@ -249,6 +255,7 @@ import { heightForSize } from "./doc/textLayout";
 // 수식·그래프 창은 열 때만 부른다 (v0.80, 수식 창은 약 2.4MB)
 const FormulaDialog = lazy(() => import("./ui/FormulaDialog"));
 const GraphDialog = lazy(() => import("./ui/GraphDialog"));
+const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -331,6 +338,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [themeOpen, setThemeOpen] = useState(false);
   /** 문서 정보 창 (v0.81): 메모 · 학반별 진도 */
   const [infoOpen, setInfoOpen] = useState(false);
+  /** 페이지 늘리기 창 (v1.1) */
+  const [growOpen, setGrowOpen] = useState(false);
+  /** 베일 형성평가 (v1.1) */
+  const [quizOpen, setQuizOpen] = useState(false);
+  const closeGrow = useCallback(() => setGrowOpen(false), []);
   const classToolsOpen = useClassTools().open;
   const mathOut = useMathTools().tools.length > 0;
   /** 수식·그래프 창 (v0.80): 새로 넣기(at: 가운데로 둘 자리)나 고치기(id) */
@@ -843,6 +855,20 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const bytes = await buildPdf(d, (id) => book[id]?.present ?? [], { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress: progress });
     await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)}.pdf`);
     showToast(`PDF를 만들었습니다 (${pages.length}쪽)`);
+  };
+
+  // 베일 형성평가 시험지 (v1.1): 빈칸에 번호를 매긴 A4 + 정답지
+  const exportQuizPaper = async (items: QuizItem[], progress: (done: number, total: number) => void) => {
+    try {
+      const d = docRef.current;
+      const { buildQuizPaper } = await import("./view/quizPaper");
+      const { bytes, sheets } = await buildQuizPaper(d, items, (id) => inkRef.current[id]?.present ?? [], { title: d.title, onProgress: progress });
+      await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)} 형성평가.pdf`);
+      showToast(`시험지를 만들었습니다 (${items.length}문제 · 정답지까지 ${sheets}장)`);
+    } catch (err) {
+      console.error(err);
+      showToast("시험지를 만들지 못했습니다");
+    }
   };
 
   // 페이지를 그림으로 내보내기 (v0.70, 삼성노트의 "이미지 파일로 저장"처럼): 이 페이지 한 장을 PNG·JPEG로 공유·내려받기
@@ -1567,6 +1593,30 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
+
+  /** 페이지 늘리기 (v1.1): 창을 연다. 페이지 바에서 부르면 그 페이지로 간 뒤 */
+  const openGrow = (page: Page | undefined) => {
+    if (!page) return;
+    if (!canGrow(page)) {
+      showToast("웹앱·동영상 페이지는 늘릴 수 없습니다 (PDF·그림·빈 페이지만)");
+      return;
+    }
+    if (page.id !== currentIdRef.current) setCurrentId(page.id);
+    setGrowOpen(true);
+  };
+  const growHere = (side: GrowSide, amount: number) => {
+    const page = currentPage;
+    if (!page || !cutter.grow(page.id, side, amount)) return;
+    // 아래로 늘리면 새 종이가 보이게 (이어 보기)
+    if (side !== "bottom") return;
+    const was = cutFrameOf(page).h;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const now = docRef.current.pages.find((p) => p.id === page.id);
+        if (now) window.dispatchEvent(new CustomEvent("lessondeck:show-part", { detail: { pageId: page.id, y: was / cutFrameOf(now).h } }));
+      }),
+    );
+  };
 
   // S펜 사이드 버튼을 누르는 동안 툴바의 지우개를 켠다
   useEffect(() => onSideButtonChange(setSideDown), []);
@@ -2552,6 +2602,34 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     ),
   };
 
+  /** 형성평가의 답 쓰는 칸 (v1.1): 지금 펜 그대로. 쓴 답은 창을 닫으면 사라진다 */
+  const renderQuizInk = ({ strokes, page: p, erase, onCommit }: { strokes: Stroke[]; page: PageSize; erase: boolean; onCommit: (s: Stroke[]) => void }) => {
+    // 굵기는 폭 900px 페이지에 쓸 때만큼
+    const scale = 900 / Math.max(1, p.width);
+    return (
+      <InkCanvas
+        page={p}
+        zoom={1}
+        strokes={strokes}
+        tool={erase ? "eraser" : activePreset.tool}
+        color={activePreset.color}
+        width={activePreset.width * scale}
+        eraserSize={eraserSize * scale}
+        eraserMode={eraserMode}
+        fixedWidth={evenPen}
+        nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
+        opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
+        stabilize={stabilize}
+        penButton="eraser"
+        fingerDraw={fingerDraw}
+        lowLatency={lowLatency}
+        beautify={beautify}
+        active
+        onCommit={onCommit}
+      />
+    );
+  };
+
   const pasteHereLabel = (): string => (!aiMode && !preferSystem() && getClip()?.kind === "pages" ? "페이지 붙여넣기" : "붙여넣기");
 
   // 길게 누르기(펜·손가락)·오른쪽 클릭: 글상자 위면 상자 메뉴, 아니면 페이지 메뉴
@@ -2598,6 +2676,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   useEffect(() => () => setSearch({ open: false }), []);
   /** 수업 도구 (v0.79): 페이지 메뉴·⋮ 더보기·강의 모드 넘기기 바 */
   const openClassTools = () => setClassTools({ open: true, small: false });
+  const openQuiz = () => {
+    setPopover(null);
+    setQuizOpen(true);
+  };
+  const quizItem = { label: "베일 형성평가", note: "베일로 가린 곳만 모아 문제로", icon: <ListChecks size={18} />, onSelect: openQuiz };
+  const quizReady = useMemo(() => doc.pages.some((p) => !doc.hidden.includes(p.id) && canQuiz(p) && p.boxes?.some((b) => b.veil)), [doc.pages, doc.hidden]);
   const toolsItem = { label: "수업 도구", note: "타이머 · 초시계 · 번호 뽑기", icon: <Timer size={18} />, onSelect: openClassTools };
   const menuGroups = (): { title?: string; quick?: MenuRow; groups: MenuGroups } => {
     if (!menu) return { groups: [] };
@@ -2633,6 +2717,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             [
               openLink,
               { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setBoxLocked(id, false) },
+              !aiMode && !!box.veil && quizItem,
               !box.veil && {
                 label: "화살표",
                 icon: <MoveUpRight size={18} />,
@@ -2678,6 +2763,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setEditingBox(id);
               },
             },
+            !aiMode && !!box.veil && quizItem,
             !aiMode && !box.veil && !!box.text.trim() && { label: "검색", icon: <Search size={18} />, onSelect: () => openSearch(box.text) },
             !box.veil && {
               label: "링크",
@@ -2836,6 +2922,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               ],
             },
             canTemplateCopy(doc.pages[i]) && { label: "같은 바탕으로 새 페이지", icon: <FileStack size={18} />, onSelect: () => templateCopy(id) },
+            canGrow(doc.pages[i]) && { label: "페이지 늘리기", icon: <Expand size={18} />, onSelect: () => openGrow(doc.pages[i]) },
             doc.pages[i].kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(id, menu.x, menu.y) },
             { label: thumbPageId === id ? "썸네일에서 빼기" : "썸네일로 고르기", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(id) },
             { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(id) },
@@ -2921,7 +3008,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   [
                     currentPage.kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(currentPage.id, menu.x, menu.y) },
                     { label: thumbPageId === currentPage.id ? "썸네일에서 빼기" : "썸네일로 고르기", short: "썸네일", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(currentPage.id) },
-                    currentPage.cut && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
+                    canGrow(currentPage) && { label: "페이지 늘리기", short: "늘리기", note: "칸이 부족할 때 위·아래·옆에 종이 붙이기", icon: <Expand size={18} />, onSelect: () => openGrow(currentPage) },
+                    hasCutShape(currentPage.cut) && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
                     { label: "그림으로 내보내기", short: "그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
                   ],
                 ],
@@ -2961,6 +3049,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         ],
         [
           !aiMode && toolsItem,
+          !aiMode && quizItem,
           {
             label: "보기",
             icon: <Eye size={18} />,
@@ -3799,6 +3888,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 >
                   <Timer size={20} />
                 </button>
+                {quizReady && !aiMode && (
+                  <button aria-label="베일 형성평가" title="베일 형성평가: 가린 곳만 모아 문제로" onClick={openQuiz}>
+                    <ListChecks size={20} />
+                  </button>
+                )}
                 <button aria-label="검색" title="검색 (Ctrl+K)" className={searchOpen ? "on" : undefined} onClick={() => (searchOpen ? setSearch({ open: false }) : openSearch())}>
                   <Search size={20} />
                 </button>
@@ -3877,6 +3971,17 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
           {!aiMode && <ClassTools />}
           {!aiMode && <SearchPanel />}
+          {!aiMode && growOpen && canGrow(currentPage) && (
+            <GrowPanel
+              page={currentPage!}
+              baseAspect={basePageAspect(currentPage!, doc.assets)}
+              canUndo={canUndo}
+              onGrow={growHere}
+              onTrim={() => cutter.trim(currentPage!.id)}
+              onUndo={undo}
+              onClose={closeGrow}
+            />
+          )}
 
           {cutter.piece && (
             <CutFloat
@@ -4072,6 +4177,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClick={(e) => onToolButton("eraser", e)}
         >
           <Icon name="eraser" />
+          {isColorTarget(eraserTarget) && <span className="tool-color-dot" style={{ background: eraserTarget }} />}
           {sideEraser && <span className="side-badge" aria-hidden="true" />}
         </IconButton>
         <IconButton label="올가미" active={tool === "lasso" && !textMode && !shapeTool} disabled={!currentPage} onClick={toggleLasso}>
@@ -4486,6 +4592,28 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           )}
         </Suspense>
       )}
+      {quizOpen && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <VeilQuiz
+            doc={doc}
+            inkOf={(id) => inkRef.current[id]?.present ?? NO_STROKES}
+            currentPageId={currentPage?.id}
+            renderInk={renderQuizInk}
+            onPaper={exportQuizPaper}
+            onGoPage={(id) => {
+              setQuizOpen(false);
+              setCurrentId(id);
+            }}
+            onClose={() => setQuizOpen(false)}
+          />
+        </Suspense>
+      )}
       {popover?.kind === "eraser" && (
         <ToolSettings
           kind="eraser"
@@ -4494,6 +4622,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onEraserSize={setEraserSize}
           eraserTarget={eraserTarget}
           onEraserTarget={setEraserTarget}
+          pageColors={inkColors(strokes)}
           eraserMode={eraserMode}
           onEraserMode={(m) => {
             setEraserMode(m);

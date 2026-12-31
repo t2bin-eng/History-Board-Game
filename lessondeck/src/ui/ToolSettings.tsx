@@ -4,7 +4,7 @@ import { useTheme } from "../lib/theme";
 import { Check, PenLine, Pipette, Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RICH_COLORS, RICH_HIGHLIGHTERS } from "../doc/swatches";
-import { ERASER_MODES, ERASER_TARGETS, type EraserMode, type EraserTarget } from "../ink/eraser";
+import { ERASER_MODES, ERASER_TARGETS, isColorTarget, type EraserMode, type EraserTarget } from "../ink/eraser";
 import { PEN_BUTTON_ACTIONS, type PenButtonAction } from "../ink/penButton";
 import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
@@ -58,6 +58,8 @@ type Props =
       /** 지울 것 (v0.32): 전부 · 펜만 · 형광펜만 */
       eraserTarget: EraserTarget;
       onEraserTarget: (target: EraserTarget) => void;
+      /** 이 페이지의 필기에 쓰인 색 (v1.1 색 골라서 지우기) */
+      pageColors: { color: `#${string}`; count: number }[];
       /** 지우는 방법 (v0.40): 획 통째로 · 문지른 부분만 */
       eraserMode: EraserMode;
       onEraserMode: (mode: EraserMode) => void;
@@ -195,6 +197,9 @@ export function ToolSettings(props: Props) {
     lastTab = t;
     setTabState(t);
   };
+  // 고른 색만 지우기 (v1.1)
+  const eraserColor = props.kind === "eraser" && isColorTarget(props.eraserTarget) ? props.eraserTarget : null;
+  const eraserColorCount = props.kind === "eraser" ? (props.pageColors.find((c) => c.color === eraserColor)?.count ?? 0) : 0;
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
@@ -483,7 +488,7 @@ export function ToolSettings(props: Props) {
               </button>
             ))}
           </div>
-          <div className="ts-row ts-targets" role="radiogroup" aria-label="지울 것">
+          <div className="ts-row ts-targets ts-two" role="radiogroup" aria-label="지울 것">
             {ERASER_TARGETS.map((t) => (
               <button
                 key={t.id}
@@ -495,9 +500,36 @@ export function ToolSettings(props: Props) {
                 {t.label}
               </button>
             ))}
+            {/* 고른 색만 (v1.1): 이 페이지에 쓰인 색에서 */}
+            <button
+              role="radio"
+              aria-checked={!!eraserColor}
+              className={`ts-target${eraserColor ? " active" : ""}`}
+              disabled={!eraserColor && !props.pageColors.length}
+              onClick={() => !eraserColor && props.onEraserTarget(props.pageColors[0].color)}
+            >
+              색 골라서
+            </button>
           </div>
-          <button className="ts-danger" onClick={props.onClearPage}>
-            <Trash2 size={16} /> {ERASER_TARGETS.find((t) => t.id === props.eraserTarget)?.clearLabel ?? "필기 지우기"}
+          {eraserColor && (
+            <div className="ts-row ts-ink-colors" role="radiogroup" aria-label="지울 색">
+              {(props.pageColors.some((c) => c.color === eraserColor) ? props.pageColors : [{ color: eraserColor, count: 0 }, ...props.pageColors]).slice(0, 14).map((c) => (
+                <button
+                  key={c.color}
+                  role="radio"
+                  aria-checked={c.color === eraserColor}
+                  aria-label={`${c.color} (${c.count}획)`}
+                  title={`이 페이지에 ${c.count}획`}
+                  className={c.color === eraserColor ? "active" : undefined}
+                  onClick={() => props.onEraserTarget(c.color)}
+                >
+                  <span style={{ background: c.color }} />
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="ts-danger" disabled={!!eraserColor && !eraserColorCount} onClick={props.onClearPage}>
+            <Trash2 size={16} /> {eraserColor ? (eraserColorCount ? `이 색 모두 지우기 (${eraserColorCount}획)` : "이 페이지에는 이 색이 없습니다") : (ERASER_TARGETS.find((t) => t.id === props.eraserTarget)?.clearLabel ?? "필기 지우기")}
           </button>
         </>
       )}

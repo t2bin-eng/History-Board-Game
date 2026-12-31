@@ -13,6 +13,7 @@ import type { StabilizeLevel } from "../ink/smoothing";
 import { PdfPageView } from "../pdf/PdfPageView";
 import { PageNav } from "./PageNav";
 import { useViewportGestures } from "./useViewportGestures";
+import { baseRect, FULL_FRAME, isGrown, union } from "../doc/pageCut";
 import { setZoomPending, zoomRendered } from "./viewMotion";
 import { usePenNear } from "../lib/penNear";
 import { shiftedView } from "../ink/shift";
@@ -227,13 +228,14 @@ export function PageView(props: Props) {
       const p = doc.pages.find((x) => x.id === id);
       if (p?.kind !== "pdf") continue;
       const asset = pdfAsset(doc.assets, p.asset);
-      if (!asset) continue;
+      const part = basePart(p.cut, fitPage(area.width, area.height, pageAspect(p, doc.assets), margin));
+      if (!asset || !part) continue;
       list.push({
         doc: asset.doc,
         assetId: asset.id,
         pageIndex: p.pageIndex,
-        size: fitPage(area.width, area.height, pageAspect(p, doc.assets), margin),
-        crop: p.cut?.frame,
+        size: part.size,
+        crop: part.crop,
       });
     }
     return list;
@@ -363,8 +365,8 @@ export function PageBackground({
 }) {
   if (page.kind === "blank") {
     return (
-      <CutFrame cut={page.cut} size={size}>
-        {(full) => <BlankBackground background={page.background} size={full} />}
+      <CutFrame cut={page.cut} size={size} paper>
+        {(full, area) => <BlankBackground background={page.background} size={full} area={area} />}
       </CutFrame>
     );
   }
@@ -382,35 +384,67 @@ export function PageBackground({
   if (page.kind !== "pdf") return null;
   const asset = pdfAsset(doc.assets, page.asset);
   if (!asset) return <div className="page-placeholder">원본 PDF를 찾을 수 없습니다</div>;
+  const part = basePart(page.cut, size);
+  // 새로 늘린 종이만 잘라 낸 페이지: 바탕이 없다
+  if (!part) return null;
+  // 늘린 페이지 (v1.1): PDF 쪽은 제자리에, 둘레는 페이지의 흰 종이. 늘릴 때 쪽을 새로 그리지 않게 늘 이 자리 상자에 넣는다
   return (
-    <PdfPageView
-      doc={asset.doc}
-      assetId={asset.id}
-      pageIndex={page.pageIndex}
-      size={size}
-      crop={page.cut?.frame}
-      zoom={zoom}
-      prefetch={prefetch}
-      onRendered={onRendered}
-    />
-  );
-}
-
-/** 가위로 자른 페이지(v0.77)의 바탕: 자르기 전 크기로 놓고 남은 틀만 보이게 */
-export function CutFrame({ cut, size, children }: { cut?: PageCut; size: PageSize; children: (full: PageSize) => ReactNode }) {
-  if (!cut) return children(size);
-  const f = cut.frame;
-  const full = { width: size.width / f.w, height: size.height / f.h };
-  return (
-    <div className="cut-frame">
-      <div style={{ position: "absolute", left: -f.x * full.width, top: -f.y * full.height, width: full.width, height: full.height }}>{children(full)}</div>
+    <div style={{ position: "absolute", left: part.x, top: part.y, ...part.size }}>
+      <PdfPageView
+        doc={asset.doc}
+        assetId={asset.id}
+        pageIndex={page.pageIndex}
+        size={part.size}
+        crop={part.crop}
+        zoom={zoom}
+        prefetch={prefetch}
+        onRendered={onRendered}
+      />
     </div>
   );
 }
 
-export function BlankBackground({ background, size }: { background: BlankBg; size: PageSize }) {
+/** 이 페이지에서 PDF 쪽이 놓일 자리(페이지 px)와 그릴 부분. 바탕이 보이지 않으면 null */
+function basePart(cut: PageCut | undefined, size: PageSize): { crop?: PageCut["frame"]; size: PageSize; x: number; y: number } | null {
+  if (!cut) return { size, x: 0, y: 0 };
+  if (!isGrown({ cut })) return { crop: cut.frame, size, x: 0, y: 0 };
+  const b = baseRect(cut);
+  if (!b) return null;
+  const fw = size.width / cut.frame.w;
+  const fh = size.height / cut.frame.h;
+  return {
+    crop: b.x === 0 && b.y === 0 && b.w === 1 && b.h === 1 ? undefined : b,
+    size: { width: b.w * fw, height: b.h * fh },
+    x: (b.x - cut.frame.x) * fw,
+    y: (b.y - cut.frame.y) * fh,
+  };
+}
+
+/**
+ * 가위로 자른 페이지(v0.77)의 바탕: 자르기 전 크기로 놓고 남은 틀만 보이게.
+ * 늘린 페이지(v1.1): 그림은 원래 자리에(자른 뒤 늘렸으면 바탕 네모만), paper(빈 페이지의 무늬)는 늘린 곳까지 이어서 — 그때 area가 무늬를 그릴 곳
+ */
+export function CutFrame({ cut, size, paper, children }: { cut?: PageCut; size: PageSize; paper?: boolean; children: (full: PageSize, area?: PageCut["frame"]) => ReactNode }) {
+  if (!cut) return children(size);
+  const f = cut.frame;
+  const full = { width: size.width / f.w, height: size.height / f.h };
+  const grown = isGrown({ cut });
+  const area = grown && paper ? union(FULL_FRAME, f) : FULL_FRAME;
+  const box = { width: area.w * full.width, height: area.h * full.height };
+  const clip = grown && !paper && cut.sheet ? baseRect(cut) : undefined;
+  if (clip === null) return null;
+  const at = clip ?? f;
+  return (
+    <div className="cut-frame" style={clip ? { inset: "auto", left: (clip.x - f.x) * full.width, top: (clip.y - f.y) * full.height, width: clip.w * full.width, height: clip.h * full.height } : undefined}>
+      <div style={{ position: "absolute", left: (area.x - at.x) * full.width, top: (area.y - at.y) * full.height, ...box }}>{children(grown && paper ? full : box, grown && paper ? area : undefined)}</div>
+    </div>
+  );
+}
+
+/** size: 원래 페이지의 크기 (area가 있으면 그 밖까지 넓혀 채운다) */
+export function BlankBackground({ background, size, area }: { background: BlankBg; size: PageSize; area?: PageCut["frame"] }) {
   // 템플릿 무늬 (v0.45): 페이지 가로 1000 기준 SVG를 페이지에 맞춰 늘림 (벡터라 확대해도 또렷)
   const aspect = size.height > 0 ? size.width / size.height : 1;
-  const url = useMemo(() => templateUrl(background, Math.round(aspect * 1000) / 1000), [background, aspect]);
+  const url = useMemo(() => templateUrl(background, Math.round(aspect * 1000) / 1000, undefined, area), [background, aspect, area?.x, area?.y, area?.w, area?.h]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className={`blank-page ${background}`} style={url ? { backgroundImage: `url("${url}")` } : undefined} />;
 }

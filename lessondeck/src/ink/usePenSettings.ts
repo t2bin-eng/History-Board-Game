@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ERASER_MODES, ERASER_TARGETS, saveEraserMode, saveEraserTarget, type EraserMode, type EraserTarget } from "./eraser";
+import { ERASER_MODES, ERASER_TARGETS, isColorTarget, saveEraserMode, saveEraserTarget, type EraserMode, type EraserTarget } from "./eraser";
 import type { DocTools } from "../doc/docTools";
 import { loadPenButton, savePenButton, type PenButtonAction } from "./penButton";
 import { savePresets } from "./presets";
@@ -74,7 +74,7 @@ export function usePenSettings(start: DocTools) {
   }, []);
 
   /** 도구 막대 지우개 이름에 붙는 말 ("· 형광펜만", "· 부분") */
-  const eraserTargetLabel = ERASER_TARGETS.find((t) => t.id === eraserTarget)?.label ?? "전부";
+  const eraserTargetLabel = isColorTarget(eraserTarget) ? "고른 색만" : (ERASER_TARGETS.find((t) => t.id === eraserTarget)?.label ?? "전부");
   const eraserModeLabel = ERASER_MODES.find((m) => m.id === eraserMode)?.label ?? "획 통째로";
 
   return {

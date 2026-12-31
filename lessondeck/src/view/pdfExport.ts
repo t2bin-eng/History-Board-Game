@@ -1,7 +1,7 @@
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { arrowsOf } from "../doc/arrows";
 import { boxesOf } from "../doc/boxes";
-import { frameOf, voidPaths } from "../doc/pageCut";
+import { baseRect, frameOf, isGrown, voidPaths } from "../doc/pageCut";
 import { parseHex } from "../doc/colors";
 import { stickersOf } from "../doc/stickers";
 import { mediaAsset, pageAspect, pdfAsset, type DocState, type MediaAsset, type Page, type PdfAsset } from "../doc/types";
@@ -227,6 +227,24 @@ export async function buildPdf(doc: DocState, inkOf: (pageId: string) => Stroke[
     const px = fit(w / h, RASTER_LONG_PX);
     const size: PageSize = { width: Math.round(px.width), height: Math.round(px.height) };
     const k = w / size.width;
+
+    // 자른 뒤 늘린 페이지 (v1.1): 바탕 네모 밖은 흰 종이 (잘라 낸 둘레가 다시 보이지 않게)
+    if (p.cut?.sheet && p.kind !== "blank" && isGrown(p)) {
+      const f = p.cut.frame;
+      const b = baseRect(p.cut);
+      const x0 = b ? ((b.x - f.x) / f.w) * w : w;
+      const x1 = b ? ((b.x + b.w - f.x) / f.w) * w : w;
+      const y1 = b ? h - ((b.y - f.y) / f.h) * h : h;
+      const y0 = b ? h - ((b.y + b.h - f.y) / f.h) * h : h;
+      const white = lib.rgb(1, 1, 1);
+      for (const [x, y, rw, rh] of [
+        [0, 0, x0, h],
+        [x1, 0, w - x1, h],
+        [x0, 0, x1 - x0, y0],
+        [x0, y1, x1 - x0, h - y1],
+      ])
+        if (rw > 0.05 && rh > 0.05) page.drawRectangle({ x, y, width: rw, height: rh, color: white });
+    }
 
     // ② 스티커
     if (stickersOf(p).length) {

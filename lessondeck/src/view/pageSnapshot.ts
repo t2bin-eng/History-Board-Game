@@ -1,11 +1,11 @@
-import { cutRingsPx, frameOf, FULL_FRAME, ringBox } from "../doc/pageCut";
+import { cutRingsPx, frameOf, FULL_FRAME, hasShape, ringBox, union, within } from "../doc/pageCut";
 import { htmlAsset, mediaAsset, pageAspect, pdfAsset, type DocState, type Page, type PageCut } from "../doc/types";
 import { paintInk } from "../ink/inkPaint";
 import type { Stroke } from "../ink/types";
 import type { PDFDocumentProxy } from "../pdf/pdfjs";
 import { cropViewport } from "../pdf/renderCache";
 import { getMeta } from "../store/db";
-import { paintBoxes } from "./boxPaint";
+import { paintBoxes, type VeilPaint } from "./boxPaint";
 import { paintStickers } from "./stickerPaint";
 import { loadBoxFonts } from "./textMeasure";
 import { boxesOf } from "../doc/boxes";
@@ -91,6 +91,23 @@ export async function paintBase(ctx: CanvasRenderingContext2D, page: Page, doc: 
   const at = [-view.x * fw, -view.y * fh, fw, fh] as const;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h);
+  // 자른 뒤 늘린 페이지 (v1.1): 바탕은 그 네모 안에만
+  const sheet = page.kind === "blank" ? undefined : page.cut?.sheet;
+  if (sheet) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(at[0] + sheet.x * fw, at[1] + sheet.y * fh, sheet.w * fw, sheet.h * fh);
+    ctx.clip();
+  }
+  try {
+    await paintBaseArt(ctx, page, doc, w, h, view, whole, at);
+  } finally {
+    if (sheet) ctx.restore();
+  }
+}
+
+async function paintBaseArt(ctx: CanvasRenderingContext2D, page: Page, doc: DocState, w: number, h: number, view: PageCut["frame"], whole: boolean, at: readonly [number, number, number, number]) {
+  const [, , fw, fh] = at;
   switch (page.kind) {
     case "pdf": {
       const asset = pdfAsset(doc.assets, page.asset);
@@ -116,8 +133,10 @@ export async function paintBase(ctx: CanvasRenderingContext2D, page: Page, doc: 
     }
     case "blank": {
       // 템플릿 무늬 (v0.45): 화면과 같은 SVG
-      const url = templateUrl(page.background, Math.round((fw / Math.max(1, fh)) * 1000) / 1000);
-      if (url) ctx.drawImage(await loadImage(url), ...at);
+      // 늘린 페이지 (v1.1)는 무늬를 이어서
+      const area = within(view, FULL_FRAME) ? FULL_FRAME : union(FULL_FRAME, view);
+      const url = templateUrl(page.background, Math.round((fw / Math.max(1, fh)) * 1000) / 1000, undefined, area === FULL_FRAME ? undefined : area);
+      if (url) ctx.drawImage(await loadImage(url), at[0] + area.x * fw, at[1] + area.y * fh, area.w * fw, area.h * fh);
       return;
     }
     case "html":
@@ -167,10 +186,12 @@ interface RenderOptions {
   ring?: [number, number][];
   /** 종이가 아닌 곳을 투명하게 둔다 (아니면 흰색) */
   transparent?: boolean;
+  /** 베일 (기본: 반투명) */
+  veil?: VeilPaint;
 }
 
 /** 페이지를 폭 width의 캔버스에 그린다: 바탕 + (objects면) 스티커 + 필기 + 글상자. 못 그리면 null */
-async function renderPage(page: Page, doc: DocState, strokes: Stroke[], width: number, { objects, ring, transparent }: RenderOptions): Promise<HTMLCanvasElement | null> {
+async function renderPage(page: Page, doc: DocState, strokes: Stroke[], width: number, { objects, ring, transparent, veil }: RenderOptions): Promise<HTMLCanvasElement | null> {
   if (page.kind === "pdf" && !pdfAsset(doc.assets, page.asset)) return null;
   if (page.kind === "image" && !mediaAsset(doc.assets, page.asset)) return null;
   // 담을 부분(페이지 0~1)과 페이지 전체의 px 크기
@@ -195,7 +216,7 @@ async function renderPage(page: Page, doc: DocState, strokes: Stroke[], width: n
     if (page.cut) maskCut(ctx, page.cut, size);
     if (objects) {
       await loadBoxFonts(boxesOf(page));
-      paintBoxes(ctx, page, doc.pages, doc.hidden, size);
+      paintBoxes(ctx, page, doc.pages, doc.hidden, size, veil);
     }
     if (ring) maskCut(ctx, { frame: FULL_FRAME, keep: [ring] }, size);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -272,8 +293,9 @@ export const EXPORT_LONG_SIDE = 2400;
 export async function pageExportImage(page: Page, doc: DocState, strokes: Stroke[]): Promise<{ blob: Blob; ext: "png" | "jpg" } | null> {
   const aspect = pageAspect(page, doc.assets);
   const width = aspect >= 1 ? EXPORT_LONG_SIDE : Math.round(EXPORT_LONG_SIDE * aspect);
-  const png = page.kind === "blank" || !!page.cut;
-  const canvas = await renderPage(page, doc, strokes, width, { objects: true, transparent: !!page.cut });
+  const holed = hasShape(page.cut);
+  const png = page.kind === "blank" || holed;
+  const canvas = await renderPage(page, doc, strokes, width, { objects: true, transparent: holed });
   if (!canvas) return null;
   try {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, png ? "image/png" : "image/jpeg", 0.92));
@@ -282,6 +304,21 @@ export async function pageExportImage(page: Page, doc: DocState, strokes: Stroke
     canvas.width = 0;
     canvas.height = 0;
   }
+}
+
+/** 페이지의 한 부분(페이지 0~1)을 베일을 걷은 채 폭 width의 캔버스로 (v1.1 베일 형성평가). 쓰고 나면 부른 쪽이 비운다 */
+export function regionCanvas(page: Page, doc: DocState, strokes: Stroke[], view: { x: number; y: number; w: number; h: number }, width: number): Promise<HTMLCanvasElement | null> {
+  const { x, y, w, h } = view;
+  return renderPage(page, doc, strokes, Math.max(8, Math.round(width)), {
+    objects: true,
+    veil: "lift",
+    ring: [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ],
+  });
 }
 
 /** 가위로 뜬 조각 (v0.77): 긴 변 상한과, 페이지 가로 전체로 치면 이만큼 자세히 */

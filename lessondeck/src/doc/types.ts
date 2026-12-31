@@ -229,12 +229,15 @@ export type CutRing = [number, number][];
 
 /**
  * 자른 페이지 (v0.77 가위, SPEC 5장 "자른 페이지"): 좌표는 모두 자르기 전 원래 페이지의 0~1.
- * 보이는 곳 = frame ∩ (keep의 모든 고리 안) − (holes의 모든 고리 안). frame이 이 페이지의 종이 네모다
+ * 보이는 곳 = frame ∩ (keep의 모든 고리 안) − (holes의 모든 고리 안). frame이 이 페이지의 종이 네모다.
+ * 늘린 페이지 (v1.1)는 frame이 0~1 밖으로 나간다 — 원래 페이지 밖은 흰 종이
  */
 export interface PageCut {
   frame: { x: number; y: number; w: number; h: number };
   keep?: CutRing[];
   holes?: CutRing[];
+  /** 자른 뒤 늘린 페이지 (v1.1): 바탕(PDF 쪽·그림)이 보이는 네모. 그 밖은 흰 종이. 없으면 틀 안의 바탕이 모두 보인다 */
+  sheet?: { x: number; y: number; w: number; h: number };
 }
 
 export type Page = (

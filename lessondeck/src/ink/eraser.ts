@@ -1,15 +1,17 @@
 import { unitsToPx, type PageSize } from "./geometry";
+import { strokeColor } from "./inkPaint";
 import { shapePathsPx } from "./shapes";
 import type { InkPoint, Stroke } from "./types";
 
 // 지우개가 지울 것 (v0.32, SPEC 5장 기기 설정 lessondeck.eraserTarget · 6장 지우개)
 // 판서 위에 그은 형광펜만 걷어 내거나, 형광펜은 두고 펜 글씨만 지울 때. 도형 획은 그 도구(펜·형광펜)를 따른다.
 
-export type EraserTarget = "all" | "pen" | "highlighter";
+/** "#rrggbb"는 그 색만 (v1.1): 펜·형광펜·도형을 가리지 않는다 */
+export type EraserTarget = "all" | "pen" | "highlighter" | `#${string}`;
 
 export const ERASER_TARGET_KEY = "lessondeck.eraserTarget";
 
-export const ERASER_TARGETS: { id: EraserTarget; label: string; clearLabel: string }[] = [
+export const ERASER_TARGETS: { id: "all" | "pen" | "highlighter"; label: string; clearLabel: string }[] = [
   { id: "all", label: "전부", clearLabel: "필기 지우기" },
   { id: "pen", label: "펜만", clearLabel: "펜 필기 모두 지우기" },
   { id: "highlighter", label: "형광펜만", clearLabel: "형광펜 모두 지우기" },
@@ -18,14 +20,34 @@ export const ERASER_TARGETS: { id: EraserTarget; label: string; clearLabel: stri
 /** 이 지우개가 이 획을 지울 수 있는지 */
 export function eraserTakes(target: EraserTarget, stroke: Stroke): boolean {
   if (target === "all") return true;
+  if (isColorTarget(target)) return strokeColor(stroke).toLowerCase() === target;
   return stroke.tool === target;
+}
+
+export function isColorTarget(target: EraserTarget): target is `#${string}` {
+  return target.startsWith("#");
+}
+
+/** 저장된 값 → 지울 것 (모르는 값은 전부) */
+export function readEraserTarget(v: unknown): EraserTarget {
+  if (v === "pen" || v === "highlighter") return v;
+  return typeof v === "string" && /^#[0-9a-f]{6}$/.test(v) ? (v as `#${string}`) : "all";
+}
+
+/** 이 페이지의 필기에 쓰인 색들: 많이 쓴 차례로 (색만 골라 지우기) */
+export function inkColors(strokes: readonly Stroke[]): { color: `#${string}`; count: number }[] {
+  const n = new Map<`#${string}`, number>();
+  for (const s of strokes) {
+    const c = strokeColor(s).toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(c)) n.set(c as `#${string}`, (n.get(c as `#${string}`) ?? 0) + 1);
+  }
+  return [...n].map(([color, count]) => ({ color, count })).sort((a, b) => b.count - a.count);
 }
 
 /** 기기에 기억한 값 (없거나 읽지 못하면 전부) */
 export function loadEraserTarget(): EraserTarget {
   try {
-    const v = localStorage.getItem(ERASER_TARGET_KEY);
-    if (v === "pen" || v === "highlighter") return v;
+    return readEraserTarget(localStorage.getItem(ERASER_TARGET_KEY));
   } catch {
     // 기억을 못 읽으면 기본값
   }
