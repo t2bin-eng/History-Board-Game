@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   BookOpen,
   Headphones,
   Mic,
@@ -142,6 +143,8 @@ import {
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
+import { hueOf, labelOf } from "./doc/book";
+import { bookFor } from "./store/bookStore";
 import { infoOf, knownClasses } from "./store/docInfo";
 import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
 import { pageBaseImage, pageExportImage, pageFullImage, snapshotPage, thumbTarget, type PageImage } from "./view/pageSnapshot";
@@ -274,6 +277,7 @@ const GraphDialog = lazy(() => import("./ui/GraphDialog"));
 const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
 const TimeMachine = lazy(() => import("./ui/TimeMachine"));
 const CollectDialog = lazy(() => import("./ui/CollectDialog"));
+const BookDialog = lazy(() => import("./ui/BookDialog"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -869,6 +873,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   // ── 홈 카드 썸네일 (v0.22) ──
   const libraryView = useLibraryView();
   const thumbPageId = libraryView?.lib.covers[doc.id]?.page;
+  /** 이 문서를 모으는 단권화 노트에서 이 형광펜 색의 뜻 (v1.5) */
+  const markMeaning = (color: string) => {
+    const book = bookFor(libraryView?.lib.books, doc.id);
+    const hue = book && hueOf(color);
+    return hue ? `‘${book.name}’의 ${labelOf(book, hue)}` : undefined;
+  };
   const chooseThumb = async (pageId: string) => {
     const removing = thumbPageId === pageId;
     await setDocThumbPage([doc.id], removing ? null : pageId);
@@ -2342,7 +2352,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   fnsRef.current = fns;
   const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
   const closeCollect = useCallback(() => setCollect(null), []);
+  const [bookOpen, setBookOpen] = useState(false);
   const collectItem = { label: "모아 보기", note: "기능 스티커로 모은 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
+  const bookItem = { label: "단권화 노트", note: "여러 문서에서 형광펜으로 칠한 곳을 색별로 한데", icon: <BookMarked size={18} />, onSelect: () => setBookOpen(true) };
   // 모아 보기·기기 알림에서 "그 쪽으로": 이 문서면 넘기고, 다른 문서면 저장하고 연다
   const goPlaceRef = useRef<(to: Place) => void>(() => undefined);
   goPlaceRef.current = (to) => {
@@ -3223,6 +3235,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           !aiMode && toolsItem,
           !aiMode && quizItem,
           !aiMode && collectItem,
+          !aiMode && bookItem,
           !aiMode && currentPage && timeItem(),
           {
             label: "보기",
@@ -4706,6 +4719,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             if (patch.color) rememberColor(popoverPreset.tool, patch.color);
           }}
           recent={recentColors[popoverPreset.tool]}
+          meaning={popoverPreset.tool === "highlighter" ? markMeaning(popoverPreset.color) : undefined}
           onEyedropper={() => {
             setEyedrop({ presetId: popoverPreset.id, left: popover.left, top: popover.top });
             setPopover(null);
@@ -4902,6 +4916,24 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             }}
             onPatch={(id, fn) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { fn }))}
             onClose={closeCollect}
+          />
+        </Suspense>
+      )}
+      {bookOpen && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <BookDialog
+            live={{ doc, inkOf: (id) => inkRef.current[id]?.present ?? NO_STROKES }}
+            onGo={(to) => {
+              setBookOpen(false);
+              goToPlace(to);
+            }}
+            onClose={() => setBookOpen(false)}
           />
         </Suspense>
       )}

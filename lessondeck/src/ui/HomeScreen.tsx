@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   ChevronRight,
   Check,
   Clock,
@@ -75,6 +76,7 @@ import { itemKey, useCardDrag, type CardItem } from "./useCardDrag";
 import { openUpdateDialog } from "../lib/appUpdate";
 
 const CollectDialog = lazy(() => import("./CollectDialog"));
+const BookDialog = lazy(() => import("./BookDialog"));
 
 interface Props {
   onOpen: (docId: string) => void;
@@ -151,6 +153,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
     return [...by.values()];
   }, [docs]);
   const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
+  const [bookOpen, setBookOpen] = useState(false);
   const trashedDocs = useMemo(() => (allDocs ?? []).filter((d) => isTrashed(view.lib, d.id)), [allDocs, view]);
 
   // 휴지통: 30일이 지난 문서를 영구 삭제 (홈을 열 때)
@@ -857,6 +860,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               <button className="tool-btn" title="기능 스티커로 모은 중요·질문·시험·오답·복습" onClick={() => setCollect({})}>
                 <Layers size={18} /> 모아 보기
               </button>
+              <button className="tool-btn" title="여러 문서에서 형광펜으로 칠한 곳을 색별로 한데" onClick={() => setBookOpen(true)}>
+                <BookMarked size={18} /> 단권화
+              </button>
               <button className={`tool-btn${selecting ? " on" : ""}`} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
                 <Icon name="select" size={18} /> 선택
               </button>
@@ -1072,6 +1078,17 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               goToPlace(to);
             }}
             onClose={() => setCollect(null)}
+          />
+        </Suspense>
+      )}
+      {bookOpen && (
+        <Suspense fallback={null}>
+          <BookDialog
+            onGo={(to) => {
+              setBookOpen(false);
+              goToPlace(to);
+            }}
+            onClose={() => setBookOpen(false)}
           />
         </Suspense>
       )}

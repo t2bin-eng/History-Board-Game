@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { cleanBookName, type Book } from "../doc/book";
 import { newId } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { deleteDoc, listDocs } from "./docStore";
@@ -255,6 +256,36 @@ export async function setEventLink(title: string, target?: EventLink["target"]) 
   if (!key) return;
   await change((lib, _v, now) => {
     (lib.events ??= {})[key] = { ...(target ? { target } : {}), updatedAt: now };
+  });
+}
+
+// ── 단권화 노트 (v1.5, SPEC 5장 books) ──
+
+export async function createBook(name: string, docs: string[]): Promise<string> {
+  const id = newId("book");
+  await change((lib, _v, now) => {
+    (lib.books ??= {})[id] = { id, name: cleanBookName(name) || "단권화 노트", docs, createdAt: now, updatedAt: now };
+  });
+  return id;
+}
+
+export async function saveBook(id: string, edit: (book: Book) => Partial<Book>) {
+  await change((lib, _v, now) => {
+    const book = lib.books?.[id];
+    if (!book || book.deleted) return;
+    const next = { ...book, ...edit(book), id, updatedAt: now };
+    // 비운 것은 적지 않는다
+    if (!next.order?.length) delete next.order;
+    if (!next.out?.length) delete next.out;
+    if (next.labels && !Object.keys(next.labels).length) delete next.labels;
+    lib.books![id] = next;
+  });
+}
+
+export async function deleteBook(id: string) {
+  await change((lib, _v, now) => {
+    const book = lib.books?.[id];
+    if (book) lib.books![id] = { id, name: "", docs: [], createdAt: book.createdAt, updatedAt: now, deleted: true };
   });
 }
 

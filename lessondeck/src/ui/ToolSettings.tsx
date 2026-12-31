@@ -40,6 +40,8 @@ type Props =
       penButton?: { action: PenButtonAction; onChange: (a: PenButtonAction) => void };
       /** 이 도구의 최근 색 (v0.42) */
       recent?: string[];
+      /** 이 형광펜 색의 뜻 (v1.5, 단권화 노트에 모으는 문서에서) */
+      meaning?: string;
       /** 스포이트로 화면에서 색 가져오기 (v0.42) */
       onEyedropper?: () => void;
       /** 펜 띄워 미리보기 (v0.69, 기기 설정) */
@@ -271,6 +273,7 @@ export function ToolSettings(props: Props) {
               <input type="color" aria-label="다른 색" value={props.preset.color} onChange={(e) => props.onChange({ color: e.target.value })} />
             </label>
           </div>
+          {props.meaning && <p className="ts-meaning">{props.meaning}</p>}
           {/* 최근 색 (v0.42): 이 도구로 고른 색, 최근 것부터 10개 */}
           {!!props.recent?.length && (
             <>

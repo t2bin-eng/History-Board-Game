@@ -1,3 +1,4 @@
+import { parseBook, type Book } from "../doc/book";
 // 폴더 정리 (SPEC 5장 "폴더"). 저장·동기화와 무관한 순수 계산만 둔다.
 // 폴더·배치 하나하나에 updatedAt을 두고, 기기 사이에서는 하나씩 더 최근 것을 고르는 식으로 합친다.
 
@@ -103,6 +104,8 @@ export interface Library {
   /** v0.81 (없으면 빈 것) */
   info?: Record<string, DocInfo>;
   events?: Record<string, EventLink>;
+  /** 단권화 노트 v1.5 (없으면 빈 것) */
+  books?: Record<string, Book>;
 }
 
 /** 시간표 기본 교시 (v0.60, SPEC 5장) */
@@ -174,6 +177,7 @@ export function parseLibrary(raw: unknown): Library {
     tags?: Record<string, Partial<TagMark>>;
     info?: Record<string, unknown>;
     events?: Record<string, unknown>;
+    books?: Record<string, unknown>;
   };
   for (const [id, f] of Object.entries(r.folders ?? {})) {
     if (!f || typeof f.name !== "string") continue;
@@ -219,6 +223,10 @@ export function parseLibrary(raw: unknown): Library {
     if (!key || !v || typeof v !== "object") continue;
     const target = parseTarget((v as EventLink).target);
     (lib.events ??= {})[key] = { ...(target ? { target } : {}), updatedAt: Number((v as EventLink).updatedAt) || 0 };
+  }
+  for (const [id, v] of Object.entries(r.books ?? {})) {
+    const book = parseBook(id, v);
+    if (book) (lib.books ??= {})[id] = book;
   }
   return lib;
 }
@@ -326,6 +334,18 @@ export function libraryKey(lib: Library): string {
     sorted(v.classes).map(([name, c]) => [name, c.page ?? null, c.note ?? null, c.at ?? 0, c.order, c.updatedAt, !!c.deleted]),
   ]);
   const events = sorted(lib.events).map(([title, e]) => [title, e.target ? [e.target.type, e.target.id] : null, e.updatedAt]);
+  const books = sorted(lib.books).map(([id, b]) => [
+    id,
+    b.name,
+    b.docs,
+    b.order ?? null,
+    b.out ?? null,
+    sorted(b.labels),
+    b.createdAt,
+    b.updatedAt,
+    !!b.deleted,
+  ]);
+  if (books.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags, info, events, books]);
   if (info.length || events.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags, info, events]);
   // 새 것(표지 v0.21, 고정·휴지통·시간표 v0.60, 태그 v0.70, 문서 정보·일정 연결 v0.81)이 없으면 그 전과 같은 키 (괜히 다시 올리지 않게)
   if (tags.length) return JSON.stringify([folders, placements, covers, pins, trash, timetable, tags]);
@@ -396,6 +416,7 @@ export function mergeLibrary(a: Library, b: Library): Library {
   out.tags = tags;
   for (const id of new Set([...Object.keys(a.info ?? {}), ...Object.keys(b.info ?? {})])) (out.info ??= {})[id] = mergeInfo(a.info?.[id], b.info?.[id]);
   for (const key of new Set([...Object.keys(a.events ?? {}), ...Object.keys(b.events ?? {})])) (out.events ??= {})[key] = pickLatest(a.events?.[key], b.events?.[key]);
+  for (const id of new Set([...Object.keys(a.books ?? {}), ...Object.keys(b.books ?? {})])) (out.books ??= {})[id] = pickLatest(a.books?.[id], b.books?.[id]);
   return out;
 }
 
@@ -410,7 +431,7 @@ function mergeInfo(a: DocInfo | undefined, b: DocInfo | undefined): DocInfo {
 
 /** 드라이브에 올릴 정리가 있나 (폴더를 만들었거나 표지를 고친 적이 있음) */
 export function hasOrganization(lib: Library): boolean {
-  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable || [lib.tags, lib.info, lib.events].some((m) => Object.keys(m ?? {}).length > 0);
+  return Object.keys(lib.folders).length > 0 || Object.keys(lib.covers).length > 0 || Object.keys(lib.pins).length > 0 || Object.keys(lib.trash).length > 0 || !!lib.timetable || [lib.tags, lib.info, lib.events, lib.books].some((m) => Object.keys(m ?? {}).length > 0);
 }
 
 /** 휴지통에 있는 문서인가 (v0.60) */
