@@ -2,6 +2,8 @@
 // 이런 사이트는 보통 주소(편집·보기 화면)를 다른 앱 안에 띄우는 것을 막고, 삽입용 주소는 허용한다.
 // 원래 주소는 그대로 저장하고 화면에 띄울 때만 바꾼다 ("브라우저에서 열기"는 원래 주소).
 
+import { knownVideo } from "./videoLink";
+
 export function toEmbeddableUrl(url: string): string {
   let u: URL;
   try {
@@ -51,7 +53,8 @@ export function toEmbeddableUrl(url: string): string {
     return url;
   }
 
-  return url;
+  // 비메오·데일리모션·네이버TV·TED·틱톡 영상 (v0.82): 보기 화면은 삽입을 막고 플레이어 주소만 허용한다
+  return knownVideo(url)?.embed ?? url;
 }
 
 /** 구글 지도 주소인지 (google.com·google.co.kr 등의 /maps, maps.google.*) */
@@ -61,13 +64,16 @@ export function isGoogleMapsUrl(u: URL): boolean {
   return host.startsWith("maps.") || u.pathname === "/maps" || u.pathname.startsWith("/maps/");
 }
 
+const PLAYER = /^(?:player\.vimeo\.com\/video|geo\.dailymotion\.com\/player|tv\.naver\.com\/embed|embed\.ted\.com\/talks|www\.tiktok\.com\/player|www\.youtube-nocookie\.com\/embed)\b/;
+
 /**
- * 처음부터 다른 페이지 안에 넣으라고 만든 주소인지 (구글 지도 삽입용).
+ * 처음부터 다른 페이지 안에 넣으라고 만든 주소인지 (구글 지도 삽입용 · 영상 사이트의 플레이어, v0.82).
  * 이런 주소는 안드로이드 앱이 대신 받아 올(FrameProxy) 필요 없이 웹뷰가 바로 연다.
  */
 export function isMadeForEmbedding(url: string): boolean {
   try {
     const u = new URL(url);
+    if (PLAYER.test(`${u.hostname}${u.pathname}`)) return true;
     return isGoogleMapsUrl(u) && (u.pathname.startsWith("/maps/embed") || u.searchParams.get("output") === "embed");
   } catch {
     return false;

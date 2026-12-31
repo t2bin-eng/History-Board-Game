@@ -17,6 +17,30 @@ export function stickersOf(page: Page | undefined): Sticker[] {
   return page?.stickers ?? [];
 }
 
+/** 누르면 크게 보이는 스티커: 팝업 그림(v0.27)과 동영상(v0.82). 누름을 받아야 해서 필기 위에 그린다 */
+export function opensBig(s: Sticker): boolean {
+  return !!s.popup || !!s.video;
+}
+
+/** 스티커가 쓰는 원본들: 그림(장면) + 기기에서 넣은 동영상 (v0.82) */
+export function stickerAssetIds(s: Sticker): string[] {
+  return s.video && "asset" in s.video ? [s.asset, s.video.asset] : [s.asset];
+}
+
+/** 다른 문서로 옮길 때: 스티커가 쓰는 원본 id를 모두 바꾼다 */
+export function remapStickerAssets(s: Sticker, to: (id: string) => string | undefined): Sticker {
+  const next: Sticker = { ...s, asset: to(s.asset) ?? s.asset };
+  if (s.video && "asset" in s.video) next.video = { asset: to(s.video.asset) ?? s.video.asset };
+  return next;
+}
+
+/** 크게 볼 때의 모양: 동영상은 자르기·뒤집기 없이 장면 전체 (v0.82) */
+export function bigSticker(s: Sticker): Sticker {
+  if (!s.video || (!s.crop && !s.flipX && !s.flipY)) return s;
+  const { crop: _crop, flipX: _x, flipY: _y, ...rest } = s;
+  return rest;
+}
+
 export function cropOf(s: Sticker) {
   return s.crop ?? FULL_CROP;
 }
@@ -38,13 +62,14 @@ export function stickerHeight(s: Sticker, imgW: number, imgH: number, pageAspect
  * 새 스티커: 페이지 가로·세로의 40% 안에 들어가는 크기, at이 있으면 그 점이 가운데, 없으면 페이지 가운데.
  * index: 여러 장을 한 번에 넣을 때 조금씩 비켜 놓는다
  */
-export function newSticker(asset: string, imgW: number, imgH: number, pageAspect: number, at?: { x: number; y: number }, index = 0): Sticker {
+export function newSticker(asset: string, imgW: number, imgH: number, pageAspect: number, at?: { x: number; y: number }, index = 0, width?: number): Sticker {
   const ia = Math.max(1, imgW) / Math.max(1, imgH);
   // 폭 w일 때 높이(세로 대비) = w * pageAspect / ia
   let w = 0.4;
   const h = (w * pageAspect) / ia;
   if (h > 0.4) w = (0.4 * ia) / pageAspect;
-  w = Math.max(MIN_STICKER_W, Math.min(0.9, w));
+  // width: 정해 둔 폭 (필기 스티커는 갈래마다, v0.82)
+  w = Math.max(MIN_STICKER_W, Math.min(0.9, width ?? w));
   const hh = (w * pageAspect) / ia;
   const cx = (at?.x ?? 0.5) + index * 0.04;
   const cy = (at?.y ?? 0.5) + index * 0.04;
@@ -81,6 +106,8 @@ export function freeSpot(want: { x: number; y: number }, w: number, h: number, t
 /** 처음 아이콘 폭 · 가장 큰 아이콘 폭 (페이지 가로 대비) */
 export const POPUP_ICON_W = 0.07;
 export const MAX_POPUP_ICON_W = 0.5;
+/** 동영상 아이콘은 장면이 보이게 조금 크게 (v0.82) */
+export const VIDEO_ICON_W = 0.1;
 /** 아이콘 기본 흰 테두리 굵기 ("페이지 가로 = 1000" 단위) */
 export const POPUP_ICON_BORDER = 4;
 
@@ -112,7 +139,7 @@ export function togglePopup(s: Sticker, on: boolean, imgW: number, imgH: number,
   if (on === !!s.popup) return s;
   const fullH = stickerHeight(s, imgW, imgH, pageAspect);
   if (on) {
-    const w = POPUP_ICON_W;
+    const w = s.video ? VIDEO_ICON_W : POPUP_ICON_W;
     const h = w * pageAspect;
     const cx = s.x + s.w / 2;
     const cy = s.y + fullH / 2;
@@ -192,7 +219,7 @@ export function copyStickers(list: Sticker[] | undefined, assetMap: Record<strin
   return list?.map((s) => {
     const id = newId("s");
     idMap?.set(s.id, id);
-    return { ...s, id, asset: assetMap[s.asset] ?? s.asset };
+    return { ...remapStickerAssets(s, (a) => assetMap[a]), id };
   });
 }
 
@@ -221,9 +248,8 @@ export function placePasted(
       y = Math.min(0.92, y + 0.03);
     }
     placed.push({
-      ...src,
+      ...remapStickerAssets(src, (a) => assetMap[a]),
       id: newId("s"),
-      asset: assetMap[src.asset] ?? src.asset,
       x,
       y,
     });

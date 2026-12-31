@@ -2,7 +2,6 @@ import { MousePointer2, PenLine, Plus } from "lucide-react";
 import { blocksGesture, fingerWritesOn } from "./gestureTarget";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { isMadeForEmbedding } from "../doc/embed";
 import { stepVisible, visiblePosition } from "../doc/pages";
 import { isInteractivePage, pageAspect, type DocState, type Page } from "../doc/types";
 import type { EraserMode, EraserTarget } from "../ink/eraser";
@@ -18,7 +17,7 @@ import { onPalm, palmActive, palmWatch, penRecentlyActive, pointerKind } from ".
 import { liftFollows, PALM_SCROLL_LOCK_PX } from "../lib/palmWatch";
 import { usePenNear } from "../lib/penNear";
 import { fingerOperatesWeb } from "../lib/platform";
-import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
+import { docFrameUrls, useShortLinks } from "../lib/shortLinks";
 import { onFramePinch } from "./frameInput";
 import { PageNav } from "./PageNav";
 import { CutCover, cutClass } from "./CutCover";
@@ -699,7 +698,7 @@ export function ScrollView(props: Props) {
   // 웹 주소 페이지 주소들 (안드로이드 앱이 띄우기 거부 머리글을 처리, PageView와 같음)
   const shortLinks = useShortLinks(useMemo(() => doc.pages.flatMap((p) => (p.kind === "url" ? [p.url] : [])), [doc.pages]));
   const frameUrls = useMemo(
-    () => doc.pages.flatMap((p) => (p.kind === "url" ? [pageFrameUrl(p.url)] : [])).filter((u) => !isMadeForEmbedding(u)),
+    () => docFrameUrls(doc.pages),
     // shortLinks: 짧은 링크의 실제 주소를 알게 되면 다시 계산
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [doc.pages, shortLinks],

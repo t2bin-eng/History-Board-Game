@@ -1,6 +1,7 @@
 import type { Stroke } from "../ink/types";
 import type { PageClip } from "./clipboard";
 import { remapArrows } from "./arrows";
+import { remapStickerAssets, stickerAssetIds } from "./stickers";
 import { newId, newPageId, type Page, type TextBox } from "./types";
 
 // 페이지 복사·붙여넣기 (SPEC 5장 "앱 안 클립보드"). 원본 파일 옮기기는 store/assetTransfer.ts.
@@ -9,7 +10,7 @@ import { newId, newPageId, type Page, type TextBox } from "./types";
 export function pageAssetIds(page: Page): string[] {
   const ids = new Set<string>();
   if ("asset" in page) ids.add(page.asset);
-  for (const s of page.stickers ?? []) ids.add(s.asset);
+  for (const s of page.stickers ?? []) for (const id of stickerAssetIds(s)) ids.add(id);
   return [...ids];
 }
 
@@ -70,7 +71,7 @@ export function planPaste(
       page.stickers = src.stickers.map((s) => {
         const sid = newId("s");
         idMap.set(s.id, sid);
-        return { ...s, id: sid, asset: assetMap[s.asset] ?? s.asset };
+        return { ...remapStickerAssets(s, (a) => assetMap[a]), id: sid };
       });
     if (src.boxes) {
       page.boxes = src.boxes.map(({ backOf: _backOf, ...b }) => {

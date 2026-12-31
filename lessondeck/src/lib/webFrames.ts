@@ -29,13 +29,14 @@ let pending: Promise<void> | null = null;
 /**
  * 웹 주소 페이지 사이트 목록을 네이티브에 알린 뒤 true. 첫 요청이 머리글 처리 없이 나가지 않도록
  * 알리기 전에는 iframe 주소를 넣지 않는다. 브라우저(웹 버전)는 늘 true.
+ * on: false면 아무것도 하지 않고 true (알릴 사이트가 없는 재생기, v0.82)
  */
-export function useFrameHosts(urls: string[]): boolean {
+export function useFrameHosts(urls: string[], on = true): boolean {
   const hosts = [...new Set(urls.map(hostOf).filter((h): h is string => !!h))].sort();
   const key = hosts.join(",");
-  const [ready, setReady] = useState(() => !isNativeApp || syncedKey === key);
+  const [ready, setReady] = useState(() => !isNativeApp || !on || syncedKey === key);
   useEffect(() => {
-    if (!isNativeApp) return;
+    if (!isNativeApp || !on) return;
     if (syncedKey === key) {
       setReady(true);
       return;
@@ -57,7 +58,7 @@ export function useFrameHosts(urls: string[]): boolean {
       clearTimeout(fallback);
     };
     // hosts는 key로 대신 비교한다
-  }, [key]);
+  }, [key, on]);
   return ready;
 }
 

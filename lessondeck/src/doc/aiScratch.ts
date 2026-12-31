@@ -3,6 +3,7 @@ import type { Stroke } from "../ink/types";
 import { toRuntimeAsset, type OpenedDoc } from "../store/docStore";
 import type { PageImage } from "../view/pageSnapshot";
 import { cutOverImage } from "./pageCut";
+import { stickerAssetIds } from "./stickers";
 import type { Asset, DocState, Page } from "./types";
 
 // AI로 보내기 (v0.31, SPEC 5장): 저장하지 않는 임시 문서. 보고 있는 페이지의 바탕을 그림으로 굳히고,
@@ -45,8 +46,7 @@ export async function openAiScratch(req: AiRequest, from: DocState): Promise<Ope
   const page = aiScratchPage(req.page);
   const assets: Record<string, Asset> = { [AI_SHOT_ID]: shot };
   for (const s of page.stickers ?? []) {
-    const a = from.assets[s.asset];
-    if (a) assets[s.asset] = a;
+    for (const id of stickerAssetIds(s)) if (from.assets[id]) assets[id] = from.assets[id];
   }
   return {
     doc: { id: AI_DOC_ID, title: "AI로 보내기", assets, pages: [page], hidden: [] },

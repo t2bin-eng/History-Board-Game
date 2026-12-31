@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { isShortMapLink, toEmbeddableUrl } from "../doc/embed";
+import { isMadeForEmbedding, isShortMapLink, toEmbeddableUrl } from "../doc/embed";
+import type { Page } from "../doc/types";
+import { directMedia } from "../doc/videoLink";
 import { isNativeApp } from "./platform";
 import { resolveRedirect } from "./webFrames";
 
@@ -70,6 +72,15 @@ export function retryShortLink(url: string) {
   if (!failed.delete(url)) return;
   resolve(url);
   for (const fn of listeners) fn();
+}
+
+/** 이 문서가 앱 안에 띄우는 웹 주소들 (페이지 + v0.82 동영상 스티커). 플레이어 주소는 처리할 것이 없어 뺀다 */
+export function docFrameUrls(pages: Page[]): string[] {
+  const own = pages.flatMap((p) => [
+    ...(p.kind === "url" ? [p.url] : []),
+    ...(p.stickers ?? []).flatMap((s) => (s.video && "url" in s.video ? [s.video.url] : [])),
+  ]);
+  return own.filter((u) => !directMedia(u)).map(pageFrameUrl).filter((u) => !isMadeForEmbedding(u));
 }
 
 /** 웹 주소 페이지가 iframe에 실제로 띄울 주소: 짧은 링크는 실제 주소로, 지도·문서는 삽입용 주소로 */

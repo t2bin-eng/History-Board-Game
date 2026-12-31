@@ -1,5 +1,6 @@
 import type { Manifest } from "../store/db";
 import type { Stroke } from "../ink/types";
+import { remapStickerAssets } from "./stickers";
 import { newId, newPageId, type Page } from "./types";
 
 // 문서 합치기 (v0.58, SPEC 5장 "문서 합치기"): 여러 문서의 페이지를 순서대로 이어 붙인 새 문서.
@@ -25,7 +26,7 @@ export interface MergePlan {
 function remapPage(page: Page, pageIds: Map<string, string>, assetIds: Map<string, string>): Page {
   const out = { ...page, id: pageIds.get(page.id) ?? page.id } as Page;
   if ("asset" in out) (out as { asset: string }).asset = assetIds.get(out.asset) ?? out.asset;
-  if (page.stickers) out.stickers = page.stickers.map((s) => ({ ...s, asset: assetIds.get(s.asset) ?? s.asset }));
+  if (page.stickers) out.stickers = page.stickers.map((s) => remapStickerAssets(s, (a) => assetIds.get(a)));
   if (page.boxes)
     out.boxes = page.boxes.map((b) =>
       b.link?.type === "page" && pageIds.has(b.link.pageId) ? { ...b, link: { type: "page", pageId: pageIds.get(b.link.pageId)! } } : b,

@@ -1,7 +1,8 @@
 import { readTools } from "../doc/docTools";
 import { loadPdfAsset, pagesForAsset } from "../doc/load";
 import { copyTitle, planMerge, type MergeSource } from "../doc/merge";
-import { A4_PORTRAIT, newId, newPageId, type BlankBackground } from "../doc/types";
+import { insertFiles, type InsertHost, type InsertResult } from "../doc/insertFiles";
+import { A4_PORTRAIT, newId, newPageId, type Asset, type BlankBackground, type Page } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { assetMeta, getAsset, getDoc, listDocs, loadInk, writeDoc } from "./docStore";
 import { copyOrganization } from "./library";
@@ -30,24 +31,50 @@ export async function createDocFromPdf(file: Blob, fileName: string): Promise<st
   }
 }
 
-/** PDF 여러 개를 하나로 (v0.63 불러오기 "하나로 합치기"): 고른 순서대로 페이지를 이어 붙인 문서 하나 */
-export async function createDocFromPdfs(files: { file: Blob; name: string }[], title: string): Promise<string> {
-  const assets: Record<string, Blob> = {};
+/**
+ * 고른 파일들로 새 문서 하나 (v0.82, v0.63의 "하나로 합치기"를 넓힘): 편집 화면의 파일 넣기와 같은 방법으로
+ * PDF·한글·PPT·워드·엑셀·HTML·그림·동영상·압축 파일을 고른 순서대로. title이 없으면 첫 파일 이름.
+ * 하나도 못 넣으면 id 없이 결과(까닭)만
+ */
+export async function createDocFromFiles(
+  files: File[],
+  title: string | null,
+  job: { progress: InsertHost["progress"]; signal: AbortSignal },
+): Promise<{ id: string | null; result: InsertResult }> {
+  const id = newId("doc");
+  const blobs: Record<string, Blob> = {};
   const meta: Record<string, ReturnType<typeof assetMeta>> = {};
-  const pages: ReturnType<typeof pagesForAsset> = [];
-  for (const { file, name } of files) {
-    const asset = await loadPdfAsset(await file.arrayBuffer(), name);
-    try {
-      meta[asset.id] = assetMeta(asset);
-      pages.push(...pagesForAsset(asset));
-      assets[asset.id] = file.type ? file : new Blob([file], { type: "application/pdf" });
-    } finally {
-      asset.doc.loadingTask.destroy();
+  const pages: Page[] = [];
+  const hidden: string[] = [];
+  const opened: Asset[] = [];
+  try {
+    const result = await insertFiles(files, 0, {
+      docId: id,
+      store: async (_doc, assetId, blob) => {
+        blobs[assetId] = blob;
+      },
+      add: (asset, at, more, hide) => {
+        opened.push(asset);
+        meta[asset.id] = assetMeta(asset);
+        pages.splice(at, 0, ...more);
+        hidden.push(...hide);
+      },
+      paste: async () => {
+        throw new Error("레슨덱 파일은 따로 불러와 주세요");
+      },
+      ...job,
+    });
+    if (!pages.length || result.canceled) return { id: null, result };
+    const first = files[0].name.replace(/\.[a-z0-9]{1,8}$/i, "").trim();
+    await writeDoc({ id, manifest: { version: 1, title: title || first || "새 문서", assets: meta, pages, hidden }, assets: blobs });
+    return { id, result };
+  } finally {
+    // 문서를 열 때 저장된 원본에서 다시 만든다
+    for (const a of opened) {
+      if (a.kind === "pdf") a.doc.loadingTask.destroy();
+      else if ("url" in a) URL.revokeObjectURL(a.url);
     }
   }
-  const id = newId("doc");
-  await writeDoc({ id, manifest: { version: 1, title, assets: meta, pages, hidden: [] }, assets });
-  return id;
 }
 
 /** 빈 노트 (A4 세로 한 장). background: 백지 · 줄 · 모눈 · 점 · 코넬 (v0.60 템플릿으로 새 노트) */

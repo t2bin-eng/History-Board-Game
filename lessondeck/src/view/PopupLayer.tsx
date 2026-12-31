@@ -1,17 +1,19 @@
-import { Eraser, Maximize2, PenLine, Redo2, Undo2, X } from "lucide-react";
+import { Eraser, ExternalLink, Maximize2, PenLine, PencilLine, Redo2, Undo2, X } from "lucide-react";
 import { setLiveIcon } from "./liveIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { inkToFrame, inkToStore } from "../doc/popupInk";
-import { cropOf, POPUP_BAR_ROOM, popupRect, shownSticker, stickersOf } from "../doc/stickers";
+import { bigSticker, cropOf, opensBig, POPUP_BAR_ROOM, popupRect, shownSticker, stickerHeight, stickersOf } from "../doc/stickers";
 import { mediaAsset, type Asset, type MediaAsset, type Page, type Sticker } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
 import type { Stroke } from "../ink/types";
 import { onBackPress } from "../lib/nativeShell";
-import { stickerBox } from "./stickerGeometry";
+import { playBadgeSize, stickerBox } from "./stickerGeometry";
 import { StickerView } from "./StickerLayer";
+import { VideoPlayer } from "./VideoPlayer";
 
 // 팝업 그림 (v0.27, SPEC 5장 stickers "팝업 그림"): 페이지에는 작은 아이콘, 누르면 그 페이지 위에 크게.
+// 동영상 스티커(v0.82)도 여기서: 아이콘이든 큰 장면 그림이든 누르면 크게 재생한다.
 // 아이콘은 누를 수 있어야 해서 필기층 위(글상자 층 위)에 그린다. 텍스트 모드·스티커를 고친 중에는 누름이 지나가 고르기가 된다.
 
 interface Props {
@@ -28,7 +30,13 @@ interface Props {
   connectFrom?: string | null;
   /** 크게 본 그림 위 판서 (v0.64): 틀을 페이지로 삼은 필기층. 없으면 보기만 */
   ink?: PopupInk;
+  /** 이 문서의 웹 주소 사이트들 (동영상 스티커가 웹 페이지를 띄울 때, v0.82) */
+  frameUrls?: string[];
+  /** 이 팝업을 열어 달라는 부탁 (새 객체일 때마다 한 번, v0.82) */
+  openReq?: { id: string } | null;
 }
+
+const NO_URLS: string[] = [];
 
 /** 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서") */
 export interface PopupInk {
@@ -67,8 +75,8 @@ const CLOSE_MS = 240;
 /** 열린 직후 이 시간 안의 바깥 누름은 닫기로 치지 않는다 (손가락 톡 뒤에 따라오는 클릭이 새로 깔린 배경에 떨어짐, v0.28.1) */
 const CLOSE_GUARD_MS = 450;
 
-export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom, ink }: Props) {
-  const list = stickersOf(page).filter((s) => s.popup);
+export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom, ink, frameUrls = NO_URLS, openReq = null }: Props) {
+  const list = stickersOf(page).filter(opensBig);
   const [open, setOpen] = useState<string | null>(null);
   const press = useRef<{ id: string; pointer: number; x: number; y: number; long: boolean; sx: number; sy: number; moved: boolean } | null>(null);
   /** 끌어 옮기는 중인 아이콘의 자리 (v0.50.1) */
@@ -77,6 +85,12 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
 
   // 다른 쪽으로 넘어가면 닫는다
   useEffect(() => setOpen(null), [page.id]);
+  // 고른 동영상을 다시 누르면 (v0.82): 편집 틀이 위에 있으므로 편집 화면이 알려 준다
+  const handled = useRef(openReq);
+  useEffect(() => {
+    if (openReq && openReq !== handled.current) setOpen(openReq.id);
+    handled.current = openReq;
+  }, [openReq]);
   // 길게 누르면 메뉴가 열리므로 그 누름으로는 열지 않는다
   useEffect(() => {
     const onLong = () => {
@@ -110,8 +124,10 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
     p.long = true;
     const r = layerRef.current?.getBoundingClientRect();
     if (!r?.width || !r.height) return;
-    const w = s.popup?.w ?? 0.07;
-    const h = (w * r.width) / r.height;
+    const asset = mediaAsset(assets, s.asset);
+    const icon = shownSticker(s, asset?.width || 4, asset?.height || 3);
+    const w = icon.w;
+    const h = stickerHeight(icon, asset?.width || 4, asset?.height || 3, r.width / r.height);
     const x = clamp(p.sx + (e.clientX - p.x) / r.width, 0, 1 - w);
     const y = clamp(p.sy + (e.clientY - p.y) / r.height, 0, Math.max(0, 1 - h));
     setDrag({ id: s.id, x, y });
@@ -144,6 +160,7 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
         const icon = shownSticker(s, asset?.width || 4, asset?.height || 3);
         const b = stickerBox(icon, asset, size);
         const badge = Math.round(Math.max(14, Math.min(24, Math.min(b.width, b.height) * 0.34)));
+        const what = s.video ? "동영상 재생" : "크게 보기";
         return (
           <StickerView
             key={s.id}
@@ -152,8 +169,8 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
             size={size}
             className={`popup-icon${open === s.id ? " opened" : ""}${drag?.id === s.id ? " dragging" : ""}${connectFrom === s.id ? " connect-from" : ""}`}
             role={interactive ? "button" : undefined}
-            aria-label={interactive ? (s.locked ? "잠긴 그림 크게 보기" : "그림 크게 보기") : undefined}
-            title={interactive ? (s.locked ? "눌러서 크게 보기 (잠김: 길게 눌러 풀기)" : "눌러서 크게 보기 · 끌어서 옮기기") : undefined}
+            aria-label={interactive ? `${s.locked ? "잠긴 " : ""}${s.video ? what : `그림 ${what}`}` : undefined}
+            title={interactive ? (s.locked ? `눌러서 ${what} (잠김: 길게 눌러 풀기)` : `눌러서 ${what} · 끌어서 옮기기`) : undefined}
             data-no-gesture={interactive && onMoveIcon && !s.locked ? true : undefined}
             onPointerDown={(e) => onDown(s1, e)}
             onPointerMove={(e) => onMove(s1, e)}
@@ -164,9 +181,13 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
               onClick(s);
             }}
           >
-            <span className="popup-badge" style={{ width: badge, height: badge }} aria-hidden="true">
-              <Maximize2 size={Math.round(badge * 0.6)} strokeWidth={2.6} />
-            </span>
+            {s.video ? (
+              <PlayBadge d={playBadgeSize(b, size)} />
+            ) : (
+              <span className="popup-badge" style={{ width: badge, height: badge }} aria-hidden="true">
+                <Maximize2 size={Math.round(badge * 0.6)} strokeWidth={2.6} />
+              </span>
+            )}
           </StickerView>
         );
       })}
@@ -182,10 +203,22 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
             layer={layerRef.current}
             onClosed={() => setOpen(null)}
             ink={ink}
+            assets={assets}
+            frameUrls={frameUrls}
           />,
           layerRef.current.closest<HTMLElement>(".page-area") ?? document.body,
         )}
     </div>
+  );
+}
+
+/** 재생 표시 ▶ (stickerPaint의 것과 같은 모양) */
+function PlayBadge({ d }: { d: number }) {
+  return (
+    <svg className="play-badge" width={d} height={d} viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="46.5" fill="rgba(20, 20, 20, 0.68)" stroke="rgba(255, 255, 255, 0.92)" strokeWidth="7" />
+      <path d="M35 28 L75 50 L35 72 Z" fill="#fff" />
+    </svg>
   );
 }
 
@@ -199,7 +232,36 @@ const DOUBLE_TAP_MS = 300;
  * 0.50까지는 페이지 안에 그려 페이지를 확대한 채 열면 그림이 화면보다 커져 닫기 단추·바깥이 화면 밖으로 나가고,
  * 그림 위에서는 스크롤·확대도 되지 않아 빠져나올 수 없었다. 그림은 두 손가락으로 확대·이동, 두 번 톡으로 2.5배 ↔ 원래
  */
-function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker; asset: MediaAsset; layer: HTMLElement; onClosed: () => void; ink?: PopupInk }) {
+function PopupView({
+  sticker: own,
+  asset,
+  layer,
+  onClosed,
+  ink,
+  assets,
+  frameUrls,
+}: {
+  sticker: Sticker;
+  asset: MediaAsset;
+  layer: HTMLElement;
+  onClosed: () => void;
+  ink?: PopupInk;
+  assets: Record<string, Asset>;
+  frameUrls: string[];
+}) {
+  // 동영상은 자르기·뒤집기 없이 장면 전체로 (v0.82)
+  const sticker = useMemo(() => bigSticker(own), [own]);
+  const video = sticker.video;
+  /** 재생기는 다 커진 뒤에 띄우고(커지는 동안은 장면 그림), 닫기 시작하면 바로 내린다 */
+  const [playing, setPlaying] = useState(false);
+  /** 동영상 위 판서 켜기: 꺼 두면 누름은 모두 재생기로 간다 */
+  const [drawing, setDrawing] = useState(false);
+  const toPlayer = !!video && !drawing;
+  useEffect(() => {
+    if (!video) return;
+    const t = setTimeout(() => setPlaying(true), OPEN_MS);
+    return () => clearTimeout(t);
+  }, [video]);
   const frameRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -277,6 +339,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
   const close = () => {
     if (closing.current) return;
     closing.current = true;
+    setPlaying(false);
     const frame = frameRef.current;
     const g = measure() ?? geo;
     const anim = g
@@ -398,6 +461,8 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
   };
   const onDown = (e: React.PointerEvent) => {
     e.stopPropagation();
+    // 재생기를 만지는 중 (여기서 잡으면 재생기의 단추·막대가 듣지 않는다)
+    if (toPlayer) return;
     if (e.pointerType === "pen") penDown.current.id = e.pointerId;
     // 판서하는 누름은 필기층(InkCanvas)이 받는다 — 여기서 잡으면 획이 끊긴다. 펜이 닿은 동안의 손바닥도 그림을 움직이지 않는다
     if (inkingPointer(e) || palm(e)) return;
@@ -495,7 +560,8 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         className="popup-frame"
         data-no-gesture
         role="dialog"
-        aria-label="크게 본 그림"
+        aria-label={video ? "동영상 재생" : "크게 본 그림"}
+        data-video={video ? (drawing ? "draw" : "play") : undefined}
         style={{ left: geo.to.left, top: geo.to.top, width: geo.to.width, height: geo.to.height }}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -505,14 +571,28 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
       >
         <div ref={zoomRef} className="popup-zoom">
           <img className="popup-img" src={asset.url} alt="" draggable={false} style={imgStyle} />
-          {ink &&
-            ink.render({
-              strokes: shown,
-              page: { width: geo.to.width, height: geo.to.height },
-              zoom: inkZoom,
-              scale: layer.getBoundingClientRect().width / Math.max(1, geo.to.width),
-              onCommit: commitInk,
-            })}
+          {video && playing && (
+            <VideoPlayer
+              video={video}
+              assets={assets}
+              title={asset.name}
+              poster={"asset" in video && mediaAsset(assets, video.asset)?.mime.startsWith("audio/") ? asset.url : undefined}
+              frameUrls={frameUrls}
+            />
+          )}
+          {/* 판서하는 동안 재생기 위를 덮어, 펜·손가락이 재생기로 새지 않게 (iframe은 누름을 넘겨주지 않는다) */}
+          {video && drawing && <div className="video-shield" />}
+          {ink && (
+            <div className={`popup-ink${toPlayer ? " pass" : ""}`}>
+              {ink.render({
+                strokes: shown,
+                page: { width: geo.to.width, height: geo.to.height },
+                zoom: inkZoom,
+                scale: layer.getBoundingClientRect().width / Math.max(1, geo.to.width),
+                onCommit: commitInk,
+              })}
+            </div>
+          )}
         </div>
       </div>
       {/* 단추 줄 (v0.79): 그림 밖 위, 오른쪽 끝 맞춤 — 0.78까지는 그림 위 모서리에 겹쳐 내용을 가렸다 */}
@@ -524,7 +604,29 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
         onPointerDown={swallow}
         onClick={swallow}
       >
-        {ink?.tools && (
+        {video && "url" in video && (
+          <a className="popup-link" href={video.url} target="_blank" rel="noopener noreferrer" aria-label="브라우저에서 열기" title="브라우저에서 열기">
+            <ExternalLink size={20} strokeWidth={2.4} />
+          </a>
+        )}
+        {video && ink?.tools && (
+          <button
+            type="button"
+            className="popup-draw"
+            aria-label={drawing ? "영상 위 판서 끝내기" : "영상 위에 판서하기"}
+            aria-pressed={drawing}
+            title={drawing ? "판서 끝내기 (다시 재생 단추를 누를 수 있음)" : "영상 위에 판서하기"}
+            onClick={() => {
+              view.current = { z: 1, x: 0, y: 0 };
+              applyView(true);
+              setInkZoom(1);
+              setDrawing((v) => !v);
+            }}
+          >
+            <PencilLine size={20} strokeWidth={2.4} /> 판서
+          </button>
+        )}
+        {ink?.tools && !toPlayer && (
           <>
             <button type="button" aria-label={ink.tools.palette ? "펜 바 감추기" : "펜 바 보이기"} aria-pressed={ink.tools.palette} title="펜 바: 펜·색 고르기" onClick={ink.tools.onPalette}>
               <PenLine size={20} strokeWidth={2.4} />
@@ -535,7 +637,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
             </button>
           </>
         )}
-        {ink && (ink.pen || ink.finger || stored.length > 0) && (
+        {ink && !toPlayer && (ink.pen || ink.finger || stored.length > 0) && (
           <>
             <button type="button" aria-label="판서 실행 취소" title="실행 취소 (Ctrl+Z)" disabled={!history.current.past.length} onClick={undoInk}>
               <Undo2 size={20} strokeWidth={2.4} />
@@ -545,7 +647,7 @@ function PopupView({ sticker, asset, layer, onClosed, ink }: { sticker: Sticker;
             </button>
           </>
         )}
-        <button type="button" className="popup-close" aria-label="크게 본 그림 닫기" title="닫기 (Esc)" onClick={close}>
+        <button type="button" className="popup-close" aria-label={video ? "동영상 닫기" : "크게 본 그림 닫기"} title="닫기 (Esc)" onClick={close}>
           <X size={22} strokeWidth={2.6} />
         </button>
       </div>

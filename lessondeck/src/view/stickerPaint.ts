@@ -1,7 +1,7 @@
 import { cropOf, shownSticker, stickersOf } from "../doc/stickers";
 import { mediaAsset, type Asset, type Page } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
-import { stickerBox } from "./stickerGeometry";
+import { playBadgeSize, stickerBox } from "./stickerGeometry";
 
 // 페이지 바 축소 이미지에 스티커를 그린다 (화면과 같은 배치·꾸미기). 그림을 불러와야 하므로 비동기.
 
@@ -76,5 +76,27 @@ export async function paintStickers(
     const ih = img.naturalHeight || asset.height;
     ctx.drawImage(img, c.x * iw, c.y * ih, c.w * iw, c.h * ih, x, y, b.width, b.height);
     ctx.restore();
+    if (s.video) paintPlayBadge(ctx, b.cx, b.cy, playBadgeSize(b, size));
   });
+}
+
+/** 동영상 스티커의 재생 표시 (화면의 .play-badge와 같은 모양, v0.82) */
+function paintPlayBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number) {
+  const r = d / 2;
+  ctx.save();
+  ctx.fillStyle = "rgba(20, 20, 20, 0.68)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.lineWidth = d * 0.07;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.3, cy - r * 0.44);
+  ctx.lineTo(cx + r * 0.5, cy);
+  ctx.lineTo(cx - r * 0.3, cy + r * 0.44);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 }

@@ -1666,6 +1666,33 @@ button {
   cursor: pointer;
 }
 
+/* 도구 막대: 단추는 줄어들지 않고, 태블릿 폭에서는 틈을 좁힌다 (v0.82 스티커·동영상 단추를 더함). 그래도 넘치면 옆으로 밀어 본다 */
+.toolrow > * {
+  flex-shrink: 0;
+}
+
+.mode-switch button {
+  white-space: nowrap;
+}
+
+@media (max-width: 1400px) {
+  .toolrow {
+    justify-content: safe center;
+    gap: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toolrow::-webkit-scrollbar {
+    display: none;
+  }
+  .toolrow .icon-btn {
+    width: 45px;
+  }
+  .toolrow-sep {
+    margin: 0 5px;
+  }
+}
+
 /* 도구 막대가 꽉 차는 폭 (v0.43 올가미 단추를 더함): 틈을 줄이고, 그래도 넘치면 옆으로 밀어 본다 */
 @media (max-width: 860px) {
   .toolrow {
@@ -4461,6 +4488,66 @@ body:has(.select-bar) .toast {
   -webkit-user-drag: none;
 }
 
+/* ── 동영상 스티커 (v0.82) ── */
+.play-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+  pointer-events: none;
+}
+
+.popup-frame[data-video] {
+  background: #000;
+}
+
+.video-player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  object-fit: contain;
+}
+
+.video-shield {
+  position: absolute;
+  inset: 0;
+}
+
+/* 판서 층: 재생기를 만질 때는 누름이 지나간다 */
+.popup-ink {
+  position: absolute;
+  inset: 0;
+}
+
+.popup-ink.pass,
+.popup-ink.pass * {
+  pointer-events: none !important;
+}
+
+.video-notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  background: rgba(16, 20, 26, 0.86);
+  color: #fff;
+  text-align: center;
+}
+
+.video-notice p {
+  margin: 0;
+  max-width: 30em;
+  line-height: 1.5;
+}
+
 /* 크게 본 그림의 단추 줄 (v0.79): 그림 밖 위 — 그림을 가리지 않는다 */
 .popup-bar {
   position: absolute;
@@ -4511,6 +4598,29 @@ body:has(.select-bar) .toast {
 /* 크게 본 그림이 떠 있는 동안 펜 바는 그 위에 (v0.80) */
 .page-area[data-popup="open"] .pen-palette {
   z-index: 22;
+}
+
+.popup-bar .popup-link {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.72);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.popup-bar .popup-draw {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .popup-bar button:disabled {
@@ -11534,4 +11644,451 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* + 메뉴: 이름은 꺾이지 않고 설명만 줄인다 (v0.82) */
+.add-menu > button {
+  white-space: nowrap;
+}
+
+.add-menu > button > svg {
+  flex: none;
+}
+
+.add-menu > button small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 동영상 넣기 창 (v0.82) ── */
+.video-dialog {
+  width: min(560px, 100%);
+}
+
+.video-dialog .modal-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vd-places {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.vd-places button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border: 1.5px solid var(--panel-border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+}
+
+.vd-places button b {
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+
+.vd-places button small {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.vd-places button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--active-bg);
+}
+
+.vd-places button[aria-checked="true"] b {
+  color: var(--accent);
+}
+
+/* 넣은 모양 미리 보기: 종이 위의 작은 아이콘 · 큰 장면 · 종이 한 장 */
+.vd-art {
+  position: relative;
+  display: block;
+  width: 78px;
+  height: 54px;
+  border: 1px solid rgba(var(--ink-rgb), 0.18);
+  border-radius: 6px;
+  background:
+    linear-gradient(rgba(var(--ink-rgb), 0.16) 0 0) 9px 11px / 34px 3px no-repeat,
+    linear-gradient(rgba(var(--ink-rgb), 0.1) 0 0) 9px 19px / 44px 3px no-repeat,
+    linear-gradient(rgba(var(--ink-rgb), 0.1) 0 0) 9px 27px / 38px 3px no-repeat,
+    linear-gradient(rgba(var(--ink-rgb), 0.1) 0 0) 9px 35px / 42px 3px no-repeat,
+    var(--panel);
+}
+
+.vd-art i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.vd-art.popup i {
+  right: 7px;
+  bottom: 7px;
+  width: 20px;
+  height: 16px;
+}
+
+.vd-art.big i {
+  inset: 9px 8px 8px 22px;
+}
+
+.vd-art.page i {
+  inset: 0;
+}
+
+.vd-title {
+  margin: 18px 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vd-link {
+  display: flex;
+  gap: 6px;
+}
+
+.vd-link input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+
+.vd-link .vd-paste {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--icon);
+}
+
+.vd-link .btn {
+  height: 46px;
+  padding: 0 20px;
+}
+
+.vd-note,
+.vd-found {
+  margin: 8px 2px 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.vd-found {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.vd-found.unsure {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.vd-file {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.vd-file svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.vd-file span {
+  display: grid;
+  gap: 2px;
+}
+
+.vd-file b {
+  font-size: 15px;
+}
+
+.vd-file small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  word-break: keep-all;
+}
+
+.vd-file:hover,
+.vd-link .vd-paste:hover,
+.vd-places button:hover {
+  background-color: var(--hover);
+}
+
+/* ── 필기 스티커 창 (v0.82) ── */
+.sticker-picker {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  height: min(640px, calc(100% - 32px));
+  padding-bottom: 14px;
+  overflow: hidden;
+}
+
+.sp-tabs {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0 -20px;
+  padding: 0 20px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sp-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sp-tabs button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sp-tabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.sp-colors {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding-bottom: 6px;
+}
+
+.sp-colors small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  word-break: keep-all;
+}
+
+.sp-colors > div {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.sp-colors button,
+.sticker-style-wrap .ss-pack button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+
+.sticker-style-wrap .ss-pack button {
+  width: 32px;
+}
+
+.sp-colors button i,
+.ss-pack button i {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 50%;
+}
+
+.sp-colors button[aria-checked="true"] i,
+.ss-pack button[aria-checked="true"] i {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sp-list {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 4px 8px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* 종이에 붙었을 때의 색 그대로 보이게 어두운 화면에서도 흰 바탕 */
+.sp-list button {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  padding: 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.sp-list button:hover {
+  border-color: var(--accent);
+}
+
+.sp-list button:active {
+  transform: scale(0.96);
+}
+
+.sp-list img {
+  max-width: 100%;
+  max-height: 76px;
+  pointer-events: none;
+}
+
+.sp-wait {
+  grid-column: 1 / -1;
+  padding: 40px 0;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.sp-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.sp-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sp-foot button:hover {
+  background: var(--hover);
+}
+
+/* ── 파일 넣는 중 (v0.82) ── */
+.import-progress .modal {
+  width: min(380px, 100%);
+  text-align: center;
+}
+
+.ip-name {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ip-what {
+  margin: 8px 0 12px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(var(--ink-rgb), 0.12);
+}
+
+.ip-bar i {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.ip-bar.busy i {
+  animation: ip-busy 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes ip-busy {
+  from {
+    transform: translateX(-60%);
+  }
+  to {
+    transform: translateX(245%);
+  }
+}
+
+.ip-cancel {
+  margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+  .vd-places button small {
+    display: none;
+  }
+
+  .sp-colors {
+    flex-wrap: wrap;
+  }
+
+  .sp-list {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  }
 }

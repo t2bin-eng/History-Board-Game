@@ -1,12 +1,15 @@
 import { ExternalLink, RotateCw, TriangleAlert, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { htmlAsset, mediaAsset, VIRTUAL_SCREEN, type Asset, type InteractivePage } from "../doc/types";
+import { drawVideoCard } from "../doc/videoCard";
+import { directMedia, knownVideo } from "../doc/videoLink";
 import { youtubeEmbedUrl, youtubeErrorMessage, youtubeWatchUrl } from "../doc/youtube";
 import type { PageSize } from "../ink/geometry";
 import { captureFramePreview } from "../lib/framePreviews";
 import { isNativeApp } from "../lib/platform";
 import { pageFrameUrl, retryShortLink, shortLinkState, useShortLinks } from "../lib/shortLinks";
 import { frameErrorMessage, onFrameError, useFrameHosts } from "../lib/webFrames";
+import { HTML_SANDBOX, onYouTubeError, postToYouTube, URL_ALLOW, urlSandbox, useOnline, YOUTUBE_ALLOW } from "./frameParts";
 import { guardHtml } from "./htmlFrame";
 
 interface Props {
@@ -31,15 +34,6 @@ const BANNER_MS = 4_000;
 /** 이만큼 지나도 다 안 열리면 "오래 걸린다"고 알리고 다시 시도·브라우저로 열기를 보여 준다 */
 const SLOW_MS = 15_000;
 
-// 사용자 HTML은 앱 데이터에 접근하지 못하게 출처 없이(sandbox, allow-same-origin 금지) 실행한다 (SPEC R5)
-const HTML_SANDBOX = "allow-scripts allow-forms allow-popups allow-modals";
-// URL 페이지는 그 사이트 자신의 출처로 열어 localStorage 등이 동작하게 한다 (SPEC R6).
-// 로그인 창·내려받기·발표 화면 등이 막혀 멈추지 않게 몇 가지를 더 허용한다 (앱 화면을 바꾸는 top 이동은 계속 막음)
-const URL_SANDBOX = `${HTML_SANDBOX} allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-presentation allow-storage-access-by-user-activation`;
-const URL_ALLOW = "fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture";
-const YOUTUBE_ALLOW = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen";
-const YOUTUBE_ORIGINS = ["https://www.youtube-nocookie.com", "https://www.youtube.com"];
-
 /** 문서 안 링크가 레슨덱 앱 주소로 빠지지 않게 안내 스크립트를 넣은 HTML (htmlFrame.ts). 큰 파일을 매번 다시 잇지 않게 기억 */
 const guarded = new Map<string, string>();
 function guardedHtml(html: string | undefined): string {
@@ -51,20 +45,6 @@ function guardedHtml(html: string | undefined): string {
     guarded.set(html, out);
   }
   return out;
-}
-
-function urlSandbox(url: string): string {
-  try {
-    // 레슨덱과 같은 출처의 주소에 allow-same-origin을 주면 격리가 풀리므로 뺀다
-    return new URL(url).origin === window.location.origin ? HTML_SANDBOX : URL_SANDBOX;
-  } catch {
-    return HTML_SANDBOX;
-  }
-}
-
-/** 유튜브 플레이어에 명령 보내기 (IFrame API의 postMessage 규약, 스크립트 없이) */
-function postToYouTube(frame: HTMLIFrameElement | null | undefined, id: string, message: Record<string, unknown>) {
-  frame?.contentWindow?.postMessage(JSON.stringify({ ...message, id, channel: "widget" }), "*");
 }
 
 // HTML·URL·유튜브 페이지: 가상 화면(1280×720 등) 크기로 그리고 페이지 크기에 맞춰 통째로 축소·확대한다 (SPEC R8)
@@ -104,7 +84,7 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
   }, [reloads]);
 
   // 보이는 웹 페이지가 오래 안 열리면 알린다
-  const currentKey = current && current.kind !== "video" ? reloadKey(current.id) : null;
+  const currentKey = current && current.kind !== "video" && !(current.kind === "url" && directMedia(current.url)) ? reloadKey(current.id) : null;
   const currentLoad = currentKey ? loads[currentKey] : undefined;
   useEffect(() => {
     if (!currentKey || (currentLoad && currentLoad.state !== "waiting")) return;
@@ -153,24 +133,14 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
     wasOnline.current = online;
   }, [online, loads]);
 
-  // 유튜브 플레이어가 보내는 알림(오류 등)을 받는다
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (!YOUTUBE_ORIGINS.includes(e.origin) || typeof e.data !== "string") return;
-      let data: { event?: string; info?: unknown };
-      try {
-        data = JSON.parse(e.data);
-      } catch {
-        return;
-      }
-      if (data.event !== "onError") return;
-      for (const [id, frame] of frames.current) {
-        if (frame.contentWindow === e.source) setYtErrors((m) => ({ ...m, [id]: Number(data.info) }));
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
+  // 유튜브 플레이어가 보내는 알림(오류)을 받는다
+  useEffect(
+    () =>
+      onYouTubeError((source, code) => {
+        for (const [id, frame] of frames.current) if (frame.contentWindow === source) setYtErrors((m) => ({ ...m, [id]: code }));
+      }),
+    [],
+  );
 
   // 다른 페이지로 넘어가면 영상을 멈춘다 (숨겨 둔 채 소리만 나지 않도록)
   useEffect(() => {
@@ -178,7 +148,7 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
       if (page.id === currentId) continue;
       if (page.kind === "youtube") {
         postToYouTube(frames.current.get(page.id), page.id, { event: "command", func: "pauseVideo", args: [] });
-      } else if (page.kind === "video") {
+      } else {
         videos.current.get(page.id)?.pause();
       }
     }
@@ -198,16 +168,20 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
     <div className="web-stage">
       {pages.map((page) => {
         const visible = page.id === currentId;
-        if (page.kind === "video") {
-          const asset = mediaAsset(assets, page.asset);
+        // 영상·소리 파일의 인터넷 주소 (v0.82): iframe 대신 앱의 플레이어로
+        const direct = page.kind === "url" ? directMedia(page.url) : null;
+        if (page.kind === "video" || direct) {
+          const asset = page.kind === "video" ? mediaAsset(assets, page.asset) : undefined;
+          const src = page.kind === "url" ? page.url : asset?.url;
           return (
             <div key={page.id} className="web-frame video" style={{ display: visible ? "block" : "none" }}>
-              {asset ? (
+              {src ? (
                 <video
+                  key={reloadKey(page.id)}
                   ref={setVideo(page.id)}
                   className="video-page"
-                  src={asset.url}
-                  poster={asset.poster}
+                  src={src}
+                  poster={asset?.mime.startsWith("audio/") ? audioCardUrl(asset.name) : asset?.poster}
                   controls
                   playsInline
                   preload="metadata"
@@ -222,6 +196,8 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
             </div>
           );
         }
+        // 유튜브가 아닌 영상 사이트(v0.82): 멈추라고 말할 길이 없어, 다른 쪽으로 넘어가면 플레이어를 내린다
+        if (page.kind === "url" && !visible && playsSound(page.url)) return null;
         const screen = VIRTUAL_SCREEN[page.aspect];
         // 짧은 지도 공유 주소를 실제 주소로 못 바꾼 경우(브라우저, 실패): "그래도 보기" 전에는 막히는 iframe 대신 안내
         const link = page.kind === "url" ? shortLinkState(page.url) : null;
@@ -323,6 +299,24 @@ export function WebStage({ pages, currentId, assets, size, reloads, frameUrls = 
   );
 }
 
+/** 비메오·네이버TV 등: 띄우면 소리가 나는 플레이어 주소 */
+function playsSound(url: string): boolean {
+  const v = knownVideo(url);
+  return !!v && v.site !== "gdrive";
+}
+
+/** 소리 페이지의 카드 그림 (이름마다 한 번 그려 기억) */
+const cards = new Map<string, string>();
+function audioCardUrl(name: string): string {
+  let url = cards.get(name);
+  if (!url) {
+    url = drawVideoCard({ title: name, sub: "소리", audio: true }).toDataURL("image/png");
+    if (cards.size > 12) cards.clear();
+    cards.set(name, url);
+  }
+  return url;
+}
+
 type FrameLoad = { state: "loaded" } | { state: "waiting" } | { state: "slow" } | { state: "error"; message: string };
 
 const SHORT_LINK_NOTICE = isNativeApp
@@ -400,19 +394,4 @@ function FrameStatus({
       )}
     </div>
   );
-}
-
-function useOnline() {
-  const [online, setOnline] = useState(() => navigator.onLine);
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
-  return online;
 }

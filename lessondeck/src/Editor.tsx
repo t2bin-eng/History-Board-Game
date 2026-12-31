@@ -59,6 +59,8 @@ import {
   ChartSpline,
   DraftingCompass,
   Sigma,
+  Film,
+  Sticker as StickerIcon,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -94,14 +96,19 @@ import {
   removeSticker,
   reorderSticker,
   replaceSticker,
+  stickerAssetIds,
   stickerHeight,
   togglePopup,
   stickersOf,
   MIN_STICKER_W,
 } from "./doc/stickers";
 import { normalizeUrl } from "./doc/html";
-import { loadHtmlAsset, loadPdfAsset, pagesForAsset } from "./doc/load";
-import { IMAGE_ACCEPT, isVideoFile, prepareImage, prepareVideo, VIDEO_ACCEPT } from "./doc/media";
+import { insertFiles, insertSummary, type InsertHost } from "./doc/insertFiles";
+import { classifyFile } from "./doc/importKinds";
+import { AUDIO_ACCEPT, IMAGE_ACCEPT, isAudioFile, isVideoFile, prepareImage, prepareVideo, VIDEO_ACCEPT } from "./doc/media";
+import { addRecent, loadStickerPack, packAssetIn, packSvg, packWidth, parseRecent, pictureUrl } from "./doc/stickerPack";
+import { linkPoster } from "./doc/videoPoster";
+import type { VideoLink } from "./doc/videoLink";
 import { insertPages, movePage, movePageTo, pageAfterRemoval, removePage, stepVisible } from "./doc/pages";
 import {
   A4_PORTRAIT,
@@ -117,6 +124,7 @@ import {
   type BlankBackground,
   type BoxLink,
   type DocState,
+  type PackRef,
   type Page,
   type Sticker,
   type TextBox,
@@ -194,7 +202,7 @@ import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
 import { PdfExportDialog, type PdfChoice } from "./ui/DocDialogs";
 import { readSystemClipboard, systemClipStamp, type SystemClip } from "./lib/systemClipboard";
 import { exportProject, PROJECT_EXT } from "./store/projectFile";
-import { AddPageMenu, type LinkKind } from "./ui/AddPageMenu";
+import { AddPageMenu } from "./ui/AddPageMenu";
 import { onBackPress } from "./lib/nativeShell";
 import { openExternal } from "./lib/webFrames";
 import { DebugPanel } from "./ui/DebugPanel";
@@ -211,7 +219,11 @@ import { FORMULA_EM } from "./math/formula";
 import { setClassTools, useClassTools } from "./lib/classTools";
 import { ContextMenu, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
+import { ImportProgress, showImport } from "./ui/ImportProgress";
 import { ScanDialog } from "./ui/ScanDialog";
+import { readSetting, StickerPicker, STICKER_RECENT_KEY } from "./ui/StickerPicker";
+import { VideoDialog } from "./ui/VideoDialog";
+import { docFrameUrls } from "./lib/shortLinks";
 import { HandCalibration, type HandApply } from "./ui/HandCalibration";
 import { BOUNCE_LABELS, gammaWord, loadHandProfile, onHandProfile, palmText, saveHandProfile, SMALL_PX, TRIM_LABELS, type HandProfile } from "./ink/handProfile";
 import { clearLearn } from "./ink/handLearn";
@@ -245,7 +257,8 @@ type Popover =
   /** 빈 페이지 바탕 바꾸기 (v0.45) */
   | { kind: "template"; pageId: string; left: number; top: number }
   | null;
-type FileTarget = { kind: "pdf" | "html" | "image" | "video" | "sticker"; index: number; at?: { x: number; y: number } };
+/** 고른 파일을 어디에 (v0.82): 무엇이든·사진·동영상은 페이지로, 스티커 그림·동영상 스티커는 지금 페이지 위에 */
+type FileTarget = { kind: "any" | "image" | "video" | "sticker" | "videoPopup" | "videoBig"; index: number; at?: { x: number; y: number } };
 
 const NO_STROKES: Stroke[] = [];
 /** 페이지 구성 저장을 이만큼 모았다가 한 번에 쓴다 */
@@ -260,11 +273,13 @@ let clipboardSeq = 0;
 const nextSeq = () => ++clipboardSeq;
 
 const ACCEPT: Record<FileTarget["kind"], string> = {
-  pdf: "application/pdf,.pdf",
-  html: "text/html,.html,.htm",
+  // 안드로이드는 .hwp 같은 확장자를 몰라 회색으로 막으므로 모두 고를 수 있게 하고 고른 뒤에 가린다
+  any: "*/*",
   image: IMAGE_ACCEPT,
-  video: VIDEO_ACCEPT,
+  video: `${VIDEO_ACCEPT},${AUDIO_ACCEPT}`,
   sticker: IMAGE_ACCEPT,
+  videoPopup: `${VIDEO_ACCEPT},${AUDIO_ACCEPT}`,
+  videoBig: `${VIDEO_ACCEPT},${AUDIO_ACCEPT}`,
 };
 
 interface Props {
@@ -518,7 +533,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const lectureFs = useRef(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
-  const fileTarget = useRef<FileTarget>({ kind: "pdf", index: 0 });
+  const fileTarget = useRef<FileTarget>({ kind: "any", index: 0 });
   // 문서 스캔 (v0.70): 카메라 입력 · 앨범 입력 → 스캔 화면 → 그림 페이지
   const scanCamRef = useRef<HTMLInputElement>(null);
   const scanPickRef = useRef<HTMLInputElement>(null);
@@ -528,7 +543,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [reading, setReading] = useState(false);
   const readingRef = useRef(false);
   readingRef.current = reading;
-  const [fileAccept, setFileAccept] = useState(ACCEPT.pdf);
+  const [fileAccept, setFileAccept] = useState(ACCEPT.any);
 
   const pageIndex = Math.max(
     0,
@@ -857,65 +872,39 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (pages[0]) setCurrentId(pages[0].id);
   };
 
-  const insertPdf = async (file: File, index: number) => {
-    try {
-      const asset = await loadPdfAsset(await file.arrayBuffer(), file.name);
-      await storeAsset(doc.id, asset.id, file.type ? file : new Blob([file], { type: "application/pdf" }));
-      const added = pagesForAsset(asset);
-      addAssetAndPages(asset, index, added);
-      showToast(`${asset.name} ${added.length}쪽을 추가했습니다`);
-    } catch (err) {
-      console.error(err);
-      showToast("PDF를 열지 못했습니다");
-    }
-  };
-
   /** 웹 페이지를 넣었을 때 알림에 붙이는 모드 안내 */
   const webModeHint = () => (fingerWeb && webMode === "ink" ? "펜은 판서 · 손가락은 조작" : "조작 모드");
 
-  const insertHtml = async (file: File, index: number) => {
-    const asset = loadHtmlAsset(await file.arrayBuffer(), file.name);
-    await storeAsset(doc.id, asset.id, new Blob([asset.html], { type: "text/html;charset=utf-8" }));
-    addAssetAndPages(asset, index, [{ id: newPageId(), kind: "html", asset: asset.id, aspect: "16:9" }]);
-    showToast(asset.warnings.length ? `${asset.name}: ${asset.warnings[0]}` : `${asset.name} 페이지를 넣었습니다 (${webModeHint()})`);
-  };
-
-  /** 이미지·동영상 여러 개를 한 장씩 페이지로 */
-  const insertMedia = async (files: File[], index: number) => {
-    let at = index;
-    let firstId: string | null = null;
-    for (const file of files) {
-      const video = isVideoFile(file);
-      try {
-        if (!video && /hei[cf]|tiff?$/i.test(file.name)) showToast(`${file.name} 변환 중…`);
-        const prep = video ? await prepareVideo(file) : await prepareImage(file);
-        const id = newId(video ? "video" : "img");
-        await storeAsset(doc.id, id, prep.blob);
-        const asset: Asset = {
-          kind: video ? "video" : "image",
-          id,
-          name: prep.name,
-          mime: prep.mime,
-          width: prep.width,
-          height: prep.height,
-          duration: prep.duration,
-          poster: prep.poster,
-          url: URL.createObjectURL(prep.blob),
-        };
-        const page: Page = { id: newPageId(), kind: video ? "video" : "image", asset: id };
-        addAssetAndPages(asset, at, [page]);
-        firstId ??= page.id;
-        at++;
-      } catch (err) {
-        console.error(err);
-        showToast(`${file.name}: ${err instanceof Error ? err.message : "넣지 못했습니다"}`);
-      }
-    }
-    if (firstId) {
-      setCurrentId(firstId);
-      if (files.length > 1) showToast(`${at - index}개 페이지를 넣었습니다`);
-    }
-    return at - index;
+  /** 파일들을 종류에 맞게 페이지로 (v0.82). 넣은 쪽수 */
+  const addFiles = async (files: File[], index: number, quiet = false): Promise<number> => {
+    if (!files.length) return 0;
+    const stop = new AbortController();
+    let first: string | null = null;
+    const host: InsertHost = {
+      docId: docRef.current.id,
+      store: storeAsset,
+      add: (asset, at, pages, hidden) => {
+        setDoc((d) => ({
+          ...d,
+          assets: { ...d.assets, [asset.id]: asset },
+          pages: insertPages(d.pages, at, pages),
+          hidden: hidden.length ? [...d.hidden, ...hidden] : d.hidden,
+        }));
+        first ??= pages[0]?.id ?? null;
+      },
+      paste: async (clip, at) => {
+        const got = await insertClipPages(clip, at);
+        first ??= got.first;
+        return got.count;
+      },
+      progress: (p) => showImport(p, () => stop.abort()),
+      signal: stop.signal,
+    };
+    const r = await insertFiles(files, index, host);
+    if (first) setCurrentId(first);
+    const webOnly = r.pages === 1 && files.length === 1 && classifyFile(files[0]).kind === "html" && !r.notes.length;
+    if (!quiet || r.failed.length) showToast(webOnly ? `${files[0].name.replace(/\.html?$/i, "")} 페이지를 넣었습니다 (${webModeHint()})` : insertSummary(r));
+    return r.pages;
   };
 
   const pickFile = (kind: FileTarget["kind"], index: number, at?: { x: number; y: number }) => {
@@ -935,9 +924,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (file) setScan({ file, index: scanIndex.current });
   };
   const closeScan = useCallback(() => setScan(null), []);
+  /** 필기 스티커 창 · 동영상 넣기 창 (v0.82). at: 길게 누른 자리 */
+  const [stickerPicker, setStickerPicker] = useState<{ at?: { x: number; y: number } } | null>(null);
+  const closeStickerPicker = useCallback(() => setStickerPicker(null), []);
+  const [videoDialog, setVideoDialog] = useState<{ at?: { x: number; y: number }; index: number; page?: boolean } | null>(null);
+  const closeVideoDialog = useCallback(() => setVideoDialog(null), []);
   const insertScan = async (file: File, index: number) => {
     setScan(null);
-    if (await insertMedia([file], index)) showToast("스캔한 문서를 페이지로 넣었습니다");
+    if (await addFiles([file], index, true)) showToast("스캔한 문서를 페이지로 넣었습니다");
   };
 
   const onPickFiles = async (list: FileList | null) => {
@@ -945,9 +939,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (!files.length) return;
     const { kind, index, at } = fileTarget.current;
     if (kind === "sticker") await insertStickers(files, at);
-    else if (kind === "pdf") await insertPdf(files[0], index);
-    else if (kind === "html") await insertHtml(files[0], index);
-    else await insertMedia(files, index);
+    else if (kind === "videoPopup" || kind === "videoBig") await insertVideoStickers(files, kind === "videoPopup", at);
+    else await addFiles(files, index);
   };
 
   // ── 페이지 관리 ─────────────────────────────────────────
@@ -1080,7 +1073,23 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     else showToast(`${n}쪽을 복사했습니다. 붙일 곳(다른 문서도)의 + 메뉴나 길게 누르기 메뉴에서 붙여넣기`);
   };
 
-  /** 복사한 페이지를 index 자리에 붙인다. 다른 문서의 페이지면 원본도 이 문서에 넣는다 */
+  /** 페이지 묶음(복사한 것·레슨덱 파일)을 index 자리에. 다른 문서의 것이면 원본도 이 문서에 넣는다 */
+  const insertClipPages = async (pc: PageClip, index: number) => {
+    const d0 = docRef.current;
+    const other = pc.docId !== d0.id;
+    const imported = await importAssets(d0, pc.docId, pc.assets, other ? pdfPagesUsed(pc.pages) : {}, !aiMode);
+    const plan = planPaste(pc, d0.id, docRef.current.pages, imported.assetMap, imported.pdfIndexMap);
+    setDoc((d) => ({ ...d, assets: { ...d.assets, ...imported.added }, pages: insertPages(d.pages, index, plan.pages) }));
+    if (Object.keys(plan.ink).length) {
+      setInk((b) => ({
+        ...b,
+        ...Object.fromEntries(Object.entries(plan.ink).map(([id, strokes]) => [id, { past: [], present: strokes, future: [] }])),
+      }));
+    }
+    return { count: plan.pages.length, first: plan.pages[0]?.id ?? null, unlinked: plan.unlinked };
+  };
+
+  /** 복사한 페이지를 index 자리에 붙인다 */
   const pastePages = async (index: number) => {
     const c = getClip();
     if (c?.kind !== "pages") return;
@@ -1089,39 +1098,29 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       return;
     }
     const pc = c.clip;
-    const d0 = docRef.current;
-    const other = pc.docId !== d0.id;
-    if (other) showToast("페이지를 붙이는 중…");
+    if (pc.docId !== docRef.current.id) showToast("페이지를 붙이는 중…");
     try {
-      const imported = await importAssets(d0, pc.docId, pc.assets, other ? pdfPagesUsed(pc.pages) : {}, !aiMode);
-      const plan = planPaste(pc, d0.id, docRef.current.pages, imported.assetMap, imported.pdfIndexMap);
-      setDoc((d) => ({ ...d, assets: { ...d.assets, ...imported.added }, pages: insertPages(d.pages, index, plan.pages) }));
-      if (Object.keys(plan.ink).length) {
-        setInk((b) => ({
-          ...b,
-          ...Object.fromEntries(Object.entries(plan.ink).map(([id, strokes]) => [id, { past: [], present: strokes, future: [] }])),
-        }));
-      }
-      if (plan.pages[0]) setCurrentId(plan.pages[0].id);
-      showToast(`${plan.pages.length}쪽을 붙였습니다${plan.unlinked ? " (다른 문서로 가던 링크는 글자만 남김)" : ""}`);
+      const got = await insertClipPages(pc, index);
+      if (got.first) setCurrentId(got.first);
+      showToast(`${got.count}쪽을 붙였습니다${got.unlinked ? " (다른 문서로 가던 링크는 글자만 남김)" : ""}`);
     } catch (err) {
       console.error(err);
       showToast("페이지를 붙이지 못했습니다");
     }
   };
 
-  /** 링크로 페이지 추가. 유튜브 링크는 웹 주소 칸에 붙여넣어도 동영상 페이지로 만든다. 실패하면 안내 문구 */
-  const addLink = (index: number, text: string, kind: LinkKind): string | null => {
+  /** 링크로 페이지 추가. 유튜브 링크는 동영상 페이지로, 나머지는 웹 페이지로 (영상 사이트는 띄울 때 재생기 주소로 바꾼다). 실패하면 안내 문구 */
+  const addLink = (index: number, text: string, vertical = false): string | null => {
+    const aspect = vertical ? "A4" : "16:9";
     const yt = parseYouTube(text);
     if (yt) {
-      addAssetAndPages(null, index, [{ id: newPageId(), kind: "youtube", ...yt, aspect: "16:9" }]);
+      addAssetAndPages(null, index, [{ id: newPageId(), kind: "youtube", ...yt, aspect }]);
       showToast(fingerWeb && webMode === "ink" ? "유튜브 동영상을 넣었습니다. 손가락으로 재생하세요." : "유튜브 동영상을 넣었습니다. 조작 모드에서 재생하세요.");
       return null;
     }
-    if (kind === "youtube") return "유튜브 영상 링크를 확인해 주세요";
     const url = normalizeUrl(text);
     if (!url) return "주소를 확인해 주세요";
-    addAssetAndPages(null, index, [{ id: newPageId(), kind: "url", url, aspect: "16:9" }]);
+    addAssetAndPages(null, index, [{ id: newPageId(), kind: "url", url, aspect }]);
     showToast("웹 페이지를 넣었습니다. 인터넷이 연결되어 있어야 보입니다.");
     return null;
   };
@@ -1982,7 +1981,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     // 팝업을 끄면 그 아이콘에 이은 화살표도 지운다 (v0.52 — 원래 크기 스티커에는 화살표가 붙지 않는다)
     const dropped = next.popup ? [] : (page.arrows ?? []).filter((a) => a.from === id || a.to === id);
     editSticker(id, (pages, pageId) => replaceSticker(pages, pageId, next).map((p) => (p.id === pageId && dropped.length ? dropArrowsOf(p, id) : p)));
-    if (next.popup) showToast("팝업 그림: 작은 아이콘을 누르면 크게 보입니다 (모서리로 아이콘 크기)");
+    if (next.popup) showToast(s.video ? "팝업 아이콘: 누르면 크게 재생합니다 (모서리로 아이콘 크기)" : "팝업 그림: 작은 아이콘을 누르면 크게 보입니다 (모서리로 아이콘 크기)");
     else if (!dropped.length) showToast("팝업을 껐습니다 (원래 크기)");
     else
       showToast(`팝업을 껐습니다 (원래 크기) · 이 그림의 화살표 ${dropped.length}개도 지웠습니다`, {
@@ -2018,8 +2017,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     let last: string | null = null;
     let i = 0;
     for (const file of files) {
-      if (isVideoFile(file)) {
-        showToast(`${file.name}: 그림 파일만 스티커로 붙일 수 있습니다`);
+      if (isVideoFile(file) || isAudioFile(file)) {
+        await insertVideoStickers([file], true, at);
         continue;
       }
       try {
@@ -2049,6 +2048,133 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (last) {
       selectSticker(last);
       showToast("스티커를 붙였습니다. 끌어서 옮기고, 모서리로 크기, 위 손잡이로 돌리기");
+    }
+  };
+
+  /** 동영상·소리를 지금 페이지 위에 (v0.82): 장면 그림 스티커 + 재생할 원본. popup: 작은 아이콘으로 */
+  const placeVideo = (scene: { id: string; blob: Blob; name: string; width: number; height: number }, video: NonNullable<Sticker["video"]>, extra: Asset | null, popup: boolean, at?: { x: number; y: number }, index = 0) => {
+    const page = docRef.current.pages.find((p) => p.id === currentIdRef.current);
+    if (!page) return;
+    const aspect = pageAspect(page, docRef.current.assets);
+    const asset: Asset = { kind: "image", id: scene.id, name: scene.name, mime: scene.blob.type, width: scene.width, height: scene.height, url: URL.createObjectURL(scene.blob) };
+    let sticker: Sticker = { ...newSticker(scene.id, scene.width, scene.height, aspect, at, index), video };
+    if (popup) sticker = togglePopup(sticker, true, scene.width, scene.height, aspect);
+    setDoc((d) => ({ ...d, assets: { ...d.assets, [scene.id]: asset, ...(extra ? { [extra.id]: extra } : {}) }, pages: addStickers(d.pages, page.id, [sticker]) }));
+    setTextMode(false);
+    selectSticker(sticker.id);
+    showToast(popup ? "팝업 아이콘을 넣었습니다. 누르면 재생, 끌면 옮기기" : "동영상을 넣었습니다. 누르면 크게 재생, 끌면 옮기기");
+  };
+
+  const insertVideoStickers = async (files: File[], popup: boolean, at?: { x: number; y: number }) => {
+    let i = 0;
+    for (const file of files) {
+      try {
+        if (!isVideoFile(file) && !isAudioFile(file)) throw new Error("동영상·소리 파일이 아닙니다");
+        showToast(`${file.name} 여는 중…`);
+        const prep = await prepareVideo(file, true);
+        if (!prep.still) throw new Error("장면 그림을 만들지 못했습니다");
+        const [videoId, sceneId] = [newId("video"), newId("img")];
+        const docId = docRef.current.id;
+        await storeAsset(docId, videoId, prep.blob);
+        await storeAsset(docId, sceneId, prep.still);
+        const video: Asset = {
+          kind: "video",
+          id: videoId,
+          name: prep.name,
+          mime: prep.mime,
+          width: prep.width,
+          height: prep.height,
+          duration: prep.duration,
+          poster: prep.poster,
+          url: URL.createObjectURL(prep.blob),
+        };
+        placeVideo({ id: sceneId, blob: prep.still, name: prep.name, width: prep.width, height: prep.height }, { asset: videoId }, video, popup, at, i++);
+      } catch (err) {
+        console.error(err);
+        showToast(`${file.name}: ${err instanceof Error ? err.message : "넣지 못했습니다"}`);
+      }
+    }
+  };
+
+  /** 인터넷 영상 (v0.82): 미리 보기 그림을 받아 스티커로. 원본 주소만 적어 둔다 */
+  const insertVideoLink = async (link: VideoLink, popup: boolean, at?: { x: number; y: number }) => {
+    try {
+      showToast("영상 정보를 가져오는 중…");
+      const poster = await linkPoster(link);
+      const id = newId("img");
+      await storeAsset(docRef.current.id, id, poster.blob);
+      placeVideo({ id, blob: poster.blob, name: poster.title, width: poster.width, height: poster.height }, { url: link.url }, null, popup, at);
+    } catch (err) {
+      console.error(err);
+      showToast("영상 링크를 넣지 못했습니다");
+    }
+  };
+
+  /** 필기 스티커 (v0.82): 고른 도안·색의 그림을 스티커로. 같은 것이 이미 문서에 있으면 그 원본을 함께 쓴다 */
+  const packAsset = async (ref: PackRef): Promise<Asset & { kind: "image" }> => {
+    const d = docRef.current;
+    const have = packAssetIn(d.pages, ref, (id) => !!mediaAsset(d.assets, id));
+    if (have) return mediaAsset(d.assets, have) as Asset & { kind: "image" };
+    const pack = await loadStickerPack();
+    const design = pack.designs.find((x) => x.id === ref.id);
+    const picture = pack.pictures.find((x) => x.id === ref.id);
+    let blob: Blob;
+    let [width, height] = [0, 0];
+    if (design) {
+      const color = pack.colors.find((c) => c.id === ref.color) ?? pack.colors[0];
+      blob = new Blob([packSvg(design, color)], { type: "image/svg+xml" });
+      [width, height] = [design.w, design.h];
+    } else {
+      const url = picture && pictureUrl(picture.id);
+      if (!url) throw new Error("없는 스티커입니다");
+      blob = await fetch(url).then((r) => r.blob());
+      const bmp = await createImageBitmap(blob);
+      [width, height] = [bmp.width, bmp.height];
+      bmp.close();
+    }
+    const id = newId("img");
+    await storeAsset(d.id, id, blob);
+    return { kind: "image", id, name: design?.name ?? picture!.name, mime: blob.type, width, height, url: URL.createObjectURL(blob) };
+  };
+
+  const insertPackSticker = async (ref: PackRef, at?: { x: number; y: number }) => {
+    setStickerPicker(null);
+    const pageId = currentIdRef.current;
+    try {
+      const asset = await packAsset(ref);
+      const page = docRef.current.pages.find((p) => p.id === pageId);
+      if (!page) return;
+      const aspect = pageAspect(page, docRef.current.assets);
+      const n = (page.stickers ?? []).filter((x) => x.pack).length;
+      const sticker: Sticker = { ...newSticker(asset.id, asset.width, asset.height, aspect, at, at ? 0 : n % 6, packWidth(ref.id, asset.width, asset.height, aspect)), pack: ref };
+      setDoc((d) => ({ ...d, assets: { ...d.assets, [asset.id]: asset }, pages: addStickers(d.pages, pageId, [sticker]) }));
+      try {
+        localStorage.setItem(STICKER_RECENT_KEY, JSON.stringify(addRecent(parseRecent(readSetting(STICKER_RECENT_KEY)), ref)));
+      } catch {
+        // 최근 목록을 적지 못해도 스티커는 붙는다
+      }
+      setTextMode(false);
+      selectSticker(sticker.id);
+      showToast("스티커를 붙였습니다. 모서리를 끌어 크기, 위 손잡이로 돌리기, 붓 단추에서 색 바꾸기");
+    } catch (err) {
+      console.error(err);
+      showToast("스티커를 붙이지 못했습니다");
+    }
+  };
+
+  /** 붙인 필기 스티커의 색 바꾸기 (자리·크기는 그대로) */
+  const recolorSticker = async (id: string, color: string) => {
+    const found = findSticker(id);
+    if (!found?.sticker.pack?.color || found.sticker.pack.color === color) return;
+    const ref = { id: found.sticker.pack.id, color };
+    try {
+      const asset = await packAsset(ref);
+      const s = findSticker(id)?.sticker;
+      if (!s) return;
+      setDoc((d) => ({ ...d, assets: { ...d.assets, [asset.id]: asset }, pages: replaceSticker(d.pages, found.page.id, { ...s, asset: asset.id, pack: ref }) }));
+    } catch (err) {
+      console.error(err);
+      showToast("색을 바꾸지 못했습니다");
     }
   };
 
@@ -2175,7 +2301,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     return {
       docId: d.id,
       stickers: [sticker],
-      assets: await collectAssets(d.id, [sticker.asset], d.assets),
+      assets: await collectAssets(d.id, stickerAssetIds(sticker), d.assets),
       heights: [asset ? stickerHeight(sticker, asset.width, asset.height, aspect) : sticker.w * aspect],
     };
   };
@@ -2316,7 +2442,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const newPageFromText = (index: number, text: string) => {
     const trimmed = text.trim().slice(0, NEW_PAGE_TEXT_MAX);
     if (!/\s/.test(trimmed) && (parseYouTube(trimmed) || normalizeUrl(trimmed))) {
-      addLink(index, trimmed, "url");
+      addLink(index, trimmed);
       return;
     }
     const page = { ...blankPage(index), boxes: [{ ...textToBox(trimmed, textColor, { x: 0.06, y: 0.05 }, boxBg), ...newBoxFormat(boxFormat) }] };
@@ -2356,7 +2482,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       return;
     }
     const sys = await readSystemClipboard();
-    if (sys.kind === "image") await insertMedia([sys.file], index);
+    if (sys.kind === "image") await addFiles([sys.file], index);
     else if (sys.kind === "text" && !ownBoxText(sys.text)) newPageFromText(index, sys.text);
     else if (app) await pasteClipAsPages(app, index);
     else nothingToPaste(sys);
@@ -2365,6 +2491,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 메뉴 이름: 무엇을 붙일지 (기기 클립보드는 읽기 전에는 모르므로 "복사한 그림·링크·글") */
   /** 메뉴 이름은 짧게 (무엇을 붙일지는 붙이고 나서 보인다). 페이지 안에서 복사한 페이지는 지금 페이지 뒤에 */
   // ── 크게 본 그림 위 판서 (v0.64, SPEC 5장 stickers "크게 본 그림 위 판서"): 펜 바의 지금 펜·지우개 그대로, 굵기는 페이지에서 보이던 만큼 ──
+  /** 고른 동영상을 톡 눌러 열기 (v0.82) */
+  const [popupReq, setPopupReq] = useState<{ id: string } | null>(null);
+  const popupFrames = useMemo(() => docFrameUrls(doc.pages), [doc.pages]);
   const popupInkTool = tool !== "lasso" && tool !== "scissors" && !reading;
   const popupInk: PopupInk = {
     pen: popupInkTool,
@@ -2593,7 +2722,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       // 잠긴 그림 (v0.57): 풀기·화살표(팝업)·복사만
       if (found.sticker.locked) {
         return {
-          title: found.sticker.popup ? "팝업 그림 (잠김)" : "스티커 (잠김)",
+          title: found.sticker.popup ? (found.sticker.video ? "팝업 동영상 (잠김)" : "팝업 그림 (잠김)") : found.sticker.video ? "동영상 (잠김)" : "스티커 (잠김)",
           quick: [
             { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
             { label: "복제", icon: <CopyPlus size={18} />, onSelect: () => void duplicateSticker(id) },
@@ -2615,7 +2744,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         };
       }
       return {
-        title: "스티커",
+        title: found.sticker.video ? "동영상" : "스티커",
         quick: [
           { label: "복사", icon: <Copy size={18} />, hint: "Ctrl+C", onSelect: () => void copySticker(id) },
           { label: "잘라내기", icon: <Scissors size={18} />, hint: "Ctrl+X", onSelect: () => void copySticker(id, true) },
@@ -2627,7 +2756,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             found.sticker.math && { label: found.sticker.math.kind === "graph" ? "그래프 고치기" : "수식 고치기", icon: <Pencil size={18} />, onSelect: () => editMath(id) },
             { label: "크기·위치", icon: <Move size={18} />, onSelect: () => selectSticker(id) },
             {
-              label: findSticker(id)?.sticker.popup ? "팝업 끄기" : "팝업 (누르면 크게)",
+              label: found.sticker.video ? (found.sticker.popup ? "큰 그림으로" : "작은 아이콘으로") : found.sticker.popup ? "팝업 끄기" : "팝업 (누르면 크게)",
               icon: <Maximize2 size={18} />,
               onSelect: () => toggleStickerPopup(id),
             },
@@ -2735,6 +2864,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     },
                   },
                   { label: "이미지", icon: <ImagePlus size={18} />, onSelect: () => pickFile("sticker", pageIndex, at) },
+                  { label: "스티커", icon: <StickerIcon size={18} />, onSelect: () => setStickerPicker({ at: at ?? undefined }) },
+                  !aiMode && { label: "동영상", icon: <Film size={18} />, onSelect: () => setVideoDialog({ at: at ?? undefined, index: pageIndex + 1 }) },
                   { label: "도형", icon: <Shapes size={18} />, onSelect: () => setPopover({ kind: "shapes", ...pickerAt(menu.x, menu.y) }) },
                   { label: "수식", icon: <Sigma size={18} />, onSelect: () => setMathDialog({ kind: "formula", at: at ?? undefined }) },
                   { label: "함수 그래프", short: "그래프", icon: <ChartSpline size={18} />, onSelect: () => setMathDialog({ kind: "graph", at: at ?? undefined }) },
@@ -3481,6 +3612,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   onMoveIcon={(id, x, y) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { x, y }))}
                   connectFrom={current ? connectFrom : null}
                   ink={current ? popupInk : undefined}
+                  frameUrls={popupFrames}
+                  openReq={current ? popupReq : null}
                 />
                 {!aiMode && (
                   <InstrumentLayer
@@ -3520,6 +3653,15 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                       onOrder={(to) => editSticker(id, (pages, pageId) => reorderSticker(pages, pageId, id, to))}
                       onPopup={() => toggleStickerPopup(id)}
                       onEditMath={sticker.math ? () => editMath(id) : undefined}
+                      onPlay={
+                        sticker.video
+                          ? () => {
+                              deselectSticker();
+                              setPopupReq({ id });
+                            }
+                          : undefined
+                      }
+                      onRecolor={sticker.pack?.color ? (color) => void recolorSticker(id, color) : undefined}
                       onLock={() => setStickerLocked(id, true)}
                       onArrow={() => {
                         startConnect(id);
@@ -3942,6 +4084,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <IconButton label="이미지 스티커" disabled={!currentPage} onClick={() => pickFile("sticker", pageIndex)}>
           <Icon name="image-add" />
         </IconButton>
+        <IconButton label="스티커 (필기 꾸미기)" active={!!stickerPicker} disabled={!currentPage} onClick={() => setStickerPicker({})}>
+          <StickerIcon size={22} />
+        </IconButton>
+        {!aiMode && (
+          <IconButton label="동영상 넣기 (파일·링크)" active={!!videoDialog} disabled={!currentPage} onClick={() => setVideoDialog({ index: pageIndex + 1 })}>
+            <Film size={22} />
+          </IconButton>
+        )}
         <IconButton
           label={shapeTool ? `도형 모드 (${SHAPE_NAMES[shapeTool]})` : shapeOnLift ? "도형 (도형 보정: 뗄 때마다)" : "도형"}
           // 도형 보정 "뗄 때마다"가 켜져 있으면 켜진 색 (v0.68 — 글씨도 바뀔 수 있으니 눈에 보이게)
@@ -4029,13 +4179,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           if (e.dataTransfer.types.includes("Files")) e.preventDefault();
         }}
         onDrop={(e) => {
-          // PC: 그림 파일을 페이지에 끌어 놓으면 놓은 자리에 스티커로
-          const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/") || /\.(hei[cf]|tiff?)$/i.test(f.name));
+          // PC: 그림 파일을 페이지에 끌어 놓으면 놓은 자리에 스티커로, 동영상·소리는 팝업 아이콘으로, 그 밖의 파일은 지금 페이지 뒤에 새 페이지로 (v0.82)
+          const files = Array.from(e.dataTransfer.files);
           if (!files.length || !currentPage) return;
           e.preventDefault();
+          const over = (f: File) => ["image", "video"].includes(classifyFile(f).kind ?? "");
           const r = document.querySelector(".page.current")?.getBoundingClientRect();
           const inside = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-          void insertStickers(files, inside ? { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } : undefined);
+          const onPage = files.filter(over);
+          const asPages = files.filter((f) => !over(f));
+          void (async () => {
+            if (onPage.length) await insertStickers(onPage, inside ? { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height } : undefined);
+            if (asPages.length && !aiMode) await addFiles(asPages, pageIndex + 1);
+          })();
         }}
       >
         {pagePanelOpen && !lecture && !aiMode && doc.pages.length > 0 && (
@@ -4399,6 +4555,34 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           onClose={closeScan}
         />
       )}
+      {stickerPicker && (
+        <StickerPicker
+          onPick={(ref) => void insertPackSticker(ref, stickerPicker.at)}
+          onOwnImage={() => {
+            setStickerPicker(null);
+            pickFile("sticker", pageIndex, stickerPicker.at);
+          }}
+          onClose={closeStickerPicker}
+        />
+      )}
+      {videoDialog && (
+        <VideoDialog
+          start={videoDialog.page ? "page" : undefined}
+          onFile={(place) => {
+            setVideoDialog(null);
+            pickFile(place === "page" ? "video" : place === "big" ? "videoBig" : "videoPopup", videoDialog.index, videoDialog.at);
+          }}
+          onLink={(link, place) => {
+            setVideoDialog(null);
+            if (place === "page") {
+              addLink(videoDialog.index, link.url, link.vertical);
+              if (!link.youtube) showToast(link.audio ? "소리를 새 페이지로 넣었습니다. 인터넷이 연결되어 있어야 재생됩니다." : "영상을 새 페이지로 넣었습니다. 인터넷이 연결되어 있어야 재생됩니다.");
+            } else void insertVideoLink(link, place === "popup", videoDialog.at);
+          }}
+          onClose={closeVideoDialog}
+        />
+      )}
+      <ImportProgress />
       {addMenu && (
         <AddPageMenu
           left={addMenu.left}
@@ -4412,8 +4596,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             else pickFile(kind, addMenu.index);
             setAddMenu(null);
           }}
-          onLink={(text, kind) => {
-            const error = addLink(addMenu.index, text, kind);
+          onVideo={() => {
+            setVideoDialog({ index: addMenu.index, page: true });
+            setAddMenu(null);
+          }}
+          onLink={(text) => {
+            const error = addLink(addMenu.index, text);
             if (!error) setAddMenu(null);
             return error;
           }}

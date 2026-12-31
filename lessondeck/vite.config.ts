@@ -51,7 +51,14 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // 글상자 글꼴(v0.25)은 글자 묶음 파일이 많아(약 10MB) 미리 받지 않고, 한 번 쓴 묶음을 남겨 둔다.
         // (안드로이드 앱은 앱 파일 안에 모두 들어 있다)
+        // 한글 문서를 읽는 부품(rhwp, 12MB)도 한글 파일을 처음 넣을 때 받아 남겨 둔다 (안드로이드 앱에는 들어 있다)
+        globIgnores: ["**/rhwp_bg-*.wasm"],
         runtimeCaching: [
+          {
+            urlPattern: /rhwp_bg-[^/]*\.wasm$/,
+            handler: "CacheFirst",
+            options: { cacheName: "lessondeck-hwp", expiration: { maxEntries: 2 } },
+          },
           {
             urlPattern: /\.woff2$/,
             handler: "CacheFirst",
@@ -66,6 +73,10 @@ export default defineConfig({
     // pdf.js 본체와 HEIC 변환기(HEIC 사진을 넣을 때만 불러옴)가 커서 기본 경고 기준을 넘는다.
     // 오프라인 앱이라 한 번 캐시되면 다시 받지 않는다.
     chunkSizeWarningLimit: 3500,
+  },
+  // 개발 서버: 서로 jszip을 함께 쓰는 문서 읽기 부품을 한꺼번에 준비한다 (따로 준비하면 이름이 어긋난다)
+  optimizeDeps: {
+    include: ["jszip", "docx-preview", "@aiden0z/pptx-renderer", "marked", "pdf-lib"],
   },
   test: {
     environment: "node",

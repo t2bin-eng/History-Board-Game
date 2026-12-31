@@ -1,6 +1,6 @@
 {
   "name": "lessondeck",
-  "version": "0.81.0",
+  "version": "0.82.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "android:sync": "npm run build && cap sync android"
   },
   "dependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
     "@capacitor/android": "^8.5.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
@@ -23,10 +24,13 @@
     "@fontsource/jua": "^5.3.0",
     "@fontsource/nanum-myeongjo": "^5.3.0",
     "@fontsource/yeon-sung": "^5.3.0",
+    "@rhwp/core": "^0.8.7",
+    "docx-preview": "^0.4.1",
     "heic-to": "^1.6.6",
     "idb": "^8.0.4",
     "jszip": "^3.10.2",
     "lucide-react": "^1.61.0",
+    "marked": "^18.4.5",
     "mathjax-full": "^3.2.2",
     "mathlive": "^0.112.1",
     "pdf-lib": "^1.17.1",

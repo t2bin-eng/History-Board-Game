@@ -43,8 +43,11 @@ import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
 import type { DocRecord, SyncRecord } from "../store/db";
 import { getDoc, listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
-import { createBlankDoc, createDocFromPdf, createDocFromPdfs, createSampleDoc, duplicateDoc, mergeDocs } from "../store/create";
+import { createBlankDoc, createDocFromFiles, createSampleDoc, duplicateDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
+import { classifyFile } from "../doc/importKinds";
+import type { ImportProgress as ImportProgressState } from "../doc/insertFiles";
+import { ImportProgress, showImport } from "./ImportProgress";
 import { HomeSettingsDialog, ImportDialog, MergeDialog, PdfExportDialog, TagDialog, type ImportChoice } from "./DocDialogs";
 import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
 import { lastPageLabel, loadOpened, RECENT_COUNT, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
@@ -320,42 +323,50 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   };
 
   /**
-   * PDF 불러오기 (v0.63): 고른 파일들을 따로 문서 여러 개로, 또는 하나로 합쳐 넣을 폴더에. 하나면 그 문서를 열고,
-   * 여러 개면 넣은 폴더를 보여 준다
+   * 파일 불러오기 (v0.63 PDF, v0.82 한글·PPT·워드·엑셀·HTML·그림 등): 고른 파일들을 따로 문서 여러 개로, 또는 하나로 합쳐
+   * 넣을 폴더에. 하나면 그 문서를 열고, 여러 개면 넣은 폴더를 보여 준다
    */
-  const importPdfs = (files: File[], c: ImportChoice) => {
+  const importFiles = (files: File[], c: ImportChoice) => {
     setDialog(null);
     const byKey = new Map(files.map((f, i) => [String(i), f]));
     const ordered = c.order.map((k) => byKey.get(k)).filter((f): f is File => !!f);
+    const stop = new AbortController();
+    const job = (i: number, n: number) => ({
+      signal: stop.signal,
+      progress: (p: ImportProgressState | null) => p && showImport(n > 1 ? { ...p, file: i + 1, files: n } : p, () => stop.abort()),
+    });
     void (async () => {
       try {
-        if (c.merge && ordered.length > 1) {
-          setBusy(`PDF ${ordered.length}개 합치기`);
-          const id = await createDocFromPdfs(
-            ordered.map((f) => ({ file: f, name: f.name })),
-            c.title,
-          );
-          if (c.target) await placeDoc(id, c.target);
-          onOpen(id);
-          return;
-        }
         const ids: string[] = [];
-        for (const [i, f] of ordered.entries()) {
-          setBusy(ordered.length > 1 ? `PDF 불러오기 ${i + 1}/${ordered.length}` : "PDF 열기");
-          const id = await createDocFromPdf(f, f.name);
+        const failed: { name: string; why: string }[] = [];
+        const notes: string[] = [];
+        let canceled = false;
+        const groups = c.merge && ordered.length > 1 ? [ordered] : ordered.map((f) => [f]);
+        for (const [i, group] of groups.entries()) {
+          if (stop.signal.aborted) break;
+          let id: string | null;
+          if (group.length === 1 && classifyFile(group[0]).kind === "project") id = await importProject(group[0]);
+          else {
+            const got = await createDocFromFiles(group, groups.length === 1 && ordered.length > 1 ? c.title : null, job(i, groups.length));
+            id = got.id;
+            failed.push(...got.result.failed);
+            notes.push(...got.result.notes);
+            canceled ||= got.result.canceled;
+          }
+          if (!id) continue;
           if (c.target) await placeDoc(id, c.target);
           ids.push(id);
         }
+        const why = failed.length ? `${failed.length > 1 ? `${failed.length}개는 ` : ""}못 불러옴 — ${failed[0].name}: ${failed[0].why}` : "";
         if (ids.length === 1) onOpen(ids[0]);
-        else {
-          go(c.target);
-          showToast(`PDF ${ids.length}개를 ‘${folderName(c.target)}’에 불러왔습니다`);
-        }
+        else if (ids.length) go(c.target);
+        const parts = [canceled ? "취소했습니다" : "", ids.length > 1 ? `문서 ${ids.length}개를 ‘${folderName(c.target)}’에 불러왔습니다` : "", why, ...notes].filter(Boolean);
+        if (parts.length) showToast(parts.join(" · "));
       } catch (err) {
         console.error(err);
-        showToast(err instanceof Error ? err.message : "PDF를 불러오지 못했습니다");
+        showToast(err instanceof Error ? err.message : "파일을 불러오지 못했습니다");
       } finally {
-        setBusy(null);
+        showImport(null);
       }
     })();
   };
@@ -363,7 +374,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const docById = useMemo(() => new Map((docs ?? []).map((d) => [d.id, d])), [docs]);
   /** 새 문서 메뉴 (3D 회전 · 카드 모두 같은 항목) */
   const newDocItems: CarouselItem[] = [
-    { id: "pdf", art: art("home-actions/pdf-new", theme), title: "PDF로 새 수업", desc: "수업 자료 PDF 열기", onSelect: () => pdfRef.current?.click() },
+    { id: "pdf", art: art("home-actions/pdf-new", theme), title: "파일로 새 수업", desc: "PDF·한글·PPT·워드 등", onSelect: () => pdfRef.current?.click() },
     { id: "blank", art: art("home-actions/note-blank", theme), title: "빈 노트", desc: "백지 한 장에서 시작", onSelect: () => void run("빈 노트", () => createBlankDoc()) },
     // 템플릿으로 새 노트 (v0.60): 줄 · 모눈 · 점 · 코넬
     ...TEMPLATES.filter((t) => t.id !== "plain").map(
@@ -1165,7 +1176,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           hereId={folderId}
           hereName={folderName(folderId)}
           onClose={() => setDialog(null)}
-          onImport={(c) => importPdfs(dialog.files, c)}
+          onImport={(c) => importFiles(dialog.files, c)}
         />
       )}
       {dialog?.type === "purge" && (
@@ -1247,6 +1258,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           );
         })()}
 
+      <ImportProgress />
       {busy && (
         <div className="busy-overlay" role="status">
           <span className="spinner" aria-hidden="true" /> {busy} 중…
@@ -1256,11 +1268,12 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
       <input
         ref={pdfRef}
         type="file"
-        accept="application/pdf,.pdf"
+        // 안드로이드는 .hwp 같은 확장자를 몰라 막으므로 모두 고를 수 있게 (v0.82, 못 여는 파일은 까닭을 알린다)
+        accept="*/*"
         multiple
         hidden
         onChange={(e) => {
-          // 여러 개 고르기 (v0.63): 드라이브·기기에서 고른 PDF → 불러오기 창 (따로·합치기, 넣을 곳)
+          // 여러 개 고르기 (v0.63): 드라이브·기기에서 고른 파일 → 불러오기 창 (따로·합치기, 넣을 곳)
           const files = [...(e.target.files ?? [])];
           e.target.value = "";
           if (files.length) setDialog({ type: "import", files });

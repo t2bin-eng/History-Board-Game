@@ -206,7 +206,20 @@ export interface Sticker {
   ink?: Stroke[];
   /** 수식·함수 그래프 (v0.80): 그림을 만든 내용 — 있으면 "고치기"로 다시 연다 */
   math?: MathSpec;
+  /** 동영상 스티커 (v0.82): asset은 장면 그림, 누르면 이것을 크게 재생한다 (popup이 없어도 눌린다) */
+  video?: StickerVideo;
+  /** 필기 스티커 묶음에서 고른 것 (v0.82): 어느 도안의 무슨 색인지 — 색을 다시 고를 수 있게 */
+  pack?: PackRef;
 }
+
+/** 필기 스티커의 도안과 색 (수채화는 색 없음) */
+export interface PackRef {
+  id: string;
+  color?: string;
+}
+
+/** 동영상 스티커가 재생할 것 (v0.82): 이 문서의 video 원본(동영상·소리 파일) 또는 인터넷 영상의 원래 주소 */
+export type StickerVideo = { asset: string } | { url: string };
 
 /** 수식·함수 그래프 (v0.80, SPEC 5장 stickers "수식·함수 그래프") */
 export type MathSpec = MathSpecFormula | ({ kind: "graph" } & GraphSpec);

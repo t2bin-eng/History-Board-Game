@@ -39,6 +39,7 @@ import {
   snapAngle,
   STICKER_BORDER_WIDTHS,
 } from "../doc/stickers";
+import { loadStickerPack, type PackColor } from "../doc/stickerPack";
 import { RICH_COLORS } from "../doc/swatches";
 import type { MediaAsset, Sticker, StickerShape } from "../doc/types";
 import { ColorGrid } from "../ui/ColorGrid";
@@ -75,6 +76,10 @@ interface Props {
   onArrow?: () => void;
   /** 수식·그래프 고치기 (v0.80) */
   onEditMath?: () => void;
+  /** 고른 동영상을 톡 누르면 재생 (v0.82) */
+  onPlay?: () => void;
+  /** 필기 스티커의 색 바꾸기 (v0.82) */
+  onRecolor?: (color: string) => void;
   /** 잠그기 (v0.57): 옮기기·크기·꾸미기·지우기를 하지 않게 (길게 눌러 풀기) */
   onLock?: () => void;
 }
@@ -140,6 +145,8 @@ export function StickerEditor(props: Props) {
     }
   };
 
+  /** 끌지 않고 뗀 누름. 여는 것은 뒤따르는 클릭에서 (손을 뗄 때 열면 클릭이 새 배경에 떨어진다) */
+  const tapped = useRef(false);
   const onRootDown = (e: ReactPointerEvent) => {
     if (e.button > 0) return;
     begin(e, {
@@ -199,6 +206,7 @@ export function StickerEditor(props: Props) {
       return;
     }
     if (g.kind === "crop") return;
+    tapped.current = g.kind === "move" && !g.moved && !cancelled;
     if (draft && !cancelled)
       props.onChange(
         framePatch(sticker, {
@@ -295,6 +303,10 @@ export function StickerEditor(props: Props) {
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
+      onClick={() => {
+        if (tapped.current) props.onPlay?.();
+        tapped.current = false;
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {!cropping && (
@@ -441,19 +453,27 @@ export function StickerEditor(props: Props) {
               </ToolButton>
             )}
             <ToolButton
-              label={sticker.popup ? "팝업 끄기 (원래 크기로)" : "팝업: 작은 아이콘, 누르면 크게"}
+              label={
+                sticker.video
+                  ? sticker.popup
+                    ? "큰 그림으로 (장면 보이기)"
+                    : "작은 아이콘으로"
+                  : sticker.popup
+                    ? "팝업 끄기 (원래 크기로)"
+                    : "팝업: 작은 아이콘, 누르면 크게"
+              }
               onClick={props.onPopup}
               active={!!sticker.popup}
               className="st-popup"
             >
-              <Maximize2 size={17} /> 팝업
+              <Maximize2 size={17} /> {sticker.video ? "아이콘" : "팝업"}
             </ToolButton>
             {sticker.popup && props.onArrow && (
               <ToolButton label="화살표 (다음에 누른 곳이나 상자·팝업 그림을 가리킴)" onClick={props.onArrow}>
                 <MoveUpRight size={17} />
               </ToolButton>
             )}
-            <ToolButton label="자르기" onClick={() => props.onCropMode(true)} disabled={!asset || !!sticker.popup}>
+            <ToolButton label="자르기" onClick={() => props.onCropMode(true)} disabled={!asset || !!sticker.popup || !!sticker.video}>
               <Crop size={17} />
             </ToolButton>
             <ToolButton
@@ -502,7 +522,7 @@ export function StickerEditor(props: Props) {
       </div>
       {styleOpen && !cropping && (
         <div ref={panelRef} className="sticker-style-wrap" style={{ left: panelAt.left, top: panelAt.top }} onPointerDown={stop} onPointerUp={stop} onClick={stop}>
-          <StylePanel sticker={sticker} onChange={props.onChange} />
+          <StylePanel sticker={sticker} onChange={props.onChange} onRecolor={props.onRecolor} />
         </div>
       )}
     </div>
@@ -532,8 +552,30 @@ const SHAPES: { shape: StickerShape; label: string; text: string; icon: ReactNod
 ];
 const WIDTH_LABELS = ["얇게", "보통", "굵게"];
 
+/** 필기 스티커의 색 (v0.82): 고르면 같은 도안의 다른 색으로 */
+function PackColors({ value, onPick }: { value?: string; onPick: (color: string) => void }) {
+  const [colors, setColors] = useState<PackColor[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void loadStickerPack().then((p) => alive && setColors(p.colors));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <div className="ss-row ss-pack" role="radiogroup" aria-label="스티커 색">
+      <span className="ss-label">색</span>
+      {colors.map((c) => (
+        <button key={c.id} role="radio" aria-checked={c.id === value} aria-label={c.name} title={c.name} onClick={() => onPick(c.id)}>
+          <i style={{ background: `linear-gradient(135deg, ${c.p} 0 48%, ${c.a} 52% 100%)` }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 꾸미기: 모양, 테두리 색·굵기, 그림자, 투명도, 상하 뒤집기 */
-function StylePanel({ sticker, onChange }: { sticker: Sticker; onChange: (p: Patch) => void }) {
+function StylePanel({ sticker, onChange, onRecolor }: { sticker: Sticker; onChange: (p: Patch) => void; onRecolor?: (color: string) => void }) {
   // 팝업 아이콘은 모양을 정하지 않으면 둥근 모서리 (shownSticker) — 창에도 그대로 보이고, 네모는 따로 적어 둔다 (v0.28.4)
   const shape = sticker.shape ?? (sticker.popup ? "rounded" : "rect");
   // 팝업 아이콘의 기본: 흰 테두리(얇게)·그림자 켬. 없음·끔은 따로 적어 둔다 (굵기 0, shadow false)
@@ -544,6 +586,7 @@ function StylePanel({ sticker, onChange }: { sticker: Sticker; onChange: (p: Pat
   const opacity = Math.round((sticker.opacity ?? 1) * 100);
   return (
     <div className="sticker-style" role="group" aria-label="스티커 꾸미기">
+      {onRecolor && <PackColors value={sticker.pack?.color} onPick={onRecolor} />}
       <div className="ss-row">
         <span className="ss-label">모양</span>
         {SHAPES.map((x) => (

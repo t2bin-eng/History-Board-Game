@@ -1,5 +1,8 @@
 import JSZip from "jszip";
+import { boxPlainLabel } from "../doc/boxes";
+import type { PageClip } from "../doc/clipboard";
 import { readTools, type DocTools } from "../doc/docTools";
+import { pageAssetIds } from "../doc/pageClip";
 import { newId } from "../doc/types";
 import type { Stroke } from "../ink/types";
 import type { AssetMeta, Manifest } from "./db";
@@ -64,8 +67,13 @@ export async function exportProject(docId: string): Promise<{ blob: Blob; title:
   return { blob, title: rec.title };
 }
 
-/** .lessondeck 파일을 새 문서로 가져온다 (같은 문서가 있어도 덮어쓰지 않고 새로 만든다) */
-export async function importProject(file: Blob): Promise<string> {
+interface ProjectContents {
+  manifest: Partial<ManifestFile> & Pick<ManifestFile, "pages" | "assets">;
+  assets: Record<string, Blob>;
+  ink: Record<string, Stroke[]>;
+}
+
+async function readProject(file: Blob): Promise<ProjectContents> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(file);
@@ -74,7 +82,7 @@ export async function importProject(file: Blob): Promise<string> {
   }
   const manifestText = await zip.file("manifest.json")?.async("string");
   if (!manifestText) throw new Error("manifest.json이 없는 파일입니다");
-  const m = JSON.parse(manifestText) as Partial<ManifestFile>;
+  const m = JSON.parse(manifestText) as ProjectContents["manifest"];
   if (!m.pages || !m.assets) throw new Error("레슨덱 파일 형식이 올바르지 않습니다");
 
   const assets: Record<string, Blob> = {};
@@ -90,6 +98,28 @@ export async function importProject(file: Blob): Promise<string> {
     const text = await zip.file(`ink/${page.id}.json`)?.async("string");
     if (text) ink[page.id] = JSON.parse(text);
   }
+  return { manifest: m, assets, ink };
+}
+
+/** .lessondeck 파일의 페이지를 지금 문서에 넣을 수 있게 (v0.82): 복사한 페이지와 같은 모양으로 */
+export async function projectClip(file: Blob): Promise<PageClip> {
+  const { manifest: m, assets, ink } = await readProject(file);
+  const labels: PageClip["labels"] = {};
+  for (const p of m.pages) for (const b of p.boxes ?? []) if (b.link?.type === "page") labels[b.id] = boxPlainLabel(b, m.pages, m.hidden ?? []);
+  const wanted = new Set(m.pages.flatMap(pageAssetIds));
+  return {
+    // 어느 문서와도 같지 않은 id: 다른 문서에서 온 것으로 다룬다
+    docId: newId("file"),
+    pages: m.pages,
+    ink,
+    labels,
+    assets: Object.fromEntries(Object.entries(assets).flatMap(([id, blob]) => (wanted.has(id) ? [[id, { meta: m.assets[id], blob }]] : []))),
+  };
+}
+
+/** .lessondeck 파일을 새 문서로 가져온다 (같은 문서가 있어도 덮어쓰지 않고 새로 만든다) */
+export async function importProject(file: Blob): Promise<string> {
+  const { manifest: m, assets, ink } = await readProject(file);
   const id = newId("doc");
   await writeDoc({
     id,

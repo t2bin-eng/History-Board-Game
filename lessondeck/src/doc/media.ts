@@ -1,8 +1,12 @@
+import { drawVideoCard } from "./videoCard";
+
 // 이미지·동영상 파일을 페이지 원본으로 준비한다.
 // 브라우저(안드로이드 WebView)가 바로 못 여는 HEIC·TIFF는 변환하고, 아주 큰 사진은 줄여서 메모리를 아낀다.
 
 export const IMAGE_ACCEPT = "image/*,.heic,.heif,.hif,.tif,.tiff,.avif,.svg,.bmp,.ico,.webp";
 export const VIDEO_ACCEPT = "video/*,.mp4,.m4v,.mov,.webm,.mkv,.3gp,.ogv";
+/** 소리 파일 (v0.82): 동영상과 같은 원본·플레이어로 */
+export const AUDIO_ACCEPT = "audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.amr";
 
 /** 이보다 긴 변은 줄인다 (태블릿 메모리 보호) */
 const MAX_IMAGE_SIDE = 4096;
@@ -15,6 +19,8 @@ export interface PreparedMedia {
   height: number;
   duration?: number;
   poster?: string;
+  /** 동영상 스티커의 장면 그림 (prepareVideo의 still) */
+  still?: Blob;
 }
 
 function ext(name: string): string {
@@ -35,6 +41,22 @@ export function isTiff(file: File): boolean {
 
 export function isVideoFile(file: File): boolean {
   return file.type.startsWith("video/") || ["mp4", "m4v", "mov", "webm", "mkv", "3gp", "ogv"].includes(ext(file.name));
+}
+
+const AUDIO_MIME: Record<string, string> = {
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  oga: "audio/ogg",
+  opus: "audio/ogg",
+  flac: "audio/flac",
+  amr: "audio/amr",
+};
+
+export function isAudioFile(file: File): boolean {
+  return file.type.startsWith("audio/") || (!file.type && ext(file.name) in AUDIO_MIME);
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -108,8 +130,16 @@ export async function prepareImage(file: File, maxSide = MAX_IMAGE_SIDE): Promis
   }
 }
 
-/** 동영상 파일 → 페이지 원본 (크기·길이 읽기, 첫 장면 썸네일) */
-export async function prepareVideo(file: File): Promise<PreparedMedia> {
+/** 소리 카드(페이지·장면 그림)의 크기 */
+export const AUDIO_CARD = { width: 1280, height: 720 };
+/** 동영상 스티커 장면 그림의 가로 (px) */
+const STILL_W = 1280;
+
+/**
+ * 동영상·소리 파일 → 페이지 원본 (크기·길이 읽기, 첫 장면 썸네일).
+ * still: 동영상 스티커에 쓸 큰 장면 그림도 (v0.82). 소리 파일은 앱이 그린 소리 카드
+ */
+export async function prepareVideo(file: File, still = false): Promise<PreparedMedia> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.muted = true;
@@ -128,16 +158,27 @@ export async function prepareVideo(file: File): Promise<PreparedMedia> {
       };
       video.src = url;
     });
-    const width = video.videoWidth || 1280;
-    const height = video.videoHeight || 720;
+    const name = baseName(file.name);
     const duration = Number.isFinite(video.duration) ? video.duration : undefined;
+    // 소리만 있는 파일 (.mp4·.webm인데 화면이 없는 것도)
+    if (isAudioFile(file) || !video.videoWidth) {
+      const mime = file.type.startsWith("audio/") ? file.type : (AUDIO_MIME[ext(file.name)] ?? "audio/mp4");
+      const card = drawVideoCard({ title: name, sub: "소리", audio: true });
+      const blob = file.type === mime ? file : new Blob([file], { type: mime });
+      return { blob, name, mime, ...AUDIO_CARD, duration, poster: shrink(card, 320).toDataURL("image/jpeg", 0.8), still: still ? await canvasToBlob(card, "image/png") : undefined };
+    }
+    const { videoWidth: width, videoHeight: height } = video;
     let poster: string | undefined;
+    let shot: Blob | undefined;
     try {
-      poster = await capturePoster(video, duration);
+      const scene = await captureScene(video, duration, still ? STILL_W : 320);
+      poster = shrink(scene, 320).toDataURL("image/jpeg", 0.75);
+      if (still) shot = await canvasToBlob(scene, "image/jpeg", 0.85);
     } catch {
       // 첫 장면을 못 뽑아도 동영상은 넣는다
     }
-    return { blob: file, name: baseName(file.name), mime: file.type || "video/mp4", width, height, duration, poster };
+    if (still && !shot) shot = await canvasToBlob(drawVideoCard({ title: name, sub: "동영상", aspect: width / height }), "image/png");
+    return { blob: file, name, mime: file.type || "video/mp4", width, height, duration, poster, still: shot };
   } finally {
     video.removeAttribute("src");
     video.load();
@@ -145,7 +186,7 @@ export async function prepareVideo(file: File): Promise<PreparedMedia> {
   }
 }
 
-async function capturePoster(video: HTMLVideoElement, duration: number | undefined): Promise<string> {
+async function captureScene(video: HTMLVideoElement, duration: number | undefined, maxW: number): Promise<HTMLCanvasElement> {
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout")), 5000);
     video.onseeked = () => {
@@ -154,13 +195,23 @@ async function capturePoster(video: HTMLVideoElement, duration: number | undefin
     };
     video.currentTime = Math.min(1, (duration ?? 2) / 10);
   });
-  const w = 320;
-  const h = Math.round((w * video.videoHeight) / Math.max(1, video.videoWidth));
+  // 세로 영상도 긴 변이 maxW를 넘지 않게
+  const k = Math.min(1, maxW / Math.max(video.videoWidth, video.videoHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(video.videoWidth * k));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * k));
+  canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** 가로 w까지 줄인 그림 (이미 작으면 그대로) */
+function shrink(src: HTMLCanvasElement, w: number): HTMLCanvasElement {
+  if (src.width <= w) return src;
   const canvas = document.createElement("canvas");
   canvas.width = w;
-  canvas.height = h || 180;
-  canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/jpeg", 0.75);
+  canvas.height = Math.max(1, Math.round((w * src.height) / src.width));
+  canvas.getContext("2d")!.drawImage(src, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 /** 재생 시간 표시 (예: 3:05) */

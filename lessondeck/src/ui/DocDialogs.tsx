@@ -279,8 +279,12 @@ export interface ImportChoice {
 
 const sizeLabel = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 
+const withoutExt = (name: string) => name.replace(/\.[a-z0-9]{1,8}$/i, "");
+/** PDF가 아닌 것은 무슨 파일인지 함께 (v0.82) */
+const extLabel = (name: string) => (/\.pdf$/i.test(name) ? "" : (/\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toUpperCase() ?? ""));
+
 /**
- * PDF 불러오기 (v0.63, SPEC 6장 "PDF 불러오기"): 고른 파일들(드라이브·기기) → 따로 또는 하나로 합치기(순서·이름) · 넣을 곳(이 폴더·다른 폴더)
+ * 파일 불러오기 (v0.63 PDF, v0.82 다른 형식도, SPEC 6장 "파일 불러오기"): 고른 파일들(드라이브·기기) → 따로 또는 하나로 합치기(순서·이름) · 넣을 곳(이 폴더·다른 폴더)
  */
 export function ImportDialog({ files, hereId, hereName, onImport, onClose }: { files: ImportFile[]; hereId: string | null; hereName: string; onImport: (c: ImportChoice) => void; onClose: () => void }) {
   const [order, setOrder] = useState(files);
@@ -291,7 +295,7 @@ export function ImportDialog({ files, hereId, hereName, onImport, onClose }: { f
   const [title, setTitle] = useState<string | null>(null);
   const many = files.length > 1;
   const merge = many && mode === "merge";
-  const auto = mergedTitle(order.map((f) => f.name.replace(/\.pdf$/i, "")));
+  const auto = mergedTitle(order.map((f) => withoutExt(f.name)));
   const name = (title ?? auto).trim();
   const move = (i: number, d: -1 | 1) =>
     setOrder((list) => {
@@ -305,14 +309,14 @@ export function ImportDialog({ files, hereId, hereName, onImport, onClose }: { f
   const ready = dest !== undefined && (!merge || !!name);
 
   return (
-    <Dialog title={many ? `PDF ${files.length}개 불러오기` : "PDF 불러오기"} icon={<FileUp size={18} />} className="doc-dialog import-dialog" onClose={onClose}>
+    <Dialog title={many ? `파일 ${files.length}개 불러오기` : "파일 불러오기"} icon={<FileUp size={18} />} className="doc-dialog import-dialog" onClose={onClose}>
       <ol className="merge-list import-list">
         {order.map((f, i) => (
           <li key={f.key}>
             <span className="merge-no">{i + 1}</span>
             <span className="merge-title">
-              <strong>{f.name.replace(/\.pdf$/i, "")}</strong>
-              <small>{sizeLabel(f.size)}</small>
+              <strong>{withoutExt(f.name)}</strong>
+              <small>{[extLabel(f.name), sizeLabel(f.size)].filter(Boolean).join(" · ")}</small>
             </span>
             {merge && (
               <>

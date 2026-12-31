@@ -54,6 +54,11 @@ export function stickerBox(s: Sticker, natural: { width: number; height: number 
   };
 }
 
+/** 동영상 재생 표시(▶)의 지름 (px, v0.82): 작은 아이콘은 장면이 보일 만큼, 큰 그림에서는 너무 크지 않게 */
+export function playBadgeSize(b: StickerBox, size: PageSize): number {
+  return Math.min(Math.min(b.width, b.height) * 0.42, size.width * 0.075);
+}
+
 /** 페이지에 보이는 모양(팝업 그림은 아이콘, v0.27)의 배치 */
 export function shownBox(s: Sticker, natural: { width: number; height: number } | undefined, size: PageSize): StickerBox {
   return stickerBox(shownSticker(s, natural?.width || 4, natural?.height || 3), natural, size);

@@ -1,33 +1,28 @@
-import { ClipboardPaste, FileCode2, FileText, Film, Globe, Image, ScanLine, SquarePlay } from "lucide-react";
+import { ClipboardPaste, Film, FolderOpen, Globe, Image, ScanLine } from "lucide-react";
 import { TEMPLATES } from "../doc/templates";
 import { TemplateIcon } from "./TemplatePicker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BlankBackground } from "../doc/types";
 
-export type LinkKind = "url" | "youtube";
-
 interface Props {
   left: number;
   top: number;
   onBlank: (background: BlankBackground) => void;
-  /** 파일 고르기 (PDF·HTML·이미지·동영상) · 문서 스캔 (카메라, v0.70) */
-  onFile: (kind: "pdf" | "html" | "image" | "video" | "scan") => void;
-  /** 링크로 페이지 추가. 잘못된 링크면 안내 문구를 돌려준다 */
-  onLink: (text: string, kind: LinkKind) => string | null;
+  /** 파일 고르기: 무엇이든(v0.82) · 사진 · 문서 스캔 (카메라, v0.70) */
+  onFile: (kind: "any" | "image" | "scan") => void;
+  /** 동영상 넣기 창 (파일·인터넷 링크, v0.82) */
+  onVideo: () => void;
+  /** 링크로 페이지 추가 (유튜브 링크도). 잘못된 링크면 안내 문구를 돌려준다 */
+  onLink: (text: string) => string | null;
   /** 복사한 페이지가 있으면: 이 자리에 붙여넣기 */
   paste?: { label: string; run: () => void };
   onClose: () => void;
 }
 
-const PLACEHOLDER: Record<LinkKind, string> = {
-  url: "예: quiz.vercel.app",
-  youtube: "유튜브 링크 붙여넣기",
-};
-
-// 페이지 추가 메뉴: 빈 페이지 템플릿(백지·줄·모눈·점·코넬)·PDF·이미지·문서 스캔·동영상·HTML 파일·웹 주소·유튜브
-export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose }: Props) {
+// 페이지 추가 메뉴 (v0.82에서 정리): 빈 페이지 템플릿 · 파일(모든 형식) · 사진 · 문서 스캔 · 동영상(파일·링크) · 웹 주소
+export function AddPageMenu({ left, top, onBlank, onFile, onVideo, onLink, paste, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [linkKind, setLinkKind] = useState<LinkKind | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
 
@@ -48,16 +43,11 @@ export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose
 
   const submitUrl = (e: FormEvent) => {
     e.preventDefault();
-    if (linkKind) setUrlError(onLink(url, linkKind));
-  };
-
-  const toggleLink = (kind: LinkKind) => {
-    setLinkKind((k) => (k === kind ? null : kind));
-    setUrlError(null);
+    setUrlError(onLink(url));
   };
 
   // 화면 밖으로 넘치지 않게 (상단 오른쪽 버튼에서 열 때 등)
-  const maxTop = window.innerHeight - (linkKind ? 570 : 520) - (paste ? 50 : 0);
+  const maxTop = window.innerHeight - (linkOpen ? 520 : 460) - (paste ? 50 : 0);
   const maxLeft = window.innerWidth - 276;
   return (
     <div
@@ -82,35 +72,34 @@ export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose
           </button>
         ))}
       </div>
-      <button role="menuitem" onClick={() => onFile("pdf")}>
-        <FileText size={20} /> PDF…
+      <button role="menuitem" onClick={() => onFile("any")}>
+        <FolderOpen size={20} /> 파일…
+        <small>PDF·한글·PPT·워드·엑셀·HTML 등</small>
       </button>
       <button role="menuitem" onClick={() => onFile("image")}>
-        <Image size={20} /> 이미지…
+        <Image size={20} /> 사진…
         <small>여러 장 · HEIC·TIFF</small>
       </button>
       <button role="menuitem" onClick={() => onFile("scan")}>
         <ScanLine size={20} /> 문서 스캔…
         <small>카메라로 찍어 반듯하게</small>
       </button>
-      <button role="menuitem" onClick={() => onFile("video")}>
+      <button role="menuitem" onClick={onVideo}>
         <Film size={20} /> 동영상…
-        <small>기기에 저장된 파일</small>
+        <small>파일 · 유튜브 등 링크</small>
       </button>
-      <div className="add-menu-sep" />
-      <button role="menuitem" onClick={() => onFile("html")}>
-        <FileCode2 size={20} /> HTML 파일…
-        <small>오프라인 실행</small>
-      </button>
-      <button role="menuitem" aria-expanded={linkKind === "url"} onClick={() => toggleLink("url")}>
+      <button
+        role="menuitem"
+        aria-expanded={linkOpen}
+        onClick={() => {
+          setLinkOpen((v) => !v);
+          setUrlError(null);
+        }}
+      >
         <Globe size={20} /> 웹 주소…
         <small>인터넷 필요</small>
       </button>
-      <button role="menuitem" aria-expanded={linkKind === "youtube"} onClick={() => toggleLink("youtube")}>
-        <SquarePlay size={20} /> 유튜브…
-        <small>페이지 안 재생</small>
-      </button>
-      {linkKind && (
+      {linkOpen && (
         <form className="add-menu-url" onSubmit={submitUrl}>
           {/* type="url"은 https:// 없는 주소를 막으므로 text로 받고 normalizeUrl로 정리한다 */}
           <input
@@ -120,8 +109,7 @@ export function AddPageMenu({ left, top, onBlank, onFile, onLink, paste, onClose
             autoCorrect="off"
             spellCheck={false}
             autoFocus
-            key={linkKind}
-            placeholder={PLACEHOLDER[linkKind]}
+            placeholder="예: quiz.vercel.app"
             value={url}
             aria-invalid={!!urlError}
             onChange={(e) => {

@@ -2,8 +2,7 @@ import { Spotlight } from "./Spotlight";
 import { MousePointer2, PenLine } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { isMadeForEmbedding } from "../doc/embed";
-import { pageFrameUrl, useShortLinks } from "../lib/shortLinks";
+import { docFrameUrls, useShortLinks } from "../lib/shortLinks";
 import { stepVisible, visiblePosition } from "../doc/pages";
 import { isInteractivePage, mediaAsset, pageAspect, pdfAsset, type BlankBackground as BlankBg, type DocState, type InteractivePage, type Page, type PageCut } from "../doc/types";
 import { fitPage, type PageSize } from "../ink/geometry";
@@ -266,7 +265,7 @@ export function PageView(props: Props) {
   // 짧은 지도 공유 주소는 앱이 실제 주소를 알아낸 뒤에, 삽입용으로 만든 주소(구글 지도)는 앱이 대신 받아 오지 않게 빼고 알린다
   const shortLinks = useShortLinks(useMemo(() => doc.pages.flatMap((p) => (p.kind === "url" ? [p.url] : [])), [doc.pages]));
   const frameUrls = useMemo(
-    () => doc.pages.flatMap((p) => (p.kind === "url" ? [pageFrameUrl(p.url)] : [])).filter((u) => !isMadeForEmbedding(u)),
+    () => docFrameUrls(doc.pages),
     // shortLinks: 짧은 링크의 실제 주소를 알게 되면 다시 계산
     [doc.pages, shortLinks],
   );
