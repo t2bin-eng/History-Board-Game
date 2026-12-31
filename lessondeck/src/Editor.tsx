@@ -47,6 +47,7 @@ import {
   Redo2,
   RotateCw,
   Rows3,
+  Search,
   Share2,
   FileDown,
   ImageDown,
@@ -211,12 +212,14 @@ import { DocTabs } from "./ui/DocTabs";
 import { PenWheel } from "./ui/PenWheel";
 import { PEN_HOVER_KEY } from "./ui/PenHoverTip";
 import { ClassTools } from "./ui/ClassTools";
+import { SearchPanel } from "./ui/SearchPanel";
 import { MathPanel } from "./ui/MathPanel";
 import { InstrumentLayer } from "./view/InstrumentLayer";
 import { changeTool, getMathTools, INSTRUMENTS, placeTool, setMathTools, useMathTools, type Instrument } from "./lib/mathTools";
 import { hinge, pxPerCm } from "./math/instruments";
 import { FORMULA_EM } from "./math/formula";
 import { setClassTools, useClassTools } from "./lib/classTools";
+import { openSearch, setSearch, useSearch } from "./lib/webSearch";
 import { ContextMenu, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ImportProgress, showImport } from "./ui/ImportProgress";
@@ -2590,6 +2593,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     });
   };
 
+  /** 팝업 검색창 (v1.0): 상단 바·강의 바·글상자 메뉴·Ctrl+K. 문서를 나가면 닫는다 */
+  const searchOpen = useSearch().open;
+  useEffect(() => () => setSearch({ open: false }), []);
   /** 수업 도구 (v0.79): 페이지 메뉴·⋮ 더보기·강의 모드 넘기기 바 */
   const openClassTools = () => setClassTools({ open: true, small: false });
   const toolsItem = { label: "수업 도구", note: "타이머 · 초시계 · 번호 뽑기", icon: <Timer size={18} />, onSelect: openClassTools };
@@ -2672,6 +2678,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setEditingBox(id);
               },
             },
+            !aiMode && !box.veil && !!box.text.trim() && { label: "검색", icon: <Search size={18} />, onSelect: () => openSearch(box.text) },
             !box.veil && {
               label: "링크",
               icon: <Link2 size={18} />,
@@ -3328,6 +3335,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         return;
       }
       const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === "k" && !aiMode) {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
       // 읽기 모드에서는 되돌리기·지우기 키도 쓰지 않는다 (넘기기·강의 모드 키는 그대로)
       if (readingRef.current && (mod || e.key === "Delete" || e.key === "Backspace")) return;
       if (mod && e.key.toLowerCase() === "z") {
@@ -3787,6 +3799,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 >
                   <Timer size={20} />
                 </button>
+                <button aria-label="검색" title="검색 (Ctrl+K)" className={searchOpen ? "on" : undefined} onClick={() => (searchOpen ? setSearch({ open: false }) : openSearch())}>
+                  <Search size={20} />
+                </button>
                 <button
                   data-math-open
                   aria-label="수학 도구"
@@ -3861,6 +3876,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           )}
 
           {!aiMode && <ClassTools />}
+          {!aiMode && <SearchPanel />}
 
           {cutter.piece && (
             <CutFloat
@@ -3934,6 +3950,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             <Icon name="lecture" size={20} /> 강의 모드
           </button>
           <span className="topbar-sep" />
+          {!aiMode && (
+            <IconButton label="검색 (Ctrl+K)" active={searchOpen} onClick={() => (searchOpen ? setSearch({ open: false }) : openSearch())}>
+              <Search size={23} />
+            </IconButton>
+          )}
           <IconButton label="페이지 바" active={pagePanelOpen} onClick={() => setPagePanelOpen((v) => !v)}>
             <Icon name="page-panel" size={24} />
           </IconButton>

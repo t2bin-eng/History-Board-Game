@@ -114,9 +114,21 @@ export function useFloatingDrag<T extends HTMLElement>({ storageKey, canStart, o
     savePos(storageKey, null);
   }, [storageKey]);
 
+  /** 지금 크기에서 이 자리(부모 안 px)에 두고 기억한다. 크기를 바꾼 뒤 왼쪽 위가 그대로 있게 (v1.0) */
+  const putAt = (left: number, top: number) => {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    const w = Math.max(0, parent.clientWidth - el.offsetWidth);
+    const h = Math.max(0, parent.clientHeight - el.offsetHeight);
+    setPos({ x: w ? clamp(left / w, 0, 1) : 0.5, y: h ? clamp(top / h, 0, 1) : 0.5 });
+    savePos(storageKey, posRef.current);
+  };
+
   return {
     ref,
     style,
+    putAt,
     dragging,
     reset,
     handlers: { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd, onClickCapture },

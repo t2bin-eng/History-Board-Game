@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AiSharePlugin.class);
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(CalendarPlugin.class);
+        registerPlugin(SearchViewPlugin.class);
         super.onCreate(savedInstanceState);
         // 웹 주소 페이지(iframe)가 하얗게 남지 않게: iframe 안의 이동은 그 안에서, 띄우기 거부 머리글 처리
         getBridge().setWebViewClient(new LessonDeckWebViewClient(getBridge()));
@@ -57,6 +58,8 @@ public class MainActivity extends BridgeActivity {
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        // 팝업 검색창의 결과 위 접촉 (v1.0): 필기·확대가 아니라 그 웹뷰의 것
+        if (SearchViewPlugin.takesTouch(ev)) return super.dispatchTouchEvent(ev);
         if (getBridge() != null) getBridge().getWebView().getLocationInWindow(webViewAt);
         MotionEvent clean = PenInput.normalizeTouch(ev, webViewAt[0], webViewAt[1]);
         requestUnbuffered(clean != null ? clean : ev);

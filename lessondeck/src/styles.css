@@ -12092,3 +12092,275 @@ body {
     grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   }
 }
+
+/* ── 팝업 검색창 (v1.0, SPEC 6장) ── */
+.search-window {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  padding: 8px 12px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.search-window.wide {
+  inset: 8px;
+  max-width: none;
+  max-height: none;
+}
+
+.sw-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding-left: 4px;
+  cursor: grab;
+}
+
+.search-window.dragging .sw-head {
+  cursor: grabbing;
+}
+
+.sw-head > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.sw-head strong {
+  flex: 1;
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-head button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.sw-head button:active {
+  background: var(--hover);
+}
+
+.sw-head button:disabled {
+  opacity: 0.35;
+}
+
+.sw-form {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.sw-form input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  user-select: text;
+}
+
+.sw-form input:focus {
+  border-color: var(--accent);
+}
+
+.sw-form .btn {
+  flex: none;
+  min-height: 44px;
+}
+
+.sw-engines {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.sw-engines button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: rgba(var(--ink-rgb), 0.07);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sw-engines button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sw-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sw-view {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 0 24px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* 불러오는 중: 결과 자리 바로 위의 가는 줄 (웹뷰가 자리를 덮으므로 그 바깥) */
+.sw-loading {
+  position: absolute;
+  top: -6px;
+  right: 6px;
+  left: 6px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(var(--ink-rgb), 0.08);
+}
+
+.sw-loading::after {
+  position: absolute;
+  inset: 0;
+  width: 35%;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
+  animation: sw-loading 1.1s ease-in-out infinite;
+}
+
+@keyframes sw-loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.sw-note {
+  margin: 0 4px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.sw-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.sw-grip::after {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 11px;
+  height: 11px;
+  border: solid var(--text-muted);
+  border-width: 0 2.5px 2.5px 0;
+  border-bottom-right-radius: 10px;
+  content: "";
+}
+
+/* 휴대전화 폭: 강의 모드는 그림만, 단추를 조금 좁게, 넘기기 바는 두 줄로 */
+@media (max-width: 560px) {
+  .topbar .lecture-btn {
+    flex: none;
+    gap: 0;
+    padding: 0 11px;
+    font-size: 0;
+  }
+
+  .topbar .topbar-sep {
+    display: none;
+  }
+
+  .topbar .topbar-right {
+    gap: 0;
+  }
+
+  .topbar {
+    padding: 0 6px;
+  }
+
+  .topbar .topbar-left {
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .topbar .topbar-right {
+    flex: none;
+  }
+
+  .topbar .icon-btn {
+    width: 36px;
+  }
+
+  .topbar .version-btn {
+    display: none;
+  }
+
+  .page-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100% - 12px);
+    border-radius: 26px;
+  }
+}
