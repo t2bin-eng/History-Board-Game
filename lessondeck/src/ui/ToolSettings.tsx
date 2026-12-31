@@ -10,6 +10,7 @@ import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
 import { handSummary, type HandProfile } from "../ink/handProfile";
+import { TIDY_LABELS, type TidyLevel } from "../ink/handShapes";
 import { SHAPE_CORRECTIONS, type ShapeCorrection } from "../ink/shapes";
 import type { PenNib, PenPreset } from "../ink/types";
 
@@ -167,6 +168,26 @@ export interface StabilizeProps {
   profile?: HandProfile | null;
   /** 맞춘 필압 곡선·다듬기·튐 잇기 지우기 (펜이 보낸 그대로 · 보통 · 기본) */
   onResetHand?: () => void;
+  /** 내 글씨로 다듬기 세기 (v1.7). 배운 글씨가 없으면 null */
+  tidy?: TidyLevel | null;
+  onTidy?: (t: TidyLevel) => void;
+}
+
+/** 내 글씨로 다듬기 (v1.7): 배운 글씨가 있을 때만 */
+function TidyRow({ stabilize: { tidy, onTidy } }: { stabilize: StabilizeProps }) {
+  if (tidy === null || tidy === undefined || !onTidy) return null;
+  return (
+    <>
+      <div className="ts-label">내 글씨로 다듬기</div>
+      <div className="ts-row ts-targets" role="radiogroup" aria-label="내 글씨로 다듬기">
+        {([0, 1, 2, 3] as const).map((t) => (
+          <button key={t} role="radio" aria-checked={tidy === t} className={`ts-target${tidy === t ? " active" : ""}`} onClick={() => onTidy(t)}>
+            {TIDY_LABELS[t]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }
 
 /** 내 필기에 맞추기 단추 + 맞춘 설정 요약 (v0.72, v0.73: 다듬기·튐 잇기) */
@@ -427,6 +448,7 @@ export function ToolSettings(props: Props) {
                 ))}
               </div>
               <CalibrateRow stabilize={props.stabilize} />
+              <TidyRow stabilize={props.stabilize} />
             </>
           )}
             </>

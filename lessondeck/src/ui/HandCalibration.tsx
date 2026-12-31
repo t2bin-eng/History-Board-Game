@@ -28,21 +28,33 @@ import {
 } from "../ink/handProfile";
 import { FINGER_MIN_CONTACTS, PALM_MIN_CONTACTS, readPalm, readWritingSize, type PalmReading, type SizeReading, type TouchTrace } from "../ink/handPalm";
 import { fillStroke } from "../ink/inkPaint";
+import { endHandJobs, learnLater, matchLater } from "../ink/handJobs";
+import { readText, type TextMatch } from "../ink/handMatch";
+import { loadLetters, suggestTidy, TIDY_LABELS, type HandLetters, type TidyLevel } from "../ink/handShapes";
+import type { P2 } from "../ink/hangul";
 import { STABILIZE_LEVELS, type StabilizeLevel, type TrimLevel } from "../ink/smoothing";
 import { pointerKind, touchContact } from "../lib/inputState";
 import { DEFAULT_PALM, type PalmTuning } from "../lib/palmWatch";
+import { LettersPanel, ReadPane, type LearnState } from "./HandLettersView";
 
 // 내 필기에 맞추기 (v0.72, SPEC 6장 "내 필기에 맞추기"): 보기 문장 세 장을 따라 쓰면 누르는 힘·떨림을 재서
 // 필압 곡선과 손떨림 보정 세기를 추천하고(v0.73: 시작·끝 갈고리·펜 튐도 세어 다듬기 세기·튐 잇는 시간까지), 방금 쓴 같은 글씨를 지금 설정·맞춘 설정으로 위아래에 그려 견주게 한다.
 // v0.74: 쓰는 동안 닿은 손바닥과 넷째 장 "손가락으로 끌어 보기"의 손가락 크기로 손바닥 기준을, 글씨 크기로 작은 획 기준을 추천하고
 // 평소 필기로 조금씩 맞추기(필압 곡선만)를 켜고 끌 수 있다.
-// 원래 입력(획·손 접촉)은 이 화면 안에서만 쓰고 저장하지 않는다.
+// v1.7: 쓴 획을 문장의 자모에 맞대어 그 사람의 글씨체를 배운다(handMatch·handShapes) — 넷째~여섯째 장은 글씨를 더 가르치는 장(건너뛸 수 있음).
+// 원래 입력(획·손 접촉)은 이 화면 안에서만 쓰고 저장하지 않는다. 남는 것은 숫자 몇 개와 획의 평균 모양.
 
 export const HAND_CARDS: readonly { title: string; text: string; hint: string }[] = [
   { title: "평소 속도로", text: "다람쥐 헌 쳇바퀴에 타고파", hint: "자모가 고루 든 문장입니다. 손바닥을 대고 평소처럼 쓰세요." },
   { title: "판서하듯 빠르게", text: "1919년 3·1 운동, 대한민국 임시 정부", hint: "칠판에 쓰듯 빠르게 — 숫자·가운뎃점·쉼표도 그대로." },
   { title: "작게 메모하듯", text: "갑신정변(1884)", hint: "작게 쓰고 그 밑에 밑줄을 한 번 그으세요." },
+  // 글씨를 더 가르치는 장 (v1.7): 여섯 장이면 기본 자음 열넷과 숫자 열 개가 모두 든다
+  { title: "더 가르치기 1", text: "흥선 대원군, 병인양요와 척화비", hint: "평소 글씨로 쓰시면 됩니다. 많이 쓸수록 글씨체를 더 정확히 배웁니다." },
+  { title: "더 가르치기 2", text: "1876년 강화도 조약, 훈민정음 스물여덟 글자", hint: "칸이 좁으면 줄을 바꿔 쓰세요." },
+  { title: "더 가르치기 3", text: "1950년 6·25 전쟁, 영·정조 탕평책과 규장각", hint: "마지막 문장입니다. 줄을 바꿔 써도 됩니다." },
 ];
+/** 여기서부터는 건너뛸 수 있다 */
+const MORE_FROM = 3;
 
 interface Card {
   strokes: RawStroke[];
@@ -59,6 +71,9 @@ export interface HandApply {
   palm: PalmTuning | null;
   small: number;
   learn: boolean;
+  /** 내 글씨로 다듬기와 배운 글씨 (v1.7, 배우지 못했으면 null — 전에 배운 것 그대로) */
+  tidy: TidyLevel;
+  letters: HandLetters | null;
   reading: HandReading;
 }
 
@@ -74,6 +89,7 @@ interface Props {
   palm: PalmTuning | null;
   small: number;
   learn: boolean;
+  tidy: TidyLevel;
   onApply: (r: HandApply) => void;
   onClose: () => void;
 }
@@ -109,10 +125,11 @@ const fromSlider = (v: number) => {
 
 const TRIMS: readonly TrimLevel[] = [0, 1, 2];
 const BOUNCES: readonly BounceLevel[] = [0, 1, 2];
+const TIDIES: readonly TidyLevel[] = [0, 1, 2, 3];
 
 /** 설정 한 벌을 말로 (견주는 칸 이름 옆) */
 function tuneText(t: HandTune): string {
-  return `필압 ${gammaWord(t.gamma)} · 손떨림 보정 ${STABILIZE_LEVELS.find((l) => l.id === t.level)?.label ?? "보통"} · 다듬기 ${TRIM_LABELS[t.trim]} · 튐 잇기 ${BOUNCE_LABELS[t.bounce]}`;
+  return `필압 ${gammaWord(t.gamma)} · 손떨림 보정 ${STABILIZE_LEVELS.find((l) => l.id === t.level)?.label ?? "보통"} · 다듬기 ${TRIM_LABELS[t.trim]} · 튐 잇기 ${BOUNCE_LABELS[t.bounce]}${t.letters && t.tidy ? ` · 내 글씨로 다듬기 ${TIDY_LABELS[t.tidy]}` : ""}`;
 }
 
 /** 다 쓴 칸들 (크기를 잰 칸만) */
@@ -197,8 +214,11 @@ function WritePad({ strokes, pen, tune, onAdd, onPage, onTouch }: { strokes: Raw
   );
 }
 
+/** 다듬기 전 모양의 색 */
+const GHOST = "#ffb27a";
+
 /** 한 장에 쓴 글씨를 정한 설정으로 (쓴 자리만 잘라, 칸에 다 들어가게 줄여서) */
-function ComparePane({ card, pen, tune }: { card: Card; pen: PreviewPen; tune: HandTune }) {
+function ComparePane({ card, pen, tune, onCount }: { card: Card; pen: PreviewPen; tune: HandTune; onCount?: (tidied: number, all: number) => void }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -234,8 +254,20 @@ function ComparePane({ card, pen, tune }: { card: Card; pen: PreviewPen; tune: H
     const ctx = prepare(c, box.w * k, box.h * k);
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr * k, 0, 0, dpr * k, -box.x * dpr * k, -box.y * dpr * k);
-    for (const s of previewStrokes(card.strokes, pen, page, tune)) fillStroke(ctx, s, page);
-  }, [box, page, width, card, pen, tune]);
+    const mine = previewStrokes(card.strokes, pen, page, tune);
+    // 내 글씨로 다듬은 획은 쓴 그대로를 밑에 옅게 깔아 어디가 바뀌었는지 보이게 (v1.7)
+    if (tune.tidy && tune.letters) {
+      const plain = previewStrokes(card.strokes, pen, page, { ...tune, tidy: 0 });
+      let n = 0;
+      plain.forEach((s, i) => {
+        if (s.points.every((q, k) => q[0] === mine[i].points[k][0] && q[1] === mine[i].points[k][1])) return;
+        n++;
+        fillStroke(ctx, { ...s, color: GHOST, opacity: undefined }, page);
+      });
+      onCount?.(n, mine.length);
+    } else onCount?.(0, mine.length);
+    for (const s of mine) fillStroke(ctx, s, page);
+  }, [box, page, width, card, pen, tune, onCount]);
   return (
     <div className="hc-view" ref={wrapRef}>
       <canvas ref={canvasRef} />
@@ -347,11 +379,46 @@ function endsOf(cards: Card[], pen: PreviewPen, r: HandReading, gamma0: number, 
   return readEnds(padsOf(cards), pen, r.median === null ? gamma0 : r.gamma, r.level ?? level0);
 }
 
-/** 넷째 장: 손가락으로 끌어 보기 (v0.74) */
+/** 한 장을 읽은 것 (v1.7): 앱이 남기는 획(칸 px)과 자모 맞대기 */
+interface CardRead {
+  /** 이 획들을 읽은 것 (다시 쓰면 새로 읽는다) */
+  from: RawStroke[];
+  ink: P2[][];
+  match: TextMatch;
+}
+
+/** 장마다 쓴 글씨를 뒤에서 읽어 둔다: 장을 넘길 때 시작해 결과 화면에서 기다리지 않게 */
+function useCardReads(cards: Card[], step: number, pen: PreviewPen, tune: HandTune): (CardRead | null)[] {
+  const [reads, setReads] = useState<(CardRead | null)[]>(() => cards.map(() => null));
+  const asked = useRef<(RawStroke[] | null)[]>(cards.map(() => null));
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      asked.current = asked.current.map(() => null);
+      endHandJobs();
+    };
+  }, []);
+  useEffect(() => {
+    cards.forEach((c, i) => {
+      if (i === step || !c.page || !c.strokes.length || asked.current[i] === c.strokes) return;
+      asked.current[i] = c.strokes;
+      const { page, strokes } = c;
+      const ink = previewStrokes(strokes, pen, page, tune).map((s) => s.points.map(([x, y]): P2 => [x * page.width, y * page.height]));
+      void matchLater(HAND_CARDS[i].text, ink).then((match) => {
+        if (alive.current && asked.current[i] === strokes) setReads((r) => r.map((v, k) => (k === i ? { from: strokes, ink, match } : v)));
+      });
+    });
+  }, [cards, step, pen, tune]);
+  return reads;
+}
+
+/** 마지막 장: 손가락으로 끌어 보기 (v0.74) */
 const FINGER_STEP = HAND_CARDS.length;
 const STEP_COUNT = HAND_CARDS.length + 1;
 
-export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, trim: trim0, bounce: bounce0, palm: palm0, small: small0, learn: learn0, onApply, onClose }: Props) {
+export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, trim: trim0, bounce: bounce0, palm: palm0, small: small0, learn: learn0, tidy: tidyNow, onApply, onClose }: Props) {
   // 여는 동안 펜은 그대로 (편집 화면이 다시 그려져도 칸을 다시 그리지 않게)
   const [pen] = useState(penProp);
   const [step, setStep] = useState(0);
@@ -384,9 +451,42 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
   const [level, setLevel] = useState<StabilizeLevel>(level0);
   const [trim, setTrim] = useState<TrimLevel>(trim0);
   const [bounce, setBounce] = useState<BounceLevel>(bounce0);
-  const tune0 = useMemo<HandTune>(() => ({ gamma: gamma0, level: level0, trim: trim0, bounce: bounce0 }), [gamma0, level0, trim0, bounce0]);
-  const tune = useMemo<HandTune>(() => ({ gamma, level, trim, bounce }), [gamma, level, trim, bounce]);
+  // 배운 글씨 (v1.7)
+  const [letters0] = useState(loadLetters);
+  const [tidyPick, setTidy] = useState<TidyLevel | null>(null);
+  const plain0 = useMemo<HandTune>(() => ({ gamma: gamma0, level: level0, trim: trim0, bounce: bounce0 }), [gamma0, level0, trim0, bounce0]);
+  const reads = useCardReads(cards, done ? -1 : step, pen, plain0);
+  const [learnt, setLearnt] = useState<{ from: (CardRead | null)[]; state: LearnState } | null>(null);
+  const readsNow = done && cards.every((c, i) => !c.strokes.length || !c.page || reads[i]?.from === c.strokes);
+  useEffect(() => {
+    if (!readsNow) return;
+    let live = true;
+    // 다른 글을 쓴 장은 배우지 않는다 (엉뚱한 모양을 그 자모로 배우지 않게)
+    const list = reads.flatMap((r, i) => (r && r.from === cards[i].strokes ? [{ r, read: readText(HAND_CARDS[i].text, r.match) }] : []));
+    const total = list.reduce((n, { read }) => n + read.total, 0);
+    const good = list.reduce((n, { read }) => n + (read.ok ? read.good : 0), 0);
+    const usable = list.filter(({ read }) => read.ok);
+    if (!usable.length) {
+      setLearnt({ from: reads, state: { letters: null, total, good, failed: true } });
+      return;
+    }
+    void learnLater(
+      usable.map(({ r }) => ({ match: r.match, strokes: r.ink })),
+      letters0,
+    ).then(({ all }) => live && setLearnt({ from: reads, state: { letters: all, total, good, failed: false } }));
+    return () => {
+      live = false;
+    };
+  }, [readsNow, reads, cards, letters0]);
+  const learnState: LearnState = learnt && learnt.from === reads ? learnt.state : { letters: null, total: 0, good: 0, failed: false };
+  const lettersNow = learnState.letters ?? letters0;
+  const tidyRec: TidyLevel | null = lettersNow ? suggestTidy(lettersNow) : null;
+  const tidy: TidyLevel = tidyPick ?? (letters0 && tidyNow ? tidyNow : (tidyRec ?? 0));
+  const tune0 = useMemo<HandTune>(() => ({ ...plain0, tidy: tidyNow, letters: letters0 }), [plain0, tidyNow, letters0]);
+  const tune = useMemo<HandTune>(() => ({ gamma, level, trim, bounce, tidy, letters: lettersNow }), [gamma, level, trim, bounce, tidy, lettersNow]);
   const [view, setView] = useState(0);
+  const [tidied, setTidied] = useState<[number, number] | null>(null);
+  const onCount = useCallback((n: number, all: number) => setTidied((v) => (v && v[0] === n && v[1] === all ? v : [n, all])), []);
   const written = cards.map((c, i) => ({ c, i })).filter(({ c }) => c.strokes.length > 0);
 
   useEffect(() => {
@@ -429,13 +529,19 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
     palmTraces.current = [];
     fingerTraces.current = [];
     setFingerCount(0);
+    setLearnt(null);
+    setTidy(null);
     setStep(0);
   };
+  /** 아직 쓰지 않은 장 (결과에서 "더 가르치기") */
+  const blank = cards.findIndex((c) => !c.strokes.length);
 
   const recGamma = reading && reading.median !== null ? reading.gamma : null;
   const recTrim = ends && ends.hookStrokes >= HOOK_MIN_STROKES ? ends.trim : null;
   const recBounce = ends && ends.bounces > 0 ? ends.bounce : null;
-  const shown = written.find((w) => w.i === view)?.c ?? written[0]?.c;
+  const shownAt = written.find((w) => w.i === view) ?? written[0];
+  const shown = shownAt?.c;
+  const shownRead = shownAt && reads[shownAt.i]?.from === shownAt.c.strokes ? reads[shownAt.i] : null;
   // 손바닥·작은 획: 기본과 맞춤 둘 중에서 (맞춤은 추천, 없으면 지금 맞춰 둔 값)
   const palmRec = palmR?.tune ?? null;
   const palmCand = palmRec ?? palm0;
@@ -484,6 +590,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
 
       {done && reading && (
         <main className="hc-body hc-result">
+          <LettersPanel state={learnState} onMore={blank >= 0 ? () => setStep(blank) : null} />
           <div className="hc-facts">
             <p className="hc-fact">
               <b>누르는 힘</b>
@@ -584,6 +691,18 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
           )}
           {shown && (
             <div className="hc-compare">
+              {shownRead && (
+                <figure className="hc-pane">
+                  <figcaption>
+                    알아본 자모{" "}
+                    <small className="hl-key">
+                      <i className="L" /> 초성 <i className="V" /> 모음 <i className="B" /> 받침 <i className="S" /> 숫자·부호
+                    </small>
+                  </figcaption>
+                  <ReadPane ink={shownRead.ink} match={shownRead.match} />
+                  {!readText(HAND_CARDS[shownAt.i].text, shownRead.match).ok && <p className="hl-ghost">견본과 많이 달라 이 장에서는 글씨를 배우지 않았습니다.</p>}
+                </figure>
+              )}
               <figure className="hc-pane">
                 <figcaption>
                   지금 설정 <small>{tuneText(tune0)}</small>
@@ -594,12 +713,33 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                 <figcaption>
                   맞춘 설정 <small>{tuneText(tune)}</small>
                 </figcaption>
-                <ComparePane card={shown} pen={pen} tune={tune} />
+                <ComparePane card={shown} pen={pen} tune={tune} onCount={onCount} />
+                {!!tidied?.[0] && (
+                  <p className="hl-ghost">
+                    <i /> 다듬기 전 — {tidied[1]}획 가운데 {tidied[0]}획을 내 평균 모양 쪽으로 조금 옮겼습니다. 나머지는 쓴 그대로
+                  </p>
+                )}
               </figure>
             </div>
           )}
 
           <div className="hc-controls">
+            {lettersNow && (
+              <>
+                <div className="hc-control">
+                  <span className="hc-label">내 글씨로 다듬기</span>
+                  <div className="ts-row ts-targets" role="radiogroup" aria-label="내 글씨로 다듬기">
+                    {TIDIES.map((t) => (
+                      <button key={t} role="radio" aria-checked={tidy === t} className={`ts-target${tidy === t ? " active" : ""}`} onClick={() => setTidy(t)}>
+                        {TIDY_LABELS[t]}
+                        {tidyRec === t && <em className="hc-rec">추천</em>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="hc-note">펜을 뗄 때, 배운 획이면 내 평균 모양 쪽으로 조금만 옮깁니다. 표준 글꼴로 바꾸는 것이 아니에요. 그림·모르는 획은 그대로 둡니다.</p>
+              </>
+            )}
             <div className="hc-control">
               <span className="hc-label">필압 곡선</span>
               <input
@@ -698,7 +838,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                 </button>
               </div>
             </div>
-            <p className="hc-note">켜면 펜으로 쓸 때마다 누르는 힘(숫자)만 이 기기에 모아 필압 곡선을 조금씩 옮깁니다. 글씨는 모으지 않아요.</p>
+            <p className="hc-note">켜면 펜으로 쓸 때마다 누르는 힘(숫자)과 획의 평균 모양만 이 기기에 모아 조금씩 맞춥니다. 쓴 글은 남기지 않아요.</p>
           </div>
         </main>
       )}
@@ -720,9 +860,16 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
                 {fingerCount >= FINGER_MIN_CONTACTS ? "결과 보기" : "건너뛰고 결과 보기"}
               </button>
             ) : (
-              <button className="btn primary" onClick={() => setStep(step + 1)} disabled={!card?.strokes.length}>
-                다음
-              </button>
+              <>
+                {step >= MORE_FROM && (
+                  <button className="btn" onClick={() => setStep(FINGER_STEP)}>
+                    여기까지만
+                  </button>
+                )}
+                <button className="btn primary" onClick={() => setStep(step + 1)} disabled={!card?.strokes.length}>
+                  다음
+                </button>
+              </>
             )}
           </>
         ) : (
@@ -734,7 +881,7 @@ export function HandCalibration({ pen: penProp, gamma: gamma0, level: level0, tr
             <button className="btn" onClick={onClose}>
               그대로 두기
             </button>
-            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, trim, bounce, palm: palmPick, small, learn, reading })}>
+            <button className="btn primary" onClick={() => reading && onApply({ gamma, level, trim, bounce, palm: palmPick, small, learn, tidy, letters: learnState.letters, reading })}>
               <Check size={16} /> 이걸로 쓰기
             </button>
           </>

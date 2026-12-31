@@ -16,8 +16,9 @@ import { stillWatch } from "../lib/stillPress";
 import { fadedStroke, replayState, replayTap, subscribeReplay } from "../lib/replay";
 import { eraserTakes, eraseStrokeArea, type EraserMode, type EraserTarget } from "./eraser";
 import { keepPoint, SMOOTH_V2, smallTol, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
-import { learnStroke } from "./handLearn";
-import { curvePressure, handBounce, handSmall, handTrim, pressureGamma } from "./handProfile";
+import { learnShape, learnStroke } from "./handLearn";
+import { curvePressure, handBounce, handSmall, handTidy, handTrim, pressureGamma, tidyPoints } from "./handProfile";
+import { isMyLetter, letterSize, loadLetters } from "./handShapes";
 import { LIVE_LAST, liveExtra, settlePoints } from "./liveInk";
 import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, penStyleKey, type PenLift } from "./bounce";
 import type { PenButtonAction } from "./penButton";
@@ -1299,11 +1300,16 @@ export function InkCanvas(props: Props) {
       const raw = stroke.points.slice();
       // 댈 때·뗄 때 갈고리 자르기 (v0.47.2, 실제 필압이 있는 펜 획만)·미끄러짐 혹 (v0.53): 도형·곧게 긋기 제외
       if (freehand) stroke.points = settlePoints(stroke, p0, z0, g.trim, g.tiny);
+      // 배운 글씨 (v1.7, 내 필기에 맞추기): 펜으로 쓴 획만. 뗄 때마다 하는 도형 보정이 내 글씨를 바꾸지 않게
+      const letters = freehand && stroke.tool === "pen" && (g.pointerType === "pen" || g.pointerType === "mouse") ? loadLetters() : null;
+      const recent0 = letters ? recentInk() : [];
+      const asPx = (pts: InkPoint[]) => pts.map(([x, y]): [number, number] => [x * p0.width * z0, y * p0.height * z0]);
+      const mine = !!letters && !g.drag && !!propsRef.current.shapeOnLift && isMyLetter(asPx(stroke.points), letters, letterSize(letters, recent0));
       if (g.drag) {
         if (cancelled) return clearStale();
         // 끌지 않고 톡: 그 자리에 기본 크기로
         if (!g.drag.moved) stroke = makeShapeStroke(stroke.id, defaultShape(g.drag.kind, g.drag.start, p0), stroke, p0);
-      } else if (!stroke.shape && !g.smoothed && propsRef.current.shapeOnLift) {
+      } else if (!stroke.shape && !g.smoothed && propsRef.current.shapeOnLift && !mine) {
         // 자동 도형: 뗄 때 알아본 도형으로 (모르면 쓴 그대로)
         // 화면 크기로 판단 (v0.71.1, screenPage): 점은 화면 px
         const sp0 = screenPage(z0);
@@ -1342,8 +1348,18 @@ export function InkCanvas(props: Props) {
           }
         }
       }
+      // 내 글씨로 다듬기 (v1.7): 배운 획으로 알아보면 그 평균 모양 쪽으로 조금. 다듬기 전 모양은 평소 필기로 더 배운다
+      let tidied = false;
+      if (letters && !stroke.shape && !g.smoothed && !tap) {
+        const level = handTidy();
+        const before = stroke.points;
+        if (level) stroke.points = tidyPoints(before, letters, level, p0.width * z0, p0.height * z0, recent0);
+        tidied = stroke.points !== before;
+        // 튄 획을 이은 것은 앞 획을 이미 배웠다
+        if (g.pointerType === "pen" && g.bounce?.kind !== "join") learnShape(asPx(before), recent0);
+      }
       // 필기 보정: 펜 획(형광펜·도형 제외)을 반듯하게. 작은 글씨(화면 SMALL_WRITING_PX 안)는 그대로 (v0.37)
-      if (propsRef.current.beautify && !stroke.shape && !g.smoothed && stroke.tool === "pen") {
+      if (!tidied && propsRef.current.beautify && !stroke.shape && !g.smoothed && stroke.tool === "pen") {
         // 화면 크기로 판단 (v0.71.1, screenPage): 반듯하게 펴는 길이·꺾임 기준이 확대와 상관없이 화면에 쓴 크기 그대로
         const sp = screenPage(g.scale);
         const tidy = beautifyStroke(stroke.points, sp, unitsToPx(stroke.width, sp), { minSizePx: Math.round((g.small * SMALL_WRITING_PX) / SHAPE_MIN_PX) });

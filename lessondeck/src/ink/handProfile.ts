@@ -1,6 +1,7 @@
 import { setPalmTuning, type PalmTuning } from "../lib/palmWatch";
 import { abruptLift, BOUNCE_WINDOWS, bounceRelation, endVelocity, type BounceLevel, type PenLift } from "./bounce";
 import { unitsToPx, type PageSize } from "./geometry";
+import { letterSize, longSide, TIDY_LABELS, tidyStroke, type HandLetters, type TidyLevel } from "./handShapes";
 import { settlePoints } from "./liveInk";
 import { keepPoint, SMOOTH_V2, stabilizeOf, strokeSigmaUnits, type Dropped, type StabilizeLevel, type TrimLevel } from "./smoothing";
 import type { InkPoint, PenNib, Stroke } from "./types";
@@ -355,6 +356,21 @@ export interface HandTune {
   level: StabilizeLevel;
   trim: TrimLevel;
   bounce: BounceLevel;
+  /** 내 글씨로 다듬기 (v1.7): 세기와 배운 글씨 */
+  tidy?: TidyLevel;
+  letters?: HandLetters | null;
+}
+
+/** 획의 점들을 배운 글씨 쪽으로 (v1.7). 알아보지 못하면 받은 그대로 (같은 배열). w·h: 0~1 좌표를 화면 px로 */
+export function tidyPoints(points: InkPoint[], letters: HandLetters, level: TidyLevel, w: number, h: number, recent: readonly number[] = []): InkPoint[] {
+  const r = tidyStroke(
+    points.map(([x, y]): [number, number] => [x * w, y * h]),
+    letters,
+    level,
+    letterSize(letters, recent),
+  );
+  if (!r) return points;
+  return points.map((q, i): InkPoint => [Math.round((r.points[i][0] / w) * 1e5) / 1e5, Math.round((r.points[i][1] / h) * 1e5) / 1e5, q[2]]);
 }
 
 /** 써 보는 칸의 펜은 하나 — 이을 수 있는 같은 펜 */
@@ -392,6 +408,7 @@ export function previewStrokes(raws: RawStroke[], pen: PreviewPen, page: PageSiz
     }
     const rawPts = st.points.slice();
     st.points = settlePoints(st, page, 1, tune.trim);
+    if (tune.tidy && tune.letters) st.points = tidyPoints(st.points, tune.letters, tune.tidy, page.width, page.height, out.slice(-8).map((q) => longSide(q.points.map(([x, y]): [number, number] => [x * page.width, y * page.height]))));
     out.push(st);
     lift = raw.pointerType === "pen" && raw.samples.length ? liftOf(raw, st.id, rawPts, page, tune.gamma) : null;
   });
@@ -500,8 +517,10 @@ export interface HandProfile {
   palm?: PalmTuning;
   /** 작은 획 기준 (v0.74, 화면 px, 없으면 28) */
   small?: number;
-  /** 평소 필기로 조금씩 맞추기 (v0.74, 필압 곡선만 — handLearn.ts) */
+  /** 평소 필기로 조금씩 맞추기 (v0.74 필압 곡선, v1.7 배운 글씨 — handLearn.ts) */
   learn?: true;
+  /** 내 글씨로 다듬기 (v1.7, 없으면 끔 — 배운 글씨는 lessondeck.handLetters) */
+  tidy?: 1 | 2 | 3;
 }
 
 /** 작은 획 기준 (화면 px): 이보다 작은 펜 획은 글씨 — 뗄 때마다 도형 보정이 도형으로 보지 않는다 (0.73까지 늘 28) */
@@ -526,6 +545,7 @@ export function parseHandProfile(raw: unknown): HandProfile | null {
     out.palm = { size: palm.size, young: palm.young, watch: palm.watch };
   if (typeof o.small === "number" && o.small > SMALL_PX && o.small <= SMALL_MAX_PX) out.small = o.small;
   if (o.learn === true) out.learn = true;
+  if (o.tidy === 1 || o.tidy === 2 || o.tidy === 3) out.tidy = o.tidy;
   return out;
 }
 
@@ -591,13 +611,18 @@ export function handSmall(): number {
   return loadHandProfile()?.small ?? SMALL_PX;
 }
 
+/** 지금 이 기기의 내 글씨로 다듬기 세기 (v1.7, 맞춘 적 없으면 0 끄기) */
+export function handTidy(): TidyLevel {
+  return loadHandProfile()?.tidy ?? 0;
+}
+
 /** 손바닥 기준을 말로 ("64px · 0.3초", "58px · 0.35초") — 지켜보는 시간은 50ms 단위 */
 export function palmText(t: PalmTuning): string {
   return `${t.size}px · ${(t.watch / 1000).toFixed(t.watch % 100 ? 2 : 1)}초`;
 }
 
 /** 맞춘 설정 중 기본값과 다른 것을 말로 (설정 창 요약, v0.73) */
-export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce" | "palm" | "small" | "learn">): string[] {
+export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce" | "palm" | "small" | "learn" | "tidy">): string[] {
   const out: string[] = [];
   if (p.gamma !== 1) out.push(`필압 ${gammaWord(p.gamma)}`);
   const trim = p.trim ?? 1;
@@ -606,6 +631,7 @@ export function handSummary(p: Pick<HandProfile, "gamma" | "trim" | "bounce" | "
   if (bounce !== 0) out.push(`튐 잇기 ${BOUNCE_LABELS[bounce]}`);
   if (p.palm) out.push(`손바닥 ${palmText(p.palm)}`);
   if (p.small) out.push(`작은 획 ${p.small}px`);
+  if (p.tidy) out.push(`내 글씨로 다듬기 ${TIDY_LABELS[p.tidy]}`);
   if (p.learn) out.push("평소 필기로 맞추는 중");
   return out;
 }
