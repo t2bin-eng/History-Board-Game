@@ -582,6 +582,8 @@ export function InkCanvas(props: Props) {
       liveCtx.fill();
       liveCtx.setLineDash(neat ? [] : [6 / z, 4 / z]);
       liveCtx.lineWidth = (neat ? 2 : 1.6) / z;
+      // 뾰족한 꺾임이 지우는 자리(아래 m) 밖으로 삐져나와 얼룩이 남지 않게 (v1.9)
+      liveCtx.lineJoin = "round";
       // 종이 위 선이라 어둡게(v0.76)에서도 밝은 종이에 맞춘 짙은 포인트 색
       liveCtx.strokeStyle = cssToken("--paper-accent-text") || "#9c3d15";
       liveCtx.stroke();

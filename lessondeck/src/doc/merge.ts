@@ -1,4 +1,5 @@
 import type { Manifest } from "../store/db";
+import { regroupTwins } from "./twins";
 import type { Stroke } from "../ink/types";
 import { relinkFn, remapStickerAssets } from "./stickers";
 import { newId, newPageId, type Page } from "./types";
@@ -58,6 +59,8 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
     }
     const pageIds = new Map<string, string>();
     for (const p of src.manifest.pages) pageIds.set(p.id, fresh(usedPages, p.id, ids.page));
+    // 필기 분신 (v1.9): 문서마다 묶음을 새로 (같은 문서의 사본끼리 함께 고쳐지지 않게)
+    const twinGroups = new Map<string, string>();
     const hidden = new Set(src.manifest.hidden ?? []);
     for (const p of src.manifest.pages) {
       const page = remapPage(p, pageIds, assetIds);
@@ -65,11 +68,15 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
       pages.push({ id: page.id, docId: src.docId, pageId: p.id });
       if (hidden.has(p.id)) manifest.hidden.push(page.id);
       const strokes = src.ink[p.id];
-      if (strokes?.length) ink[page.id] = strokes;
+      if (strokes?.length) ink[page.id] = regroupTwins(strokes, twinGroups);
     }
     // 교실 화면에 보일 레이어 (v1.6): 모든 문서가 보이기로 한 것만 (가려 둔 답이 합치면서 드러나지 않게)
     const shown = src.manifest.classLayers ?? [1];
     manifest.classLayers = manifest.classLayers ? manifest.classLayers.filter((n) => shown.includes(n)) : [...shown];
+    // 개념 관계도 (v1.9): 뺀 선은 그대로 빼 두고, 옮긴 자리는 한 문서일 때만 (여러 문서면 서로 겹친다)
+    const map = src.manifest.map;
+    if (map?.cut?.length) (manifest.map ??= {}).cut = [...(manifest.map.cut ?? []), ...map.cut];
+    if (map?.at && sources.length === 1) (manifest.map ??= {}).at = Object.fromEntries(Object.entries(map.at).map(([k, v]) => [twinGroups.get(k) ?? k, v]));
     // 녹음 (v0.63): 원본 id만 바꿔 그대로 (획의 시각 t는 그대로라 합친 문서에서도 맞는다)
     for (const r of src.manifest.recordings ?? []) {
       const asset = assetIds.get(r.asset);

@@ -1,5 +1,6 @@
 import { ARROW_HEADS } from "../ink/arrowHeads";
 import { Dial } from "../ui/Dial";
+import { NumberInput } from "../ui/NumberInput";
 import { COMPACT_FRAME_PX } from "./handles";
 import { useSettledZoom } from "./viewMotion";
 import { useLiveIcon } from "./liveIcon";
@@ -51,7 +52,7 @@ import { EMPHASES, MAX_NOTE_W, MIN_NOTE_W, NOTE_COLORS, NOTE_LABEL_MAX, noteOf, 
 import { BOX_FONTS, boxTextStyle, type BoxFormat } from "../doc/boxFonts";
 import { RICH_BG_COLORS, RICH_COLORS } from "../doc/swatches";
 import { ColorGrid } from "../ui/ColorGrid";
-import { BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling, pageNumberLabel } from "../doc/boxes";
+import { BOX_SIZE_MAX, BOX_SIZE_MIN, BOX_SIZES, boxBackground, boxBorder, boxLabel, boxesOf, boxPlainLabel, isAutoPageLink, isDangling, pageNumberLabel } from "../doc/boxes";
 import { layoutBox, leadLength, LINE_HEIGHT } from "../doc/textLayout";
 import { justifyBoxes } from "./justifyDom";
 import { colorOfRange, lineSegments, segmentsOf, spansOf, type TextSeg } from "../doc/textSpans";
@@ -1659,7 +1660,22 @@ function BoxToolbar({
           </div>
           {/* 글자 크기 (v0.56): 돌리는 다이얼로 아무 크기나 + 자주 쓰는 크기 */}
           <div className="box-format-row box-size-row">
-            <Dial value={Math.round(fittedSize)} {...BOX_SIZE_DIAL} scale="log" label="글자 크기" size={76} onChange={(v) => onFontSize(v)} />
+            <div className="box-size-dial">
+              <Dial value={Math.round(fittedSize)} {...BOX_SIZE_DIAL} scale="log" label="글자 크기" size={76} onChange={(v) => onFontSize(v)} />
+              <NumberInput
+                value={Math.round(fittedSize)}
+                min={BOX_SIZE_MIN}
+                max={BOX_SIZE_MAX}
+                label="글자 크기 숫자로"
+                onCommit={onFontSize}
+                onDone={() => {
+                  // 글을 고치던 중이면 쓰던 자리로, 아니면 키보드만 내린다
+                  const ta = editing ? ref.current?.parentElement?.querySelector<HTMLTextAreaElement>(":scope textarea") : null;
+                  if (ta) ta.focus();
+                  else (document.activeElement as HTMLElement | null)?.blur();
+                }}
+              />
+            </div>
             <div className="box-size-presets" role="radiogroup" aria-label="글자 크기">
               {BOX_SIZES.map((v) => {
                 const on = Math.abs(v - fittedSize) < 0.5;

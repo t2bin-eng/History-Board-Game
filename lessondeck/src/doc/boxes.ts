@@ -22,6 +22,9 @@ export function boxBackground(box: Pick<TextBox, "bg" | "color" | "link">): stri
 export const LINK_COLOR = "#1565c0";
 /** 글자 크기 단계 ("페이지 가로 = 1000" 단위) */
 export const BOX_SIZES = [16, 20, 24, 30, 38, 48, 60, 72, 96];
+/** 글자 크기의 끝값. 숫자로 바로 넣을 때는 다이얼(120)보다 크게도 된다 (v1.9) */
+export const BOX_SIZE_MIN = 8;
+export const BOX_SIZE_MAX = 300;
 export const DEFAULT_BOX_SIZE = 24;
 
 export function boxesOf(page: Page | undefined): TextBox[] {

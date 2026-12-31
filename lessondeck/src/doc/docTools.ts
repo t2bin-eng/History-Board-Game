@@ -3,7 +3,7 @@ import { DEFAULT_PRESETS, ERASER_DEFAULT, ERASER_LEVELS } from "../ink/palette";
 import { loadPresets, parsePresets } from "../ink/presets";
 import type { InkTool, PenPreset } from "../ink/types";
 import { cleanToolFormat, type BoxFormat } from "./boxFonts";
-import { BOX_COLORS, DEFAULT_BOX_SIZE } from "./boxes";
+import { BOX_COLORS, BOX_SIZE_MAX, BOX_SIZE_MIN, DEFAULT_BOX_SIZE } from "./boxes";
 import type { BoxBorder } from "./types";
 
 // 문서 기본 서식 (v0.58, SPEC 5장 docs `tools`): 이 문서에서 마지막으로 쓴 펜 바의 펜들 · 고른 펜 · 지우개 · 새 글상자 서식.
@@ -36,8 +36,6 @@ export const LAST_TOOLS_KEY = "lessondeck.lastTools";
 
 /** 새 글상자 기본 (0.57까지 편집 화면을 열 때마다 이 값) */
 export const DEFAULT_BOX: BoxDefaults = { color: BOX_COLORS[0], size: DEFAULT_BOX_SIZE, bg: "auto" };
-const BOX_SIZE_MIN = 8;
-const BOX_SIZE_MAX = 120;
 
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

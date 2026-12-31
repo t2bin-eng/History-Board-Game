@@ -132,6 +132,7 @@ export async function importProject(file: Blob): Promise<string> {
       // 녹음 목록(v0.63)이 빠져 소리 파일만 남던 것도 함께 (v1.6)
       ...(m.recordings?.length ? { recordings: m.recordings } : {}),
       ...(m.classLayers ? { classLayers: m.classLayers } : {}),
+      ...(m.map ? { map: m.map } : {}),
     },
     assets,
     ink,

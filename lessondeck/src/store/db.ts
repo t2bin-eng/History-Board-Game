@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { DocTools } from "../doc/docTools";
-import type { Page, Recording } from "../doc/types";
+import type { MapPrefs, Page, Recording } from "../doc/types";
 import type { Stroke } from "../ink/types";
 
 // 기기 안 저장소 (SPEC 5장 · F8). 문서 = 원본 파일들 + 페이지 순서표(manifest) + 페이지별 필기.
@@ -25,6 +25,8 @@ export interface Manifest {
   recordings?: Recording[];
   /** 교실 화면에 보일 레이어 (v1.6, SPEC 5장 "필기 레이어"). 없으면 기본 판서만 */
   classLayers?: number[];
+  /** 개념 관계도에서 옮긴 자리·뺀 선 (v1.9, SPEC 5장 "선 연결 마인드맵") */
+  map?: MapPrefs;
 }
 
 export interface DocRecord {

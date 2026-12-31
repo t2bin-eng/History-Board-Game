@@ -19,6 +19,7 @@ import {
   Copy,
   CopyPlus,
   ExternalLink,
+  Network,
   NotebookPen,
   Pencil,
   Scissors,
@@ -200,6 +201,12 @@ import { GrowPanel } from "./ui/GrowPanel";
 import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
 import { FnCard } from "./ui/FnCard";
 import { FoldCard } from "./ui/FoldCard";
+import { TwinCard } from "./ui/TwinCard";
+import { TwinPicker } from "./ui/TwinPicker";
+import { twinArea, twinPlaces, untwin } from "./doc/twins";
+import { TwinLayer } from "./view/TwinLayer";
+import { useMindMap } from "./view/useMindMap";
+import { canHoldTwin, useTwins } from "./view/useTwins";
 import { ScratchPad, type PadInk } from "./ui/ScratchPad";
 import { clearSpot, openPad, setPadPrefs, usePadPrefs } from "./lib/scratchPad";
 import { FoldLayer } from "./view/FoldLayer";
@@ -312,6 +319,7 @@ const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
 const TimeMachine = lazy(() => import("./ui/TimeMachine"));
 const CollectDialog = lazy(() => import("./ui/CollectDialog"));
 const BookDialog = lazy(() => import("./ui/BookDialog"));
+const MindMapDialog = lazy(() => import("./ui/MindMapDialog"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -649,12 +657,41 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const mirrored = !aiMode && ((lecture && !cls.on) || aside);
   /** 접히는 필기 (v1.8): 접힌 것은 감춘 레이어처럼 다룬다 */
   const folds = useFolds({ doc, docRef, inkRef, setDoc, setInk, passing: lecture || reading });
-  const joinFoldRef = useRef(folds.join);
-  joinFoldRef.current = folds.join;
+  /** 필기 분신 (v1.9): 한 곳을 고치면 다른 쪽의 같은 필기도 */
+  const twinTold = useRef(false);
+  const twins = useTwins({
+    doc,
+    ink,
+    docRef,
+    inkRef,
+    setDoc,
+    setInk,
+    off: aiMode,
+    onSpread: (ids) => {
+      // 처음 한 번만 알린다 (그 뒤로는 표시가 반짝인다)
+      if (twinTold.current || lecture) return;
+      twinTold.current = true;
+      showToast(`${ids.map((id) => pageNumberLabel(docRef.current.pages, docRef.current.hidden, id)).join("·")}의 분신도 함께 고쳤습니다`);
+    },
+  });
+  const joinRef = useRef((_: string, __: Stroke[], next: Stroke[]) => next);
+  joinRef.current = (pageId, prev, next) => folds.join(pageId, prev, twins.join(pageId, prev, next));
   const hiddenLayers = (pageId: string): LayerMask => (mirrored ? classHidden(classLayers, answered.has(pageId)) : myHidden);
   const hiddenIn = (pageId: string): LayerMask => folds.mask(hiddenLayers(pageId), pageId);
   const hiddenInRef = useRef(hiddenIn);
   hiddenInRef.current = hiddenIn;
+  /** 개념 관계도 (v1.9): 두 필기 사이의 선 */
+  const [mapOpen, setMapOpen] = useState(false);
+  const mind = useMindMap({
+    docRef,
+    inkRef,
+    setDoc,
+    setInk,
+    hiddenRef: hiddenInRef,
+    quiet: aiMode || lecture || reading,
+    onLinked: () => showToast("두 필기가 개념 관계도에 이어졌습니다", { label: "보기", run: () => setMapOpen(true) }),
+  });
+  const watchLink = mind.watch;
   const pageHidden = currentPage ? hiddenIn(currentPage.id) : 0;
   const layer = writingLayer(layerPick, pageHidden);
   const layerRef = useRef({ layer, only: layerOnly });
@@ -1360,9 +1397,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     }
     setInk((b) => {
       const all = b[pageId]?.present ?? NO_STROKES;
-      return applyInk(b, pageId, fullAction(all, { type: how ?? "commit", strokes: how ? next : joinFoldRef.current(pageId, visibleStrokes(all, hidden), next) }, hidden));
+      return applyInk(b, pageId, fullAction(all, { type: how ?? "commit", strokes: how ? next : joinRef.current(pageId, visibleStrokes(all, hidden), next) }, hidden));
     });
-  }, []);
+    if (!how) watchLink(pageId, last);
+  }, [watchLink]);
   const onCommit = useCallback((next: Stroke[], how?: "retract") => void (currentIdRef.current && onCommitPage(currentIdRef.current, next, how)), [onCommitPage]);
   const onScrollCurrent = useCallback((pageId: string) => setCurrentId(pageId), []);
 
@@ -1417,7 +1455,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const g = pageGeometry();
     if (!s || !hasShape(s) || !g) return;
     const shift = 0.03;
-    const copy = withShape({ ...s, id: newId("s") }, { ...s.shape, cx: s.shape.cx + shift, cy: s.shape.cy + (shift * g.size.width) / g.size.height }, g.size);
+    const copy = withShape({ ...untwin(s), id: newId("s") }, { ...s.shape, cx: s.shape.cx + shift, cy: s.shape.cy + (shift * g.size.width) / g.size.height }, g.size);
     inkAction({ type: "commit", strokes: [...strokesRef.current, copy] });
     setSelectedShape(copy.id);
   };
@@ -1584,7 +1622,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const sh = inkShift();
     const atPx: [number, number] | null = at ? [(at.x + sh.x) * to.width, (at.y + sh.y) * to.height] : null;
     const m = pasteAffine(c.strokes, from, to, atPx, nudge);
-    return transformStrokes(c.strokes, m, from, to).map((s) => ({ ...plain(s), id: newId("s") }));
+    return transformStrokes(c.strokes, m, from, to).map((s) => ({ ...untwin(plain(s)), id: newId("s") }));
   };
   const pasteInk = (c: InkClip, at?: { x: number; y: number }) => {
     const here = c.docId === docRef.current.id && c.pageId === currentIdRef.current;
@@ -1625,6 +1663,20 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setSelection(null);
     setSelDragging(false);
     showToast("필기를 접었습니다. 아이콘을 누르면 펼쳐지고, 길게 누르면 이름을 붙일 수 있습니다");
+  };
+  /** 분신 (v1.9): 고른 필기를 다른 쪽에도. 어느 쪽에 둘지 고르는 창을 연다 */
+  const twinSelection = () => {
+    if (!selection) return;
+    twins.ask(selection.pageId, { ids: selection.ids });
+    setSelection(null);
+    setSelDragging(false);
+  };
+  const placeTwins = (ids: string[]) => {
+    const res = twins.place(ids);
+    if (!res) return;
+    // 방금 만든 쪽은 아직 번호가 없다
+    const where = res.pages.map((id) => pageNumberLabel(docRef.current.pages, docRef.current.hidden, id) ?? "새 쪽");
+    showToast(`${where.length > 4 ? `${where.length}곳` : where.join("·")}에 분신을 두었습니다`, { label: "실행 취소", run: res.undo });
   };
   // 다른 페이지로 가거나, 고른 획이 다른 데서 바뀌면(실행 취소·지우개·동기화) 놓는다
   useEffect(() => {
@@ -2582,6 +2634,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [bookOpen, setBookOpen] = useState(false);
   const collectItem = { label: "모아 보기", note: "기능 스티커로 모은 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
   const bookItem = { label: "단권화 노트", note: "여러 문서에서 형광펜으로 칠한 곳을 색별로 한데", icon: <BookMarked size={18} />, onSelect: () => setBookOpen(true) };
+  const mapItem = { label: "개념 관계도", note: "선으로 이은 필기를 한 그림으로", icon: <Network size={18} />, onSelect: () => setMapOpen(true) };
+  const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem]] };
   // 모아 보기·기기 알림에서 "그 쪽으로": 이 문서면 넘기고, 다른 문서면 저장하고 연다
   const goPlaceRef = useRef<(to: Place) => void>(() => undefined);
   goPlaceRef.current = (to) => {
@@ -2921,7 +2975,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       // 올가미로 복사한 필기 (v0.43): 그 획을 담은 빈 페이지 (가로 기준 같은 크기·자리)
       const to = { width: 1000, height: 1000 / blank.aspect };
       const from = { width: 1000, height: 1000 * c.clip.aspect };
-      const strokes = transformStrokes(c.clip.strokes, pasteAffine(c.clip.strokes, from, to, null, false), from, to).map((s) => ({ ...plain(s), id: newId("s") }));
+      const strokes = transformStrokes(c.clip.strokes, pasteAffine(c.clip.strokes, from, to, null, false), from, to).map((s) => ({ ...untwin(plain(s)), id: newId("s") }));
       setDoc((d) => ({ ...d, pages: insertPages(d.pages, index, [blank]) }));
       setInk((b) => ({ ...b, [blank.id]: { past: [], present: strokes, future: [] } }));
     } else if (c.kind === "boxes") {
@@ -3098,7 +3152,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const k = fit / z;
     const tx = (at.x - g.rect.left) / z + sh.x * g.size.width - k * b.x0;
     const ty = (at.y - g.rect.top) / z + sh.y * g.size.height - k * b.y0;
-    const placed = transformStrokes(list, [k, 0, 0, k, tx, ty], from, g.size).map((s) => pastedHere({ ...plain(s), id: newId("s") }));
+    const placed = transformStrokes(list, [k, 0, 0, k, tx, ty], from, g.size).map((s) => pastedHere({ ...untwin(plain(s)), id: newId("s") }));
     inkAction({ type: "commit", strokes: [...strokesRef.current, ...placed] });
     if (lecture) showToast("본문에 넣었습니다", { label: "실행 취소", run: () => undoRef.current() });
     else {
@@ -3549,8 +3603,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           !aiMode && toolsItem,
           !aiMode && padItem,
           !aiMode && quizItem,
-          !aiMode && collectItem,
-          !aiMode && bookItem,
+          !aiMode && gatherItem,
           !aiMode && currentPage && timeItem(),
           {
             label: "보기",
@@ -4278,6 +4331,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     }}
                   />
                 )}
+                {!aiMode && !lecture && !reading && twins.live.size > 0 && (
+                  <TwinLayer
+                    size={size}
+                    strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenIn(page.id))}
+                    live={twins.live}
+                    pulse={twins.pulse}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                    onCard={(at) => {
+                      setCurrentId(page.id);
+                      twins.openCard({ pageId: page.id, at });
+                    }}
+                  />
+                )}
                 {fns.picking && <AreaPicker onPick={(r) => fns.picked(page.id, r.area, r.at)} />}
                 {!aiMode && (
                   <InstrumentLayer
@@ -4379,6 +4445,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                       onRewidth={rewidthSelection}
                       onOrder={reorderSelection}
                       onFold={aiMode || isInteractivePage(page) ? undefined : foldSelection}
+                      onTwin={aiMode || !canHoldTwin(page) ? undefined : twinSelection}
                       onDone={() => setSelection(null)}
                     />
                   );
@@ -5256,6 +5323,46 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         </Suspense>
       )}
       {(() => {
+        const at = twins.card;
+        const spots = at && at.pageId === currentPage?.id ? twins.live.get(twinPlaces(pageInk?.present).get(at.at)?.g ?? "") : undefined;
+        if (!at || !spots) return null;
+        const count = twinPlaces(pageInk?.present).get(at.at)!.strokes.length;
+        return (
+          <TwinCard
+            key={at.at}
+            spot={at}
+            spots={spots.map((spot) => ({ spot, label: pageNumberLabel(doc.pages, doc.hidden, spot.pageId) ?? "" }))}
+            onGo={(to) => {
+              twins.closeCard();
+              setCurrentId(to.pageId);
+              const page = doc.pages.find((p) => p.id === to.pageId);
+              const a = page && twinArea(twinPlaces(ink[to.pageId]?.present).get(to.at)?.strokes ?? NO_STROKES, { width: 1000, height: 1000 / pageAspect(page, doc.assets) });
+              if (a) fns.light(to.pageId, { x: a.x0, y: a.y0, w: a.x1 - a.x0, h: a.y1 - a.y0 });
+            }}
+            onMore={() => twins.ask(at.pageId, { at: at.at })}
+            onRelease={() => {
+              twins.release(at);
+              showToast("이제 여기는 따로 고쳐집니다");
+            }}
+            onRemove={() => {
+              twins.remove(at);
+              showToast(`여기의 필기 ${count}획을 지웠습니다. 다른 쪽은 그대로입니다`, { label: "실행 취소", run: () => undoRef.current() });
+            }}
+            onClose={twins.closeCard}
+          />
+        );
+      })()}
+      {twins.placing && (
+        <TwinPicker
+          doc={{ ...doc, pages: doc.pages.map(seenPage) }}
+          pageId={twins.placing.pageId}
+          inkOf={seenInk}
+          placed={twins.placedOn(twins.placing.pageId, twins.placing.ids)}
+          onPlace={placeTwins}
+          onClose={twins.cancel}
+        />
+      )}
+      {(() => {
         const at = folds.card;
         const fold = at && at.pageId === currentPage?.id ? foldsOf(currentPage).find((f) => f.id === at.id) : undefined;
         const count = fold ? (foldInk(pageInk?.present ?? NO_STROKES).get(fold.id)?.length ?? 0) : 0;
@@ -5376,6 +5483,42 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               goToPlace(to);
             }}
             onClose={() => setBookOpen(false)}
+          />
+        </Suspense>
+      )}
+      {mapOpen && currentPage && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <MindMapDialog
+            doc={doc}
+            pageId={currentPage.id}
+            inkOf={seenInk}
+            scan={mind.scan}
+            onPrefs={mind.patch}
+            onGo={({ pageId, box }) => {
+              setMapOpen(false);
+              const h = 1000 / pageAspect(doc.pages.find((p) => p.id === pageId) ?? currentPage, doc.assets);
+              goToPlace({ docId: doc.id, pageId, area: { x: (box.x0 - 10) / 1000, y: (box.y0 - 10) / h, w: (box.x1 - box.x0 + 20) / 1000, h: (box.y1 - box.y0 + 20) / h } });
+            }}
+            onPage={(map, at) => {
+              const made = mind.toPage(map, at, currentPage.id);
+              if (!made) return;
+              setMapOpen(false);
+              setCurrentId(made.id);
+              showToast("관계도를 새 쪽에 옮겼습니다. 필기는 분신이라 함께 고쳐집니다", {
+                label: "실행 취소",
+                run: () => {
+                  setCurrentId(currentPage.id);
+                  made.undo();
+                },
+              });
+            }}
+            onClose={() => setMapOpen(false)}
           />
         </Suspense>
       )}

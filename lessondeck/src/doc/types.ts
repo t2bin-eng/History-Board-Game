@@ -301,6 +301,8 @@ export type Page = (
   cut?: PageCut;
   /** 접히는 필기 (v1.8, doc/folds) */
   folds?: Fold[];
+  /** 개념 관계도로 만든 쪽 (v1.9): 여기로 옮겨 넣은 글상자·스티커 id → 원래 것의 id (같은 개념으로 보게) */
+  map?: Record<string, string>;
 };
 
 /** iframe으로 띄우는 페이지 (화면 비율을 고를 수 있음) */
@@ -320,6 +322,16 @@ export interface DocState {
   recordings?: Recording[];
   /** 교실 화면에 보일 레이어 (v1.6). 없으면 기본 판서만 */
   classLayers?: number[];
+  /** 선 연결 마인드맵 (v1.9, doc/mindmap) */
+  map?: MapPrefs;
+}
+
+/** 개념 관계도에서 손댄 것 (v1.9, SPEC 5장 "선 연결 마인드맵"). 관계 자체는 저장하지 않고 필기에서 찾는다 */
+export interface MapPrefs {
+  /** 옮긴 덩어리들의 가운데 (관계도 좌표) */
+  at?: Record<string, [number, number]>;
+  /** 관계도에서 뺀 선·화살표의 id */
+  cut?: string[];
 }
 
 export const A4_PORTRAIT = 210 / 297;

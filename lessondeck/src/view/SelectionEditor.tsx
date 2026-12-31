@@ -9,6 +9,7 @@ import { HIGHLIGHT_LAYER_STYLE, isHighlighter, strokeColor, strokeOpacity } from
 import { frameAffine, resizeFrame, rotateFrame, type Pt, type SelFrame, type SelHandle } from "../ink/selection";
 import type { Stroke } from "../ink/types";
 import { FoldGlyph } from "./FoldLayer";
+import { TwinGlyph } from "./TwinLayer";
 
 type Gesture = { kind: "move"; p0: Pt; moved: boolean } | { kind: "resize"; handle: SelHandle } | { kind: "rotate" };
 
@@ -33,6 +34,8 @@ interface Props {
   onOrder: (to: "front" | "back") => void;
   /** 아이콘 하나로 접기 (v1.8). 없으면 단추를 두지 않는다 */
   onFold?: () => void;
+  /** 다른 쪽에도 두기 — 필기 분신 (v1.9). 없으면 단추를 두지 않는다 */
+  onTwin?: () => void;
   onDone: () => void;
 }
 
@@ -229,6 +232,11 @@ export function SelectionEditor(props: Props) {
             {props.onFold && (
               <button aria-label="고른 필기 접기" title="접기 (작은 아이콘으로)" onClick={props.onFold}>
                 <FoldGlyph open={false} px={18} />
+              </button>
+            )}
+            {props.onTwin && (
+              <button aria-label="다른 쪽에도 두기 (분신)" title="분신 (다른 쪽에도 두고 함께 고치기)" onClick={props.onTwin}>
+                <TwinGlyph px={18} />
               </button>
             )}
             <button className="primary" aria-label="고르기 끝" title="완료" onClick={props.onDone}>

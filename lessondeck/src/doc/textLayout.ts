@@ -217,7 +217,8 @@ export function layoutBox(box: TextBox, label: string, heightRatio: number, meas
     return { size, lines, ends, chrome, fitted: true, ...(flow ? { justifyWidth: inner } : {}) };
   }
   const size = box.size;
-  const maxWidth = Math.max(size * 4, (1 - box.x) * 1000 - 4) - size * chromeWidth(chrome);
+  // 오른쪽 끝이라도 네 글자는 한 줄에. 숫자로 넣은 아주 큰 글자(v1.9, 120 넘음)는 그 폭에서 멈춰 쪽 밖으로 길게 나가지 않게
+  const maxWidth = Math.max(Math.min(size, 120) * 4, (1 - box.x) * 1000 - 4) - size * chromeWidth(chrome);
   const { lines, ends } = wrapParagraphs(text, maxWidth, size, measure, flow);
   return { size, lines, ends, chrome, fitted: false, ...(flow ? { justifyWidth: Math.max(0, ...lines.map((l) => measure(l, size))) } : {}) };
 }

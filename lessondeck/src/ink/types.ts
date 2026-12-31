@@ -41,6 +41,15 @@ export interface Stroke {
   layer?: number;
   /** 접히는 필기 (v1.8, doc/folds): 이 획이 든 묶음 — 페이지 folds의 id */
   fold?: string;
+  /** 필기 분신 (v1.9, doc/twins): 여러 자리에 둔 같은 필기 */
+  twin?: TwinMark;
+}
+
+/** 분신의 표시 (v1.9, SPEC 5장): g 같은 내용의 묶음, at 이 자리, n 다른 자리의 같은 획과 짝짓는 이름 */
+export interface TwinMark {
+  g: string;
+  at: string;
+  n: string;
 }
 
 /** 펜 종류 (v0.41, SPEC 5장 "펜 종류·불투명도") */

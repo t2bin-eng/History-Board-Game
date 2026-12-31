@@ -99,6 +99,20 @@ describe("문서 복제", () => {
     ]);
   });
 
+  it("개념 관계도(v1.9): 뺀 선은 합쳐도 빼 두고, 옮긴 자리는 한 문서일 때만 — 분신 묶음은 새 이름으로", () => {
+    const a = source("A", "가");
+    a.manifest.map = { at: { k1: [10, 20], g1: [30, 40] }, cut: ["l1"] };
+    a.ink.p1 = [{ ...stroke("k1"), twin: { g: "g1", at: "t1", n: "k1" } }];
+    const b = source("B", "나");
+    b.manifest.map = { cut: ["l2"] };
+    const one = planMerge([a], "가 (사본)", ids);
+    const g = one.ink.p1[0].twin!.g;
+    expect(g).not.toBe("g1");
+    expect(one.manifest.map).toEqual({ at: { k1: [10, 20], [g]: [30, 40] }, cut: ["l1"] });
+    expect(planMerge([a, b], "합본", ids).manifest.map).toEqual({ cut: ["l1", "l2"] });
+    expect(planMerge([source("C", "다")], "다", ids).manifest.map).toBeUndefined();
+  });
+
   it("사본 제목: (사본) → (사본 2) …, 사본의 사본은 겹치지 않게", () => {
     expect(copyTitle("수업", ["수업"])).toBe("수업 (사본)");
     expect(copyTitle("수업", ["수업", "수업 (사본)"])).toBe("수업 (사본 2)");
