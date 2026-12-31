@@ -26,6 +26,8 @@ import { LASSO_TAP_PX } from "./selection";
 import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL, writingSmall } from "./doubleTap";
 import type { InkPoint, PenNib, Stroke, Tool } from "./types";
 import { liveTap } from "./liveTap";
+import { penSoundDown, penSoundMove, penSoundUp } from "./penSound";
+import { kindOf } from "./penTexture";
 import { layerOf, type LayerId } from "../doc/layers";
 
 /** 픽셀 지우개 (v1.2): 다각형 계산은 이 지우개를 쓸 때만 불러온다 */
@@ -825,6 +827,8 @@ export function InkCanvas(props: Props) {
         startT: performance.now(),
         scale: scaleOf(rect),
       };
+      // 필기구 소리 (v1.10): 켜 둔 때만. 레이저·올가미·가위는 소리 없음
+      if (mode === "draw" || mode === "erase") penSoundDown(kindOf(mode === "erase" ? "eraser" : style.tool, style.nib), e.clientX, e.clientY, e.timeStamp);
       if (mode === "erase") {
         eraseAt([e], gesture);
         const { x, y } = toPagePx(e, rect);
@@ -1104,6 +1108,7 @@ export function InkCanvas(props: Props) {
         return;
       }
       const events = coalesced.length ? coalesced : [e];
+      penSoundMove(e.clientX, e.clientY, e.timeStamp, e.pointerType === "pen" ? e.pressure : 0.5);
 
       if (gesture.mode === "erase") {
         eraseAt(events, gesture);
@@ -1217,6 +1222,7 @@ export function InkCanvas(props: Props) {
     /** 획 마무리: 저장(지우개면 지운 결과), 취소된 손가락 획은 버린다 */
     const settle = (g: Gesture, cancelled: boolean) => {
       gesture = null;
+      penSoundUp();
       clearTimeout(g.holdTimer);
       // 긋던 획은 확정 층에 그린 뒤에 지운다 (깜빡임, v0.50). 남기지 않는 획은 바로 지운다 (clearStale)
       const drawing = g.mode !== "erase" && g.mode !== "laser" && g.mode !== "lasso";
@@ -1436,6 +1442,7 @@ export function InkCanvas(props: Props) {
     };
 
     const cancelGesture = () => {
+      penSoundUp();
       if (gesture) clearTimeout(gesture.holdTimer);
       if (gesture?.mode === "laser") endLaser(gesture);
       else if (gesture?.mode === "draw") liveOut()?.stroke(null, []);
@@ -1464,6 +1471,7 @@ export function InkCanvas(props: Props) {
       else {
         const g = gesture;
         gesture = null;
+        penSoundUp();
         clearLive();
         if (g.erased) propsRef.current.onCommit(g.working);
       }

@@ -201,6 +201,8 @@ import { GrowPanel } from "./ui/GrowPanel";
 import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
 import { FnCard } from "./ui/FnCard";
 import { FoldCard } from "./ui/FoldCard";
+import { preparePenSound, quietPenSound, usePenSound } from "./ink/penSound";
+import { kindOf } from "./ink/penTexture";
 import { TwinCard } from "./ui/TwinCard";
 import { TwinPicker } from "./ui/TwinPicker";
 import { twinArea, twinPlaces, untwin } from "./doc/twins";
@@ -861,6 +863,21 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   // ── 필기와 함께 녹음 (v0.63, SPEC 6장 "녹음") ──
   const recState = useRecorder();
   const recordingHere = recState.docId === doc.id && recState.phase !== "idle";
+  // 필기구 소리 (v1.10): 강의 모드·녹음 중·교실 화면을 띄운 동안에는 내지 않는다. 쓸 펜의 소리는 미리 만들어 둔다
+  const penSoundOn = usePenSound().on;
+  useEffect(() => quietPenSound("lecture", lecture), [lecture]);
+  useEffect(() => quietPenSound("class", cls.on), [cls.on]);
+  useEffect(() => quietPenSound("rec", recState.phase !== "idle" && recState.phase !== "paused"), [recState.phase]);
+  useEffect(
+    () => () => {
+      for (const why of ["lecture", "class", "rec"]) quietPenSound(why, false);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!penSoundOn) return;
+    preparePenSound(kindOf(tool === "eraser" ? "eraser" : activePreset.tool, activePreset.nib));
+  }, [penSoundOn, tool, activePreset.tool, activePreset.nib]);
   const [recPanel, setRecPanel] = useState(false);
   const fnsRef = useRef<ReturnType<typeof useStickerFns> | null>(null);
   /** 마친 녹음을 이 문서에 넣는다 (원본 파일 + 녹음 목록), 기기에 적어 둔 것은 지운다 */

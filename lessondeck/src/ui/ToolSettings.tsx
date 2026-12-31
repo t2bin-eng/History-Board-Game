@@ -1,13 +1,16 @@
 import { art } from "./art";
 import { Dial } from "./Dial";
+import { isNativeApp } from "../lib/platform";
 import { useTheme } from "../lib/theme";
-import { Check, PenLine, Pipette, Trash2 } from "lucide-react";
+import { Check, PenLine, Pipette, Trash2, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { RICH_COLORS, RICH_HIGHLIGHTERS } from "../doc/swatches";
 import { ERASER_MODES, ERASER_TARGETS, isColorTarget, type EraserMode, type EraserTarget } from "../ink/eraser";
 import { PEN_BUTTON_ACTIONS, type PenButtonAction } from "../ink/penButton";
 import { ERASER_LEVELS, HIGHLIGHTER_ALPHA, WIDTH_LEVELS } from "../ink/palette";
 import { normalizeHex } from "../ink/recentColors";
+import { previewPenSound, setPenSound, SOUND_LEVELS, usePenSound } from "../ink/penSound";
+import { kindOf, type SoundKind } from "../ink/penTexture";
 import { STABILIZE_LEVELS, type StabilizeLevel } from "../ink/smoothing";
 import { handSummary, type HandProfile } from "../ink/handProfile";
 import { TIDY_LABELS, type TidyLevel } from "../ink/handShapes";
@@ -186,6 +189,42 @@ function TidyRow({ stabilize: { tidy, onTidy } }: { stabilize: StabilizeProps })
           </button>
         ))}
       </div>
+    </>
+  );
+}
+
+/** 필기구 소리 (v1.10): 켜거나 크기를 고르면 지금 펜의 소리를 들려준다. 펜·지우개 창에 같은 칸 */
+function SoundRow({ kind }: { kind: SoundKind }) {
+  const { on, level } = usePenSound();
+  const change = (patch: Parameters<typeof setPenSound>[0]) => {
+    setPenSound(patch);
+    if (patch.on !== false) previewPenSound(kind);
+  };
+  return (
+    <>
+      <div className="ts-row ts-toggles" aria-label="필기구 소리">
+        <Toggle on={on} onChange={(v) => change({ on: v })} label="필기구 소리" hint="도구마다 다르게" />
+        {on && (
+          <button className="ts-target ts-listen" onClick={() => previewPenSound(kind)}>
+            <Volume2 size={16} /> 들어 보기
+          </button>
+        )}
+      </div>
+      {on && (
+        <>
+          <div className="ts-row ts-targets" role="radiogroup" aria-label="소리 크기">
+            {SOUND_LEVELS.map((l) => (
+              <button key={l.id} role="radio" aria-checked={level === l.id} className={`ts-target${level === l.id ? " active" : ""}`} onClick={() => change({ level: l.id })}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+          <small className="ts-sound-note">
+            강의 모드와 녹음 중에는 나지 않습니다.
+            {isNativeApp && " 두 소리가 겹치면 태블릿 설정의 S펜 소리를 끄세요."}
+          </small>
+        </>
+      )}
     </>
   );
 }
@@ -451,6 +490,7 @@ export function ToolSettings(props: Props) {
               <TidyRow stabilize={props.stabilize} />
             </>
           )}
+          <SoundRow kind={kindOf(props.preset.tool, props.preset.nib)} />
             </>
           )}
           {tab === "spen" && (
@@ -554,6 +594,7 @@ export function ToolSettings(props: Props) {
               ))}
             </div>
           )}
+          <SoundRow kind="eraser" />
           <button className="ts-danger" disabled={!!eraserColor && !eraserColorCount} onClick={props.onClearPage}>
             <Trash2 size={16} /> {eraserColor ? (eraserColorCount ? `이 색 모두 지우기 (${eraserColorCount}획)` : "이 페이지에는 이 색이 없습니다") : (ERASER_TARGETS.find((t) => t.id === props.eraserTarget)?.clearLabel ?? "필기 지우기")}
           </button>

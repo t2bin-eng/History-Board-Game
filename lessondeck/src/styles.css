@@ -16123,3 +16123,21 @@ body:has(.tm-panel) .toast {
   color: var(--text-muted);
   font-size: 13.5px;
 }
+
+/* ── 필기구 소리 (v1.10) ── */
+.ts-listen {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ts-sound-note {
+  display: block;
+  margin: 6px 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
