@@ -57,6 +57,7 @@ import {
   History,
   ImageDown,
   Trash2,
+  Tag,
   Type,
   Undo2,
   Lock,
@@ -141,7 +142,6 @@ import {
   type BoxArrow,
   type BoxBorder,
   type MathSpec,
-  type FnKind,
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
@@ -198,6 +198,7 @@ import { useScissors } from "./view/useScissors";
 import { type Frame, frameOf as cutFrameOf, hasShape as hasCutShape, moveStrokes } from "./doc/pageCut";
 import { canGrow, type GrowSide } from "./doc/pageGrow";
 import { GrowPanel } from "./ui/GrowPanel";
+import { boxTaggable, collectTagged, knownTags, objectTagText, retag, stickerKind, stickerTaggable, tagCounts, TAGGED_KINDS, tagsIn, tagsToast, type TagItem } from "./doc/objectTags";
 import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
 import { FnCard } from "./ui/FnCard";
 import { FoldCard } from "./ui/FoldCard";
@@ -260,6 +261,7 @@ import { AI_SHOT_ID, type AiRequest } from "./doc/aiScratch";
 import { AiBar, AiIcon } from "./ui/AiBar";
 import { usePersistentFlag } from "./lib/usePersistentFlag";
 import { collectAssets, importAssets } from "./store/assetTransfer";
+import { takeTagged, usedTags } from "./store/tagStore";
 import { appendRecording, deleteAsset, getDoc, putAsset, saveDocTools, saveInk, saveManifest, setThumb, toManifest, type OpenedDoc } from "./store/docStore";
 import { duplicateDoc } from "./store/create";
 import { clearPending, pauseRecording, pendingRecording, recorderState, resumeRecording, startRecording, stopRecording, useRecorder, type RecResult } from "./lib/recorder";
@@ -267,7 +269,8 @@ import { clock, recordingTitle } from "./lib/recordings";
 import { RecordBar, RecordingsPanel } from "./ui/RecordingPanel";
 import { defaultTools, makeTools, saveLastTools, sameTools } from "./doc/docTools";
 import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
-import { PdfExportDialog, type PdfChoice } from "./ui/DocDialogs";
+import type { CollectTab } from "./ui/CollectDialog";
+import { PdfExportDialog, TagDialog, type PdfChoice } from "./ui/DocDialogs";
 import { readSystemClipboard, systemClipStamp, type SystemClip } from "./lib/systemClipboard";
 import { exportProject, PROJECT_EXT } from "./store/projectFile";
 import { AddPageMenu } from "./ui/AddPageMenu";
@@ -307,6 +310,8 @@ import type { LongPress } from "./view/PageView";
 import { PageView } from "./view/PageView";
 import { StickerEditor } from "./view/StickerEditor";
 import { shownBox } from "./view/stickerGeometry";
+import { usedAreas } from "./view/usedAreas";
+import { boxRectPx } from "./view/boxGeometry";
 import { StickerLayer } from "./view/StickerLayer";
 import { SPOTLIGHT_SIZES } from "./view/Spotlight";
 import { PopupLayer, type PopupInk } from "./view/PopupLayer";
@@ -2646,13 +2651,77 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     revealed,
   });
   fnsRef.current = fns;
-  const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
+  const [collect, setCollect] = useState<{ start?: CollectTab; tag?: string } | null>(null);
   const closeCollect = useCallback(() => setCollect(null), []);
   const [bookOpen, setBookOpen] = useState(false);
-  const collectItem = { label: "모아 보기", note: "기능 스티커로 모은 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
+  const collectItem = { label: "모아 보기", note: "태그를 붙인 자료와 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
   const bookItem = { label: "단권화 노트", note: "여러 문서에서 형광펜으로 칠한 곳을 색별로 한데", icon: <BookMarked size={18} />, onSelect: () => setBookOpen(true) };
   const mapItem = { label: "개념 관계도", note: "선으로 이은 필기를 한 그림으로", icon: <Network size={18} />, onSelect: () => setMapOpen(true) };
   const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem]] };
+  // ── 자료 태그 (v1.11, SPEC 6장 "태그로 모아 보기") ──
+  const [tagging, setTagging] = useState<{ id: string; what: string; known: string[] } | null>(null);
+  const openTags = async (id: string, what: string) => {
+    const here = tagCounts(collectTagged([docRef.current])).map((t) => t.tag);
+    const used = await usedTags().catch(() => []);
+    setTagging({ id, what, known: knownTags([...new Set([...here, ...used])]) });
+  };
+  const retagHere = (ids: ReadonlySet<string>, add: string[], remove: string[]) => setDoc((d) => ({ ...d, pages: retag(d.pages, ids, add, remove) }));
+  const taggedNow = (id: string) => tagsIn(findBox(id) ?? findSticker(id)?.sticker ?? {});
+  const taggedName = (x: Sticker) => TAGGED_KINDS.find((k) => k.kind === stickerKind(x))!.name;
+  /** 길게 누르기 메뉴의 "태그" */
+  const tagItem = (id: string, what: string): MenuRow[number] => {
+    const now = taggedNow(id);
+    return { label: "태그", note: now.length ? now.map((t) => `#${t}`).join(" ") : undefined, icon: <Tag size={18} />, onSelect: () => void openTags(id, what) };
+  };
+  /** 이 쪽의 빈자리 (가로 1000 좌표): 지금 화면에 보이는 곳 → 쪽 전체. 다 찼으면 가장 덜 겹치는 곳 */
+  const emptyPlace = (page: Page, w: number, h: number, size: { width: number; height: number }) => {
+    const taken = usedAreas(page, docRef.current, inkRef.current[page.id]?.present ?? NO_STROKES, size);
+    const edge = 20;
+    const whole = { x0: edge, y0: edge, x1: size.width - edge, y1: size.height - edge };
+    const r = pageGeometry()?.rect;
+    const area = document.querySelector(".page-area")?.getBoundingClientRect();
+    const seen = r?.width &&
+      area && {
+        x0: Math.max(whole.x0, ((area.left - r.left) / r.width) * size.width + edge),
+        y0: Math.max(whole.y0, ((area.top - r.top) / r.height) * size.height + edge),
+        x1: Math.min(whole.x1, ((area.right - r.left) / r.width) * size.width - edge),
+        y1: Math.min(whole.y1, ((area.bottom - r.top) / r.height) * size.height - edge),
+      };
+    if (seen && seen.x1 - seen.x0 >= w && seen.y1 - seen.y0 >= h) {
+      const at = clearSpot(w, h, seen, taken);
+      if (!taken.some((t) => t.x1 > at.x && t.x0 < at.x + w && t.y1 > at.y && t.y0 < at.y + h)) return at;
+    }
+    return clearSpot(w, h, whole, taken);
+  };
+  /** 모아 보기에서 "이 쪽에 넣기" */
+  const insertTagged = async (it: TagItem) => {
+    setCollect(null);
+    try {
+      const got = await takeTagged(it, docRef.current);
+      const page = docRef.current.pages.find((p) => p.id === currentIdRef.current);
+      if (!got || !page) {
+        showToast("자료를 찾지 못했습니다");
+        return;
+      }
+      const size = { width: 1000, height: 1000 / pageAspect(page, docRef.current.assets) };
+      if ("box" in got) {
+        const r = boxRectPx(got.box.boxes[0], got.box.labels[0], size, true);
+        const to = emptyPlace(page, r.w, r.h, size);
+        pasteClip(got.box, { x: to.x / size.width, y: to.y / size.height });
+      } else {
+        const { stickers, heights } = got.sticker;
+        const icon = stickers[0].popup?.w;
+        const [w, h] = icon ? [icon * size.width, icon * size.width] : [stickers[0].w * size.width, heights[0] * size.height];
+        const to = emptyPlace(page, w, h, size);
+        // 붙여넣기는 큰 그림의 가운데를 이 자리에 맞춘다
+        await pasteStickers(got.sticker, { x: to.x / size.width + stickers[0].w / 2, y: to.y / size.height + heights[0] / 2 });
+      }
+      showToast(`${it.docId === docRef.current.id ? `${it.pageNo ?? "숨긴 "}쪽` : `‘${it.title}’`}의 자료를 이 쪽에 넣었습니다. 끌어서 옮기세요`);
+    } catch (err) {
+      console.error(err);
+      showToast("자료를 넣지 못했습니다");
+    }
+  };
   // 모아 보기·기기 알림에서 "그 쪽으로": 이 문서면 넘기고, 다른 문서면 저장하고 연다
   const goPlaceRef = useRef<(to: Place) => void>(() => undefined);
   goPlaceRef.current = (to) => {
@@ -3280,6 +3349,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               openLink,
               { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setBoxLocked(id, false) },
               !aiMode && !!box.veil && quizItem,
+              !aiMode && boxTaggable(box) && tagItem(id, "글상자"),
               !box.veil && {
                 label: "화살표",
                 icon: <MoveUpRight size={18} />,
@@ -3348,6 +3418,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setSelectedBox(id);
               },
             },
+            !aiMode && boxTaggable(box) && tagItem(id, "글상자"),
             !aiMode && !box.veil && layerItem(layerOf(box), (to) => editBoxes(id, (pages, pageId) => boxToLayer(pages, pageId, id, to))),
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setBoxLocked(id, true) },
           ],
@@ -3388,6 +3459,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             fnItems(id),
             [
               { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setStickerLocked(id, false) },
+              !aiMode && stickerTaggable(found.sticker) && tagItem(id, taggedName(found.sticker)),
               found.sticker.popup && {
                 label: "화살표",
                 icon: <MoveUpRight size={18} />,
@@ -3442,6 +3514,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 ],
               ],
             },
+            !aiMode && stickerTaggable(found.sticker) && tagItem(id, taggedName(found.sticker)),
             !aiMode && layerItem(layerOf(found.sticker), (to) => editSticker(id, (pages, pageId) => stickerToLayer(pages, pageId, id, to))),
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setStickerLocked(id, true) },
             // 팝업 그림에서 화살표 (v0.52)
@@ -5476,14 +5549,39 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           <CollectDialog
             live={{ doc, inkOf: (id) => inkRef.current[id]?.present ?? NO_STROKES }}
             start={collect.start}
+            tag={collect.tag}
             onGo={(to) => {
               setCollect(null);
               goToPlace(to);
             }}
             onPatch={(id, fn) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { fn }))}
+            onRetag={retagHere}
+            onInsert={(it) => void insertTagged(it)}
             onClose={closeCollect}
           />
         </Suspense>
+      )}
+      {tagging && (
+        <TagDialog
+          titles={[tagging.what]}
+          docTags={[taggedNow(tagging.id)]}
+          known={tagging.known}
+          about={objectTagText(tagging.what)}
+          onGather={
+            taggedNow(tagging.id).length
+              ? () => {
+                  setTagging(null);
+                  setCollect({ start: "tag", tag: taggedNow(tagging.id)[0] });
+                }
+              : undefined
+          }
+          onClose={() => setTagging(null)}
+          onSave={(add, remove) => {
+            retagHere(new Set([tagging.id]), add, remove);
+            setTagging(null);
+            showToast(tagsToast(add, remove));
+          }}
+        />
       )}
       {bookOpen && (
         <Suspense

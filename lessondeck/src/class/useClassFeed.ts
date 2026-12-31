@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { hidesLayer, layerOf, visibleStrokes, type LayerMask } from "../doc/layers";
+import { withoutTags } from "../doc/objectTags";
 import { pageAssetIds } from "../doc/pageClip";
 import type { DocState, Page } from "../doc/types";
 import { liveTap } from "../ink/liveTap";
@@ -56,7 +57,7 @@ export function useClassFeed(f: Feed) {
     }
     const metas = Object.fromEntries(pageAssetIds(page).flatMap((id) => (doc.assets[id] ? [[id, assetMeta(doc.assets[id])]] : [])));
     const order = pageOrder(page, doc);
-    postClass({ t: "page", docId: doc.id, page, metas, at: f.at, order, hidden: order.length ? doc.hidden : [] });
+    postClass({ t: "page", docId: doc.id, page: withoutTags(page), metas, at: f.at, order, hidden: order.length ? doc.hidden : [] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, round, doc.id, page, metaKey, orderKey, f.at]);
 

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, FileDown, FileUp, FolderPlus, Layers, Minus, Palette, Plus, Settings, Tag } from "lucide-react";
 import { cleanTag, TAG_MAX_LEN, TAGS_PER_DOC } from "../store/folders";
 import { calendarAvailable, setCalendarPrefs, useCalendarPrefs } from "../lib/calendarSource";
+import { onBackPress } from "../lib/nativeShell";
 import { setHomeMenuStyle, useHomeMenuStyle } from "../lib/homePrefs";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, FolderTreePicker } from "./FolderDialogs";
@@ -449,6 +450,8 @@ export function TagDialog({
   titles,
   docTags,
   known,
+  about,
+  onGather,
   onClose,
   onSave,
 }: {
@@ -457,6 +460,10 @@ export function TagDialog({
   docTags: string[][];
   /** 다른 문서에서 쓰는 태그 (많이 쓴 것부터) */
   known: string[];
+  /** 문서가 아닌 것에 붙일 때 (v1.11 자료 태그)의 말 */
+  about?: { lead: string; unit: string; example: string };
+  /** 붙어 있는 태그로 모아 보기 */
+  onGather?: () => void;
   onClose: () => void;
   onSave: (add: string[], remove: string[]) => void;
 }) {
@@ -465,6 +472,9 @@ export function TagDialog({
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => onBackPress(() => closeRef.current()), []);
   const toggle = (tag: string) => setStates((list) => list.map((t) => (t.tag === tag ? { tag, state: t.state === "all" ? "none" : "all" } : t)));
   const addDraft = () => {
     const names = draft.split(/[,\n]/).map(cleanTag).filter(Boolean);
@@ -491,8 +501,14 @@ export function TagDialog({
     <Dialog title="태그" icon={<Tag size={18} />} className="doc-dialog tag-dialog" onClose={onClose}>
       <p className="dialog-text">
         <small>
-          {many ? `문서 ${titles.length}개` : `‘${titles[0]}’`}에 붙일 태그를 누르세요. 같은 태그를 단 문서는 홈 위의 태그로 모아 봅니다.
-          {many && " 흐린 태그는 일부 문서에만 붙어 있습니다 (누르면 모두에)."}
+          {about ? (
+            about.lead
+          ) : (
+            <>
+              {many ? `문서 ${titles.length}개` : `‘${titles[0]}’`}에 붙일 태그를 누르세요. 같은 태그를 단 문서는 홈 위의 태그로 모아 봅니다.
+              {many && " 흐린 태그는 일부 문서에만 붙어 있습니다 (누르면 모두에)."}
+            </>
+          )}
         </small>
       </p>
       <form
@@ -507,7 +523,7 @@ export function TagDialog({
         <input
           ref={input}
           value={draft}
-          placeholder="새 태그 (예: 2학년, 근대)"
+          placeholder={about?.example ?? "새 태그 (예: 2학년, 근대)"}
           aria-label="새 태그"
           maxLength={TAG_MAX_LEN * 3}
           onChange={(e) => setDraft(e.target.value)}
@@ -536,9 +552,14 @@ export function TagDialog({
         </p>
       )}
       <p className="dialog-text">
-        <small>문서 하나에 {TAGS_PER_DOC}개까지 · 이름은 {TAG_MAX_LEN}자까지</small>
+        <small>{about?.unit ?? "문서"} 하나에 {TAGS_PER_DOC}개까지 · 이름은 {TAG_MAX_LEN}자까지</small>
       </p>
       <footer className="dialog-actions">
+        {onGather && (
+          <button type="button" className="btn tag-gather" onClick={onGather}>
+            <Layers size={16} /> 모아 보기
+          </button>
+        )}
         <button type="button" className="btn" onClick={onClose}>
           취소
         </button>

@@ -7,7 +7,7 @@ import { playBadgeSize, stickerBox } from "./stickerGeometry";
 
 const images = new Map<string, Promise<HTMLImageElement>>();
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+export function loadImage(url: string): Promise<HTMLImageElement> {
   let p = images.get(url);
   if (!p) {
     p = new Promise((resolve, reject) => {
@@ -81,7 +81,7 @@ export async function paintStickers(
 }
 
 /** 동영상 스티커의 재생 표시 (화면의 .play-badge와 같은 모양, v0.82) */
-function paintPlayBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number) {
+export function paintPlayBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number) {
   const r = d / 2;
   ctx.save();
   ctx.fillStyle = "rgba(20, 20, 20, 0.68)";

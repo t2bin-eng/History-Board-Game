@@ -1,6 +1,7 @@
-import { Check, ChevronDown, FileDown, Layers, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, FileDown, Layers, Tag, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collectFns, dayLabel, fnMeta, nextReview, pageRanges, progressOf, reviewDue, reviewed, type Area, type FnItem, type FnSource } from "../doc/stickerFn";
+import type { TagItem } from "../doc/objectTags";
 import type { FnKind, StickerFn } from "../doc/types";
 import { safeFileName, shareOrDownload } from "../lib/files";
 import type { Place } from "../lib/goTo";
@@ -9,8 +10,9 @@ import { showToast } from "../lib/platform";
 import { fnSources, saveFn } from "../store/fnStore";
 import { fnIcon } from "../view/FnLayer";
 import { Snippets, type LiveDoc } from "../view/snippets";
+import { TagShelf } from "./TagShelf";
 
-// 모아 보기 (v1.4, SPEC 6장): 기능 스티커로 감싼 자리들을 종류별로. 편집 화면에서는 이 문서 / 모든 문서, 홈에서는 모든 문서
+// 모아 보기 (v1.4, SPEC 6장): 태그를 붙인 자료(v1.11, TagShelf)와 기능 스티커로 감싼 자리들을 종류별로. 편집 화면에서는 이 문서 / 모든 문서, 홈에서는 모든 문서
 
 const TABS: { kind: FnKind; empty: string }[] = [
   { kind: "review", empty: "복습 스티커를 붙이면 1·3·7·14일 뒤에 여기에 나옵니다." },
@@ -22,29 +24,36 @@ const TABS: { kind: FnKind; empty: string }[] = [
   { kind: "done", empty: "다 한 쪽에 완료 스티커를 붙이면 문서마다 진도가 나옵니다." },
 ];
 const KEY = "lessondeck.collect";
+export type CollectTab = FnKind | "tag";
 
-function loadPrefs(): { all: boolean; tab: FnKind } {
+function loadPrefs(): { all: boolean; tab: CollectTab } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as { all?: unknown; tab?: unknown } | null;
-    return { all: v?.all === true, tab: TABS.find((t) => t.kind === v?.tab)?.kind ?? "star" };
+    return { all: v?.all === true, tab: TABS.find((t) => t.kind === v?.tab)?.kind ?? "tag" };
   } catch {
-    return { all: false, tab: "star" };
+    return { all: false, tab: "tag" };
   }
 }
 
 interface Props {
   /** 편집 화면에 떠 있는 문서. 없으면(홈) 모든 문서만 */
   live?: LiveDoc;
-  start?: FnKind;
+  start?: CollectTab;
+  /** 처음 고를 자료 태그 */
+  tag?: string;
   onGo: (to: Place) => void;
   /** 떠 있는 문서의 스티커 고치기 */
   onPatch?: (stickerId: string, fn: StickerFn) => void;
+  /** 떠 있는 문서의 자료 태그 고치기 (v1.11) */
+  onRetag?: (ids: ReadonlySet<string>, add: string[], remove: string[]) => void;
+  /** 모은 자료를 지금 쪽에 넣기 (v1.11) */
+  onInsert?: (it: TagItem) => void;
   onClose: () => void;
 }
 
 const isPast = (fn: StickerFn) => (fn.kind === "review" ? nextReview(fn) === null : !!fn.done);
 
-export default function CollectDialog({ live, start, onGo, onPatch, onClose }: Props) {
+export default function CollectDialog({ live, start, tag, onGo, onPatch, onRetag, onInsert, onClose }: Props) {
   const [prefs, setPrefs] = useState(() => {
     const p = loadPrefs();
     return { all: !live || p.all, tab: start ?? p.tab };
@@ -90,7 +99,8 @@ export default function CollectDialog({ live, start, onGo, onPatch, onClose }: P
   closeRef.current = onClose;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // 위에 뜬 태그 창이 먼저 닫힌다
+      if (e.key !== "Escape" || document.querySelector(".tag-dialog")) return;
       e.stopPropagation();
       closeRef.current();
     };
@@ -110,7 +120,8 @@ export default function CollectDialog({ live, start, onGo, onPatch, onClose }: P
     }
   };
 
-  const tab = TABS.find((t) => t.kind === prefs.tab)!;
+  const tags = prefs.tab === "tag";
+  const tab = TABS.find((t) => t.kind === prefs.tab) ?? TABS[0];
   const here = items.filter((i) => i.fn.kind === tab.kind);
   const now = here.filter((i) => !isPast(i.fn));
   const past = here.filter((i) => isPast(i.fn));
@@ -128,7 +139,7 @@ export default function CollectDialog({ live, start, onGo, onPatch, onClose }: P
     try {
       const { buildCollectPaper } = await import("../view/collectPaper");
       const sub = `${prefs.all ? "모든 문서" : liveDoc!.title} · ${list.length}곳 · ${new Date().toLocaleDateString("ko-KR")}`;
-      const { bytes, sheets } = await buildCollectPaper(list, snippets, { title: name, sub, color: fnMeta(tab.kind).color, source: sourceLabel, onProgress: (d, n) => setMaking(`${Math.round((d / n) * 100)}%`) });
+      const { bytes, sheets } = await buildCollectPaper(list.map((it) => ({ spot: it, source: sourceLabel(it), note: it.fn.note })), snippets, { title: name, sub, color: fnMeta(tab.kind).color, onProgress: (d, n) => setMaking(`${Math.round((d / n) * 100)}%`) });
       await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(prefs.all ? "레슨덱" : liveDoc!.title)} ${name}.pdf`);
       showToast(`${name}을 PDF로 만들었습니다 (${list.length}곳 · ${sheets}장)`);
     } catch (err) {
@@ -168,16 +179,35 @@ export default function CollectDialog({ live, start, onGo, onPatch, onClose }: P
           </button>
         </header>
         <div className="sp-tabs" role="tablist" aria-label="종류">
+          <button role="tab" aria-selected={tags} data-tab="tag" onClick={() => choose({ tab: "tag" })}>
+            <Tag size={17} /> 태그
+          </button>
           {TABS.map((t) => {
             const n = sources ? count(t.kind) : 0;
             return (
-              <button key={t.kind} role="tab" aria-selected={tab.kind === t.kind} data-tab={t.kind} onClick={() => choose({ tab: t.kind })}>
+              <button key={t.kind} role="tab" aria-selected={!tags && tab.kind === t.kind} data-tab={t.kind} onClick={() => choose({ tab: t.kind })}>
                 <img src={fnIcon(t.kind)} alt="" /> {t.kind === "done" ? "진도" : fnMeta(t.kind).name}
                 {n > 0 && t.kind !== "done" && <b>{n}</b>}
               </button>
             );
           })}
         </div>
+        {tags ? (
+          <TagShelf
+            sources={sources}
+            liveId={liveDoc?.id}
+            all={prefs.all}
+            title={liveDoc?.title}
+            start={tag}
+            snippets={snippets}
+            onAll={live && (() => choose({ all: true }))}
+            onGo={onGo}
+            onRetag={onRetag}
+            onInsert={onInsert}
+            onChanged={load}
+          />
+        ) : (
+          <>
         <div className="cl-body">
           {!sources ? (
             <p className="cl-empty">문서를 훑는 중…</p>
@@ -251,6 +281,8 @@ export default function CollectDialog({ live, start, onGo, onPatch, onClose }: P
               <FileDown size={18} /> {making ? `PDF 만드는 중 ${making}` : "PDF로"}
             </button>
           </footer>
+        )}
+          </>
         )}
       </section>
     </div>

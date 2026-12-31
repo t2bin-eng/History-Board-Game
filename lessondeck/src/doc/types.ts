@@ -122,6 +122,8 @@ export interface TextBox {
   locked?: true;
   /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서. 베일에는 붙이지 않는다 */
   layer?: number;
+  /** 자료 태그 (v1.11, doc/objectTags): # 없이. 화면에는 보이지 않는다 */
+  tags?: string[];
 }
 
 /** 글자 일부 색 구간 (v0.48): text의 start번째부터 end번째 앞까지 (UTF-16 위치) */
@@ -216,6 +218,8 @@ export interface Sticker {
   fn?: StickerFn;
   /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서 */
   layer?: number;
+  /** 자료 태그 (v1.11, doc/objectTags): # 없이. 화면에는 보이지 않는다 */
+  tags?: string[];
 }
 
 export type FnKind = "star" | "question" | "exam" | "done" | "review" | "wrong" | "idea" | "clock" | "link" | "voice" | "hide" | "pin";

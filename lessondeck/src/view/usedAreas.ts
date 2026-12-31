@@ -1,6 +1,6 @@
 import { boxesOf, boxLabel } from "../doc/boxes";
 import { foldIconPx, foldsOf } from "../doc/folds";
-import { stickerHeight, stickersOf } from "../doc/stickers";
+import { shownSticker, stickerHeight, stickersOf } from "../doc/stickers";
 import type { Box } from "../doc/twins";
 import { mediaAsset, type DocState, type Page } from "../doc/types";
 import type { PageSize } from "../ink/geometry";
@@ -22,7 +22,9 @@ export function usedAreas(page: Page, doc: DocState, strokes: Stroke[], size: Pa
   }
   for (const s of stickersOf(page)) {
     const a = mediaAsset(doc.assets, s.asset);
-    if (a) rect(s.x * size.width, s.y * size.height, s.w * size.width, stickerHeight(s, a.width, a.height, size.width / size.height) * size.height);
+    // 팝업 그림은 보이는 아이콘만큼만
+    const v = a && shownSticker(s, a.width, a.height);
+    if (v) rect(v.x * size.width, v.y * size.height, v.w * size.width, stickerHeight(v, a.width, a.height, size.width / size.height) * size.height);
   }
   const icon = foldIconPx(size);
   for (const f of foldsOf(page)) rect(f.x * size.width, f.y * size.height, icon, icon);

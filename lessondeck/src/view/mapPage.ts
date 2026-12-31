@@ -90,7 +90,7 @@ export function buildMapPage(doc: DocState, ink: InkBook, map: ConceptMap, at: R
     } else if (n.kind === "box") {
       const o = boxesOf(page).find((x) => ids.has(x.id));
       if (!o) continue;
-      const { layer: _l, locked: _k, anim: _a, backOf: _b, ...rest } = o;
+      const { layer: _l, locked: _k, anim: _a, backOf: _b, tags: _t, ...rest } = o;
       const c: TextBox = { ...rest, id: newId("t"), ...place(o.x, o.y), size: o.size * s };
       if (o.w !== undefined) c.w = (o.w * from.width * s) / to.width;
       if (o.h !== undefined) c.h = (o.h * from.height * s) / to.height;
@@ -99,7 +99,7 @@ export function buildMapPage(doc: DocState, ink: InkBook, map: ConceptMap, at: R
     } else {
       const o = stickersOf(page).find((x) => ids.has(x.id));
       if (!o) continue;
-      const { layer: _l, locked: _k, ...rest } = o;
+      const { layer: _l, locked: _k, tags: _t, ...rest } = o;
       const c: Sticker = { ...rest, id: newId("st"), ...place(o.x, o.y), w: (o.w * from.width * s) / to.width, ...(o.popup ? { popup: { w: o.popup.w * s } } : {}) };
       stickers.push(c);
       alias[c.id] = n.key;

@@ -1,6 +1,5 @@
-import type { FnItem } from "../doc/stickerFn";
 import { newPaper, PAPER_FONT as FONT, PAPER_H as H, PAPER_M as M, PAPER_W as W } from "./paper";
-import type { Snippets } from "./snippets";
+import type { AnySpot, Snippets } from "./snippets";
 
 // 모아 보기를 A4 PDF로 (v1.4, SPEC 6장 "모아 보기"): 조각마다 출처(문서 · 쪽)와 메모를 함께
 
@@ -26,10 +25,18 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   return lines;
 }
 
+/** 한 조각: 그릴 자리 · 출처 · 메모, 페이지에서 차지하는 폭을 다르게 볼 것(팝업 그림)은 w */
+export interface PaperPiece {
+  spot: AnySpot;
+  source: string;
+  note?: string;
+  w?: number;
+}
+
 export async function buildCollectPaper(
-  items: readonly FnItem[],
+  items: readonly PaperPiece[],
   snippets: Snippets,
-  opt: { title: string; sub: string; color: string; source: (it: FnItem) => string; onProgress?: (done: number, total: number) => void },
+  opt: { title: string; sub: string; color: string; onProgress?: (done: number, total: number) => void },
 ): Promise<{ bytes: Uint8Array; sheets: number }> {
   const paper = await newPaper(opt.title);
   const width = W - 2 * M;
@@ -47,11 +54,12 @@ export async function buildCollectPaper(
   let done = 0;
   for (const it of items) {
     // 원래 쪽에서와 같은 크기로 (작은 조각은 조금 키워서), 폭을 넘지 않게
-    let w = Math.min(width, Math.max(width * 0.42, it.area.w * width));
-    const art = await snippets.canvas(it, w);
+    const own = it.w ?? (await snippets.area(it.spot))?.w ?? 0.42;
+    let w = Math.min(width, Math.max(width * 0.42, own * width));
+    const art = await snippets.canvas(it.spot, w);
     let h = art ? (w * art.height) / Math.max(1, art.width) : 0;
     ctx.font = `400 30px ${FONT}`;
-    const note = it.fn.note ? wrap(ctx, it.fn.note, width - 28) : [];
+    const note = it.note ? wrap(ctx, it.note, width - 28) : [];
     const noteH = note.length ? note.length * 42 + 12 : 0;
     const most = room - HEAD - noteH - 8;
     if (h > most) {
@@ -68,7 +76,7 @@ export async function buildCollectPaper(
     ctx.fill();
     ctx.fillStyle = "#333333";
     ctx.font = `600 27px ${FONT}`;
-    ctx.fillText(opt.source(it), M + 34, y + 27, width - 34);
+    ctx.fillText(it.source, M + 34, y + 27, width - 34);
     y += HEAD;
     if (note.length) {
       ctx.fillStyle = "#111111";
