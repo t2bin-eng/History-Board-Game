@@ -214,6 +214,15 @@ export function reorderSticker(pages: Page[], pageId: string, id: string, to: "f
   });
 }
 
+/** 연결 스티커(v1.4)가 가리키는 쪽을 새 id로 (갈 곳이 없어지면 연결을 뺀다) */
+export function relinkFn(s: Sticker, to: (pageId: string) => string | undefined): Sticker {
+  if (s.fn?.to?.type !== "page") return s;
+  const pageId = to(s.fn.to.pageId);
+  if (pageId === s.fn.to.pageId) return s;
+  const { to: _to, toArea, ...fn } = s.fn;
+  return { ...s, fn: pageId ? { ...fn, to: { type: "page", pageId }, ...(toArea ? { toArea } : {}) } : fn };
+}
+
 /** 페이지를 복제할 때: 새 id로. idMap을 주면 옛 id → 새 id를 적는다 (화살표를 함께 옮기려고, v0.52) */
 export function copyStickers(list: Sticker[] | undefined, assetMap: Record<string, string> = {}, idMap?: Map<string, string>): Sticker[] | undefined {
   return list?.map((s) => {

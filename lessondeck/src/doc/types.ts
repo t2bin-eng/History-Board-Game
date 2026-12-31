@@ -210,6 +210,28 @@ export interface Sticker {
   video?: StickerVideo;
   /** 필기 스티커 묶음에서 고른 것 (v0.82): 어느 도안의 무슨 색인지 — 색을 다시 고를 수 있게 */
   pack?: PackRef;
+  /** 스티커의 기능 (v1.4) */
+  fn?: StickerFn;
+}
+
+export type FnKind = "star" | "question" | "exam" | "done" | "review" | "wrong" | "idea" | "clock" | "link" | "voice" | "hide" | "pin";
+
+/** 기능 스티커 (v1.4, SPEC 5장 stickers "기능 스티커") */
+export interface StickerFn {
+  kind: FnKind;
+  /** 붙인 시각 (에포크 ms) */
+  at: number;
+  /** 모을 자리 (페이지 0~1). 없으면 쪽 전체 */
+  area?: { x: number; y: number; w: number; h: number };
+  note?: string;
+  /** 해결함·다 봤음·다시 맞힘 (시각) */
+  done?: number;
+  review?: { start: number; n: number; last?: number };
+  alarm?: number;
+  to?: BoxLink;
+  toArea?: { x: number; y: number; w: number; h: number };
+  /** 음성 메모인 녹음 id */
+  rec?: string;
 }
 
 /** 필기 스티커의 도안과 색 (수채화는 색 없음) */

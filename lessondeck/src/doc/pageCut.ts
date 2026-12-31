@@ -498,6 +498,8 @@ export function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
             w: round5(s.w * k),
             ...(s.popup ? { popup: { ...s.popup, w: round5(s.popup.w * k) } } : {}),
             ...(s.border ? { border: { ...s.border, width: Math.round(s.border.width * k * 100) / 100 } } : {}),
+            // 모을 자리도 함께 (v1.4 기능 스티커)
+            ...(s.fn?.area ? { fn: { ...s.fn, area: { x: round5(x(s.fn.area.x)), y: round5(y(s.fn.area.y)), w: round5(s.fn.area.w * k), h: round5((s.fn.area.h * F.h) / G.h) } } } : {}),
           },
     arrow: (a: BoxArrow): BoxArrow => (same || !a.at ? a : { ...a, at: [round5(x(a.at[0])), round5(y(a.at[1]))] }),
   };

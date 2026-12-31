@@ -121,6 +121,8 @@ export function useFloatingDrag<T extends HTMLElement>({ storageKey, canStart, o
     if (!el || !parent) return;
     const w = Math.max(0, parent.clientWidth - el.offsetWidth);
     const h = Math.max(0, parent.clientHeight - el.offsetHeight);
+    // 잰 크기도 함께 바꾼다. 크기 알림(ResizeObserver)을 기다리면 한 장면 동안 옆으로 튄다
+    setBox({ w: el.offsetWidth, h: el.offsetHeight, pw: parent.clientWidth, ph: parent.clientHeight });
     setPos({ x: w ? clamp(left / w, 0, 1) : 0.5, y: h ? clamp(top / h, 0, 1) : 0.5 });
     savePos(storageKey, posRef.current);
   };

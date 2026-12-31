@@ -53,4 +53,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 홈 캘린더 위젯 (v0.81): 태블릿에 동기화된 구글 캘린더를 읽기만 한다 ("캘린더 연결"을 누를 때 묻는다) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- 기능 스티커의 알림·복습 (v1.4): 정한 시각에 태블릿 알림. 처음 정할 때 묻는다. 서버를 거치지 않는다 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

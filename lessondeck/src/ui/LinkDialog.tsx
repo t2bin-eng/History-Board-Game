@@ -12,13 +12,15 @@ interface Props {
   /** 링크를 거는 상자가 있는 페이지 */
   fromPageId: string;
   current?: BoxLink;
+  /** 연결 스티커(v1.4)에서: "돌아가기" 링크를 묻지 않는다 */
+  plain?: boolean;
   onApply: (link: BoxLink, addBack: boolean) => void;
   onRemove: () => void;
   onClose: () => void;
 }
 
 // 텍스트 상자에 하이퍼링크 걸기: 이 문서의 페이지 또는 웹 주소
-export function LinkDialog({ pages, hidden, assets, fromPageId, current, onApply, onRemove, onClose }: Props) {
+export function LinkDialog({ pages, hidden, assets, fromPageId, current, plain, onApply, onRemove, onClose }: Props) {
   const [tab, setTab] = useState<"page" | "url">(current?.type === "url" ? "url" : "page");
   const [addBack, setAddBack] = useState(true);
   const [url, setUrl] = useState(current?.type === "url" ? current.url : "");
@@ -41,10 +43,10 @@ export function LinkDialog({ pages, hidden, assets, fromPageId, current, onApply
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <section className="modal link-dialog" role="dialog" aria-label="링크 걸기" onClick={(e) => e.stopPropagation()}>
+      <section className="modal link-dialog" role="dialog" aria-label={plain ? "연결할 곳" : "링크 걸기"} onClick={(e) => e.stopPropagation()}>
         <header className="modal-head">
           <strong>
-            <Link2 size={18} /> 링크 걸기
+            <Link2 size={18} /> {plain ? "연결할 곳" : "링크 걸기"}
           </strong>
           <button className="pp-icon" aria-label="닫기" onClick={onClose}>
             <X size={18} />
@@ -62,10 +64,12 @@ export function LinkDialog({ pages, hidden, assets, fromPageId, current, onApply
 
         {tab === "page" ? (
           <>
-            <label className="link-back">
-              <input type="checkbox" checked={addBack} onChange={(e) => setAddBack(e.target.checked)} />
-              연결한 페이지에 "돌아가기" 링크 자동으로 넣기
-            </label>
+            {!plain && (
+              <label className="link-back">
+                <input type="checkbox" checked={addBack} onChange={(e) => setAddBack(e.target.checked)} />
+                연결한 페이지에 "돌아가기" 링크 자동으로 넣기
+              </label>
+            )}
             <ul className="link-pages">
               {pages.map((p) => {
                 const self = p.id === fromPageId;
@@ -75,7 +79,7 @@ export function LinkDialog({ pages, hidden, assets, fromPageId, current, onApply
                     <button
                       className={chosen ? "on" : undefined}
                       disabled={self}
-                      onClick={() => onApply({ type: "page", pageId: p.id }, addBack)}
+                      onClick={() => onApply({ type: "page", pageId: p.id }, addBack && !plain)}
                     >
                       <span className="link-page-no">{pageNumberLabel(pages, hidden, p.id)}</span>
                       <KindIcon page={p} />

@@ -2,15 +2,11 @@ import { paperFigures, rectIn, type QuizItem } from "../doc/veilQuiz";
 import { pageAspect, type DocState } from "../doc/types";
 import type { Stroke } from "../ink/types";
 import { regionCanvas } from "./pageSnapshot";
+import { newPaper, PAPER_FONT as FONT, PAPER_H as H, PAPER_M as M, PAPER_W as W } from "./paper";
 
 // 베일 형성평가 시험지 (v1.1, SPEC 6장 "베일 형성평가"): 베일 둘레를 오려 빈칸에 번호를 매긴 A4 시험지와, 마지막 장의 정답지.
-// 한글 글꼴을 PDF에 넣지 않도록 한 장씩 그림으로 그려 넣는다 (200dpi)
 
-const W = 1654;
-const H = 2339;
-const M = 96;
 const GAP = 44;
-const FONT = '"Pretendard", "Noto Sans KR", sans-serif';
 
 interface PaperOptions {
   title: string;
@@ -31,44 +27,11 @@ function badge(ctx: CanvasRenderingContext2D, no: number, x: number, y: number, 
 }
 
 export async function buildQuizPaper(doc: DocState, items: readonly QuizItem[], inkOf: (pageId: string) => Stroke[], { title, onProgress }: PaperOptions): Promise<{ bytes: Uint8Array; sheets: number }> {
-  const lib = await import("pdf-lib");
-  const out = await lib.PDFDocument.create();
-  out.setTitle(title);
-  out.setCreator("레슨덱");
-  await Promise.all([document.fonts.load(`700 40px ${FONT}`), document.fonts.load(`400 30px ${FONT}`)]).catch(() => undefined);
-
-  let sheets = 0;
-  let canvas: HTMLCanvasElement | null = null;
+  const paper = await newPaper(title);
   let ctx!: CanvasRenderingContext2D;
   let y = 0;
-  const flush = async () => {
-    const c = canvas;
-    if (!c) return;
-    canvas = null;
-    try {
-      const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.9));
-      if (!blob) throw new Error("시험지 그림을 만들지 못했습니다");
-      const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-      const page = out.addPage([595.28, 841.89]);
-      page.drawImage(img, { x: 0, y: 0, width: 595.28, height: 841.89 });
-      sheets++;
-    } finally {
-      c.width = 0;
-      c.height = 0;
-    }
-  };
   const sheet = async (head: string, first: boolean) => {
-    await flush();
-    canvas = document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = H;
-    const c = canvas.getContext("2d");
-    if (!c) throw new Error("시험지를 그릴 수 없습니다");
-    ctx = c;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#111111";
-    ctx.textBaseline = "alphabetic";
+    ctx = await paper.sheet();
     if (first) {
       ctx.textAlign = "left";
       ctx.font = `700 50px ${FONT}`;
@@ -192,6 +155,5 @@ export async function buildQuizPaper(doc: DocState, items: readonly QuizItem[], 
     col++;
     onProgress?.(++done, total);
   }
-  await flush();
-  return { bytes: await out.save(), sheets };
+  return paper.save();
 }

@@ -5,6 +5,8 @@ import { Editor } from "./Editor";
 import { autoCheckDue, checkForUpdate, isSkipped, onOpenUpdateDialog, openUpdateDialog } from "./lib/appUpdate";
 import { loadTabs, openTab, saveTabs } from "./lib/docTabs";
 import { recordOpened } from "./lib/homePrefs";
+import { startAlarms } from "./lib/alarms";
+import { landAt, onGoTo } from "./lib/goTo";
 import { isNativeApp, showToast } from "./lib/platform";
 import { clearRenderCache } from "./pdf/renderCache";
 import { clearThumbnails } from "./pdf/thumbnails";
@@ -42,7 +44,10 @@ export default function App() {
     clearThumbnails();
   };
 
+  /** 여는 중에 다른 문서를 또 열면(알림을 눌러 앱을 켰을 때) 나중 것만 남긴다 (v1.4) */
+  const openSeq = useRef(0);
   const open = useCallback(async (docId: string, notice?: string) => {
+    const seq = ++openSeq.current;
     setRoute({ screen: "loading" });
     // 편집 화면이 내려간 뒤에 PDF·object URL을 정리한다
     await new Promise((r) => setTimeout(r));
@@ -51,6 +56,10 @@ export default function App() {
       console.error(err);
       return null;
     });
+    if (seq !== openSeq.current) {
+      if (opened) releaseDoc(opened.doc);
+      return;
+    }
     if (!opened) {
       // 열 수 없는 문서는 탭에서도 뺀다 (v0.67)
       saveTabs(loadTabs().filter((t) => t !== docId));
@@ -77,7 +86,23 @@ export default function App() {
 
   useEffect(() => {
     void initSync();
-    getMeta<string | null>("lastDocId").then((id) => (id ? open(id) : setRoute({ screen: "home" })));
+    getMeta<string | null>("lastDocId").then((id) => {
+      if (openSeq.current) return;
+      if (id) void open(id);
+      else setRoute({ screen: "home" });
+    });
+  }, [open]);
+
+  // 기능 스티커 알림 (v1.4): 알림을 누르거나 모아 보기에서 고르면 그 문서의 그 쪽으로 (편집 화면이 떠 있으면 편집 화면이 받는다)
+  useEffect(() => {
+    const off = onGoTo((to) => {
+      const r = routeRef.current;
+      if (r.screen === "editor" && r.ai) aiProps.onClose();
+      landAt(to);
+      void open(to.docId);
+    });
+    startAlarms();
+    return off;
   }, [open]);
 
   // 앱 안 업데이트 (v0.34): 버전 표시를 누르면 창, 안드로이드 앱은 켤 때 6시간에 한 번 새 버전을 확인해 알린다

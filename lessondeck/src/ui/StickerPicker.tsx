@@ -1,13 +1,17 @@
-import { Clock3, ImagePlus, X } from "lucide-react";
+import { Clock3, ImagePlus, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PACK_COLOR, loadStickerPack, packSvg, parseRecent, pictureUrl, PICTURES, svgUrl, type PackColor, type StickerPack } from "../doc/stickerPack";
-import type { PackRef } from "../doc/types";
+import { FN_KINDS } from "../doc/stickerFn";
+import type { FnKind, PackRef } from "../doc/types";
+import { fnIcon } from "../view/FnLayer";
 
 // 필기 스티커 창 (v0.82, SPEC 6장 "필기 스티커"): 갈래 · 색 · 그림. 누르면 페이지에 붙고 창이 닫힌다
 
 export const STICKER_COLOR_KEY = "lessondeck.stickerColor";
 export const STICKER_RECENT_KEY = "lessondeck.stickerRecent";
 const RECENT = "recent";
+/** 기능 스티커 (v1.4) */
+const FNS = "fn";
 /** 앱을 켜 둔 동안 마지막으로 보던 갈래 */
 let lastTab: string | null = null;
 
@@ -21,16 +25,18 @@ export function readSetting(key: string): string | null {
 
 interface Props {
   onPick: (ref: PackRef) => void;
+  /** 기능 스티커 (없으면 그 칸을 보이지 않는다) */
+  onFn?: (kind: FnKind) => void;
   /** 내 그림 파일로 */
   onOwnImage: () => void;
   onClose: () => void;
 }
 
-export function StickerPicker({ onPick, onOwnImage, onClose }: Props) {
+export function StickerPicker({ onPick, onFn, onOwnImage, onClose }: Props) {
   const [pack, setPack] = useState<StickerPack | null>(null);
   const [failed, setFailed] = useState(false);
   const [recent] = useState(() => parseRecent(readSetting(STICKER_RECENT_KEY)));
-  const [tab, setTab] = useState(() => lastTab ?? (recent.length >= 4 ? RECENT : "memos"));
+  const [tab, setTab] = useState(() => (lastTab && (lastTab !== FNS || onFn) ? lastTab : onFn ? FNS : recent.length >= 4 ? RECENT : "memos"));
   const [color, setColor] = useState(() => readSetting(STICKER_COLOR_KEY) ?? DEFAULT_PACK_COLOR);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -66,8 +72,8 @@ export function StickerPicker({ onPick, onOwnImage, onClose }: Props) {
 
   const now = pack?.colors.find((c) => c.id === color) ?? pack?.colors[0];
   const items = useMemo(() => (pack && now ? itemsOf(pack, tab, now, recent) : []), [pack, tab, now, recent]);
-  const about = tab === RECENT ? "최근에 붙인 스티커" : tab === PICTURES ? "투명 배경 수채화 그림" : pack?.categories.find((c) => c.id === tab)?.about;
-  const tabs = pack ? [...(recent.length ? [{ id: RECENT, name: "최근" }] : []), ...pack.categories, { id: PICTURES, name: "수채화" }] : [];
+  const about = tab === FNS ? "누르면 일을 하는 스티커 — 고른 뒤 모을 곳을 감싸세요" : tab === RECENT ? "최근에 붙인 스티커" : tab === PICTURES ? "투명 배경 수채화 그림" : pack?.categories.find((c) => c.id === tab)?.about;
+  const tabs = pack ? [...(onFn ? [{ id: FNS, name: "기능" }] : []), ...(recent.length ? [{ id: RECENT, name: "최근" }] : []), ...pack.categories, { id: PICTURES, name: "수채화" }] : [];
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -82,13 +88,14 @@ export function StickerPicker({ onPick, onOwnImage, onClose }: Props) {
           {tabs.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => chooseTab(t.id)}>
               {t.id === RECENT && <Clock3 size={15} />}
+              {t.id === FNS && <Zap size={15} />}
               {t.name}
             </button>
           ))}
         </div>
         <div className="sp-colors">
           <small>{about}</small>
-          {pack && tab !== PICTURES && tab !== RECENT && (
+          {pack && tab !== PICTURES && tab !== RECENT && tab !== FNS && (
             <div role="radiogroup" aria-label="스티커 색">
               {pack.colors.map((c) => (
                 <button key={c.id} role="radio" aria-checked={c.id === now?.id} aria-label={c.name} title={c.name} onClick={() => chooseColor(c.id)}>
@@ -98,13 +105,23 @@ export function StickerPicker({ onPick, onOwnImage, onClose }: Props) {
             </div>
           )}
         </div>
-        <div className="sp-list" ref={listRef}>
+        <div className={`sp-list${tab === FNS ? " fns" : ""}`} ref={listRef}>
+          {tab === FNS &&
+            FN_KINDS.map((m) => (
+              <button key={m.kind} className="sp-fn" data-fn-pick={m.kind} onClick={() => onFn?.(m.kind)}>
+                <img src={fnIcon(m.kind)} alt="" draggable={false} />
+                <span>
+                  <strong>{m.name}</strong>
+                  <small>{m.about}</small>
+                </span>
+              </button>
+            ))}
           {items.map((it) => (
             <button key={`${it.ref.id}:${it.ref.color ?? ""}`} aria-label={it.name} title={it.name} data-sticker={it.ref.id} onClick={() => onPick(it.ref)}>
               <img src={it.url} alt="" draggable={false} loading="lazy" />
             </button>
           ))}
-          {!pack && <p className="sp-wait">{failed ? "스티커를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요." : "스티커를 불러오는 중…"}</p>}
+          {!pack && tab !== FNS && <p className="sp-wait">{failed ? "스티커를 불러오지 못했습니다. 창을 닫고 다시 열어 주세요." : "스티커를 불러오는 중…"}</p>}
         </div>
         <footer className="sp-foot">
           <button onClick={onOwnImage}>

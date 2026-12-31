@@ -65,6 +65,9 @@ import {
   Sigma,
   Film,
   Sticker as StickerIcon,
+  Layers,
+  Zap,
+  Settings2,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -135,6 +138,7 @@ import {
   type BoxArrow,
   type BoxBorder,
   type MathSpec,
+  type FnKind,
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
@@ -166,6 +170,7 @@ import {
   strokeAtPx,
   transformStrokes,
   type SelFrame,
+  strokesBounds,
 } from "./ink/selection";
 import { HIGHLIGHTER_COLORS, PEN_COLORS } from "./ink/palette";
 import { ShapePicker } from "./ui/ShapePicker";
@@ -188,6 +193,13 @@ import { useScissors } from "./view/useScissors";
 import { type Frame, frameOf as cutFrameOf, hasShape as hasCutShape, moveStrokes } from "./doc/pageCut";
 import { canGrow, type GrowSide } from "./doc/pageGrow";
 import { GrowPanel } from "./ui/GrowPanel";
+import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
+import { FnCard } from "./ui/FnCard";
+import { AreaBanner, AreaPicker } from "./view/AreaPicker";
+import { fnIcon, FnLayer } from "./view/FnLayer";
+import { PinBoard } from "./view/PinBoard";
+import { useStickerFns } from "./view/useStickerFns";
+import { goToPlace, landAt, onGoTo, takeLanding, type Place } from "./lib/goTo";
 import { ReplayInk } from "./view/ReplayInk";
 import { diffInk } from "./ink/inkLog";
 import { flushInkLog, inkLogOn, pruneInkLog, recordInk } from "./store/inkLogStore";
@@ -261,6 +273,7 @@ const FormulaDialog = lazy(() => import("./ui/FormulaDialog"));
 const GraphDialog = lazy(() => import("./ui/GraphDialog"));
 const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
 const TimeMachine = lazy(() => import("./ui/TimeMachine"));
+const CollectDialog = lazy(() => import("./ui/CollectDialog"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -727,13 +740,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const recState = useRecorder();
   const recordingHere = recState.docId === doc.id && recState.phase !== "idle";
   const [recPanel, setRecPanel] = useState(false);
+  const fnsRef = useRef<ReturnType<typeof useStickerFns> | null>(null);
   /** 마친 녹음을 이 문서에 넣는다 (원본 파일 + 녹음 목록), 기기에 적어 둔 것은 지운다 */
   const addRecording = useCallback(
     async (r: RecResult, recovered = false) => {
       const duration = r.parts.reduce((s, [, l]) => s + l, 0);
       if (!r.blob.size || duration < 300) {
         await clearPending(docRef.current.id);
-        return;
+        return null;
       }
       const assetId = newId("rec");
       const title = recordingTitle(r.parts[0][0]);
@@ -750,13 +764,16 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       await flushManifest();
       await clearPending(docId);
       showToast(recovered ? `중단된 녹음을 되살렸습니다 (${clock(duration)})` : `녹음을 저장했습니다 (${clock(duration)})`);
+      return rec.id;
     },
     [flushManifest],
   );
   const finishRecording = useCallback(async () => {
     if (recorderState().docId !== docRef.current.id) return;
     const r = await stopRecording();
-    if (r) await addRecording(r);
+    const rec = r ? await addRecording(r) : null;
+    // 음성 메모 스티커(v1.4)로 시작한 녹음이면 그 스티커에 잇는다
+    fnsRef.current?.recorded(rec);
   }, [addRecording]);
   const toggleRecord = () => {
     if (recordingHere) {
@@ -1028,6 +1045,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   }, [currentId]);
   // 페이지를 넘기면 고른 상자·스티커를 놓는다
   useEffect(() => {
+    fnsRef.current?.closeCard();
     setSelectedBox(null);
     setEditingBox(null);
     setSelectedSticker(null);
@@ -1500,7 +1518,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   useEffect(() => {
     if (!selection) return;
     const onDown = (e: PointerEvent) => {
-      if ((e.target as Element).closest?.(".se-ui")) return;
+      // 스티커 단추·창은 고른 채로 (v1.4): 기능 스티커가 고른 필기를 모을 자리로 쓴다
+      if ((e.target as Element).closest?.(".se-ui, [data-keeps-pick], .sticker-picker")) return;
       setSelection(null);
       setSelDragging(false);
     };
@@ -2235,6 +2254,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const d = docRef.current;
     const have = packAssetIn(d.pages, ref, (id) => !!mediaAsset(d.assets, id));
     if (have) return mediaAsset(d.assets, have) as Asset & { kind: "image" };
+    // 기능 스티커 (v1.4): 앱이 그린 그림
+    const fnKind = FN_KINDS.find((m) => ref.id === `fn/${m.kind}`);
+    if (fnKind) {
+      const blob = new Blob([fnSvg(fnKind.kind)], { type: "image/svg+xml" });
+      const id = newId("img");
+      await storeAsset(d.id, id, blob);
+      return { kind: "image", id, name: `${fnKind.name} 스티커`, mime: blob.type, width: 96, height: 96, url: URL.createObjectURL(blob) };
+    }
     const pack = await loadStickerPack();
     const design = pack.designs.find((x) => x.id === ref.id);
     const picture = pack.pictures.find((x) => x.id === ref.id);
@@ -2259,6 +2286,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   const insertPackSticker = async (ref: PackRef, at?: { x: number; y: number }) => {
     setStickerPicker(null);
+    setSelection(null);
     const pageId = currentIdRef.current;
     try {
       const asset = await packAsset(ref);
@@ -2280,6 +2308,78 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       console.error(err);
       showToast("스티커를 붙이지 못했습니다");
     }
+  };
+
+  // ── 기능 스티커 (v1.4, SPEC 6장) ──
+  const fns = useStickerFns({
+    docRef,
+    inkRef,
+    currentIdRef,
+    setDoc,
+    setCurrentId,
+    packAsset,
+    takeSelection: () => {
+      const g = pageGeometry();
+      const b = g && strokesBounds(selectedStrokes(), g.size, 0);
+      return g && b ? { x: b.x0 / g.size.width, y: b.y0 / g.size.height, w: (b.x1 - b.x0) / g.size.width, h: (b.y1 - b.y0) / g.size.height } : null;
+    },
+    letGo: () => letGo(),
+    follow: (link) => followLink(link),
+    startRecord: async () => {
+      setRecPanel(false);
+      try {
+        await startRecording(docRef.current.id);
+        showToast("음성 메모를 녹음합니다. 스티커를 다시 누르면 마칩니다");
+        return true;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "녹음을 시작하지 못했습니다");
+        return false;
+      }
+    },
+    finishRecord: () => void finishRecording(),
+    revealed,
+  });
+  fnsRef.current = fns;
+  const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
+  const closeCollect = useCallback(() => setCollect(null), []);
+  const collectItem = { label: "모아 보기", note: "기능 스티커로 모은 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
+  // 모아 보기·기기 알림에서 "그 쪽으로": 이 문서면 넘기고, 다른 문서면 저장하고 연다
+  const goPlaceRef = useRef<(to: Place) => void>(() => undefined);
+  goPlaceRef.current = (to) => {
+    if (to.docId !== docRef.current.id) {
+      landAt(to);
+      void switchDoc(to.docId);
+      return;
+    }
+    if (!docRef.current.pages.some((p) => p.id === to.pageId)) return;
+    setCurrentId(to.pageId);
+    if (to.area) fns.light(to.pageId, to.area);
+  };
+  useEffect(() => {
+    if (aiMode) return;
+    const land = takeLanding(doc.id);
+    if (land?.area) fnsRef.current?.light(land.pageId, land.area);
+    return onGoTo((to) => goPlaceRef.current(to));
+  }, [doc.id, aiMode]);
+  const voiceLength = (id: string) => {
+    const rec = doc.recordings?.find((r) => r.id === id);
+    return rec && doc.assets[rec.asset]?.kind === "audio" ? rec.parts.reduce((s, [, l]) => s + l, 0) / 1000 : null;
+  };
+  const fnItems = (id: string): MenuRow => {
+    const fn = fnOf(findSticker(id)?.sticker);
+    if (aiMode) return [];
+    return [
+      fn && { label: "메모 · 설정", icon: <Settings2 size={18} />, onSelect: () => fns.openCard(id) },
+      {
+        label: fn ? "기능 바꾸기" : "기능 지정",
+        note: fn ? undefined : "누르면 모으기 · 복습 · 알림 · 연결 · 녹음…",
+        icon: <Zap size={18} />,
+        children: [
+          FN_KINDS.map((m) => ({ label: m.name, icon: <img className="fn-menu-icon" src={fnIcon(m.kind)} alt="" />, checked: fn?.kind === m.kind, onSelect: () => fns.assign(id, m.kind) })),
+          [!!fn && { label: "기능 빼기", icon: <Trash2 size={18} />, onSelect: () => fns.assign(id, null) }],
+        ],
+      },
+    ];
   };
 
   /** 붙인 필기 스티커의 색 바꾸기 (자리·크기는 그대로) */
@@ -2890,6 +2990,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
           ],
           groups: [
+            fnItems(id),
             [
               { label: "잠금 풀기", icon: <LockOpen size={18} />, onSelect: () => setStickerLocked(id, false) },
               found.sticker.popup && {
@@ -2913,6 +3014,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           { label: pasteHereLabel(), short: "붙여넣기", icon: <ClipboardPaste size={18} />, hint: "Ctrl+V", onSelect: () => void pasteHere() },
         ],
         groups: [
+          fnItems(id),
           [
             found.sticker.math && { label: found.sticker.math.kind === "graph" ? "그래프 고치기" : "수식 고치기", icon: <Pencil size={18} />, onSelect: () => editMath(id) },
             { label: "크기·위치", icon: <Move size={18} />, onSelect: () => selectSticker(id) },
@@ -3120,6 +3222,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         [
           !aiMode && toolsItem,
           !aiMode && quizItem,
+          !aiMode && collectItem,
           !aiMode && currentPage && timeItem(),
           {
             label: "보기",
@@ -3744,6 +3847,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   onVeilColor={(id, color) => editBoxes(id, (pages, pageId) => patchBox(pages, pageId, id, { veil: { color } }))}
                   lecture={lecture}
                   revealed={revealed}
+                  studied={aiMode ? undefined : studiedVeils(page)}
+                  veilReq={fns.veilReq}
                   onReveal={(id, open) =>
                     setRevealed((prev) => {
                       const next = new Set(prev);
@@ -3790,6 +3895,21 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   frameUrls={popupFrames}
                   openReq={current ? popupReq : null}
                 />
+                <FnLayer
+                  page={page}
+                  assets={doc.assets}
+                  size={size}
+                  live={current ? liveSticker : null}
+                  interactive={current && !aiMode && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                  openId={current ? fns.card : null}
+                  pinned={fns.pins}
+                  voice={fns.voice}
+                  flash={fns.flash}
+                  voiceLength={voiceLength}
+                  onTap={fns.tap}
+                  onMove={(id, x, y) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { x, y }))}
+                />
+                {fns.picking && <AreaPicker onPick={(r) => fns.picked(page.id, r.area, r.at)} />}
                 {!aiMode && (
                   <InstrumentLayer
                     pageId={page.id}
@@ -4043,6 +4163,27 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             />
           )}
 
+          {!aiMode && fns.pins.length > 0 && (
+            <PinBoard
+              pins={fns.pinItems(doc, ink)}
+              doc={doc}
+              onGo={(p) => {
+                setCurrentId(p.page.id);
+                fns.light(p.page.id, p.area);
+              }}
+              onClose={fns.unpin}
+            />
+          )}
+          {fns.picking && (
+            <AreaBanner
+              kind={fns.picking.kind}
+              text={fns.picking.for === "target" ? "연결할 필기를 끌어서 감싸세요" : FN_KINDS.some((m) => m.area && m.kind === fns.picking!.kind) ? "모을 곳을 끌어서 감싸세요" : "스티커를 붙일 곳을 누르세요"}
+              hint={fns.picking.for !== "new" || FN_KINDS.some((m) => m.area && m.kind === fns.picking!.kind) ? "톡 누르면 가까운 필기를 알아서 감쌉니다" : undefined}
+              onWhole={fns.picking.for !== "new" || FN_KINDS.some((m) => m.area && m.kind === fns.picking!.kind) ? fns.pickWhole : undefined}
+              onCancel={fns.cancelPick}
+              cancelLabel={fns.picking.for === "target" ? "쪽만 연결" : undefined}
+            />
+          )}
           {!aiMode && <ClassTools />}
           {!aiMode && <SearchPanel />}
           {timeOpen && currentPage && !aiMode && (
@@ -4302,7 +4443,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         <IconButton label="이미지 스티커" disabled={!currentPage} onClick={() => pickFile("sticker", pageIndex)}>
           <Icon name="image-add" />
         </IconButton>
-        <IconButton label="스티커 (필기 꾸미기)" active={!!stickerPicker} disabled={!currentPage} onClick={() => setStickerPicker({})}>
+        <IconButton label="스티커 (필기 꾸미기)" keepsPick active={!!stickerPicker} disabled={!currentPage} onClick={() => setStickerPicker({})}>
           <StickerIcon size={22} />
         </IconButton>
         {!aiMode && (
@@ -4683,6 +4824,87 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           )}
         </Suspense>
       )}
+      {(() => {
+        const found = fns.card && !fns.picking ? findSticker(fns.card) : null;
+        const fn = fnOf(found?.sticker);
+        if (!found || !fn || found.page.id !== currentPage?.id) return null;
+        const id = found.sticker.id;
+        const veils = fn.kind === "hide" ? veilsUnder(found.page, fn.area) : [];
+        const to = fn.to;
+        return (
+          <FnCard
+            key={`${id}:${fn.kind}`}
+            id={id}
+            fn={fn}
+            locked={!!found.sticker.locked}
+            linkLabel={!to ? null : to.type === "url" ? to.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40) : pageNumberLabel(doc.pages, doc.hidden, to.pageId)}
+            covered={veils.length ? veils.some((v) => !revealed.has(v)) : null}
+            pinned={fns.pins.includes(id)}
+            voice={fns.voice?.id === id ? fns.voice.mode : null}
+            hasVoice={!!fns.voiceUrl(fn)}
+            progress={fn.kind === "done" ? progressOf(doc) : null}
+            onPatch={(change) => fns.patch(id, change)}
+            onReviewed={() => {
+              fns.markReviewed(id);
+              showToast("복습을 표시했습니다");
+            }}
+            onArea={() => fns.repick(id)}
+            onLink={() => fns.setLinkFor(id)}
+            onRun={() => fns.run(id)}
+            onRerecord={() => fns.rerecord(id)}
+            onQuiz={() => {
+              fns.closeCard();
+              openQuiz();
+            }}
+            onAlarm={(at) => void fns.setAlarm(id, at)}
+            onCollect={() => {
+              fns.closeCard();
+              setCollect({ start: fn.kind });
+            }}
+            onDelete={() => {
+              fns.closeCard();
+              deleteSticker(id);
+            }}
+            onClose={fns.closeCard}
+          />
+        );
+      })()}
+      {fns.linkFor && currentPage && (
+        <LinkDialog
+          plain
+          pages={doc.pages}
+          hidden={doc.hidden}
+          assets={doc.assets}
+          fromPageId={currentPage.id}
+          current={fnOf(findSticker(fns.linkFor)?.sticker)?.to}
+          onApply={(link) => fns.applyLink(fns.linkFor!, link)}
+          onRemove={() => {
+            fns.patch(fns.linkFor!, { to: undefined, toArea: undefined });
+            fns.setLinkFor(null);
+          }}
+          onClose={() => fns.setLinkFor(null)}
+        />
+      )}
+      {collect && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <CollectDialog
+            live={{ doc, inkOf: (id) => inkRef.current[id]?.present ?? NO_STROKES }}
+            start={collect.start}
+            onGo={(to) => {
+              setCollect(null);
+              goToPlace(to);
+            }}
+            onPatch={(id, fn) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { fn }))}
+            onClose={closeCollect}
+          />
+        </Suspense>
+      )}
       {quizOpen && (
         <Suspense
           fallback={
@@ -4799,6 +5021,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       {stickerPicker && (
         <StickerPicker
           onPick={(ref) => void insertPackSticker(ref, stickerPicker.at)}
+          onFn={
+            aiMode
+              ? undefined
+              : (kind) => {
+                  setStickerPicker(null);
+                  fns.choose(kind);
+                }
+          }
           onOwnImage={() => {
             setStickerPicker(null);
             pickFile("sticker", pageIndex, stickerPicker.at);

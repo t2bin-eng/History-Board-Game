@@ -5,12 +5,15 @@ export function IconButton({
   active,
   disabled,
   onClick,
+  keepsPick,
   children,
 }: {
   label: string;
   active?: boolean;
   disabled?: boolean;
   onClick?: (e: MouseEvent<HTMLButtonElement>) => void;
+  /** 눌러도 올가미로 고른 필기를 놓지 않는다 */
+  keepsPick?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -22,6 +25,7 @@ export function IconButton({
       title={label}
       disabled={disabled}
       onClick={onClick}
+      data-keeps-pick={keepsPick || undefined}
     >
       {children}
     </button>

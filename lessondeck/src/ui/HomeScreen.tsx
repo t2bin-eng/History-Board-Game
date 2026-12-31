@@ -36,7 +36,7 @@ import { Icon } from "./Icon";
 import { art, subjectArt } from "./art";
 import { setColorMode, useShownMode, useTheme } from "../lib/theme";
 import { ThemeDialog } from "./ThemeDialog";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { safeFileName, shareOrDownload } from "../lib/files";
 import { onBackPress } from "../lib/nativeShell";
 import { josa } from "../lib/josa";
@@ -51,6 +51,10 @@ import { ImportProgress, showImport } from "./ImportProgress";
 import { HomeSettingsDialog, ImportDialog, MergeDialog, PdfExportDialog, TagDialog, type ImportChoice } from "./DocDialogs";
 import { ActionCarousel, type CarouselItem } from "./ActionCarousel";
 import { lastPageLabel, loadOpened, RECENT_COUNT, recentDocs, useHomeMenuStyle, workedAt } from "../lib/homePrefs";
+import { collectFns, progressOf, reviewDue } from "../doc/stickerFn";
+import type { FnKind } from "../doc/types";
+import { goToPlace } from "../lib/goTo";
+import { fnIcon } from "../view/FnLayer";
 import { allTags, byName, emptyLibrary, isPinned, isTrashed, tagsOf, trashDaysLeft, uniqueName, viewLibrary, type Folder, type LibraryView } from "../store/folders";
 import { createFolder, deleteFolders, editFolder, editTags, moveItems, placeDoc, purgeDocs, purgeExpiredTrash, restoreDocs, setDocCovers, setDocThumbPage, setPinned, trashDocs, useLibraryView } from "../store/library";
 import { useSyncState } from "../sync/syncEngine";
@@ -69,6 +73,8 @@ import { CoverDialog, DocCover } from "./DocCover";
 import { DeleteDialog, Dialog, FolderIcon, MoveDialog, NameDialog } from "./FolderDialogs";
 import { itemKey, useCardDrag, type CardItem } from "./useCardDrag";
 import { openUpdateDialog } from "../lib/appUpdate";
+
+const CollectDialog = lazy(() => import("./CollectDialog"));
 
 interface Props {
   onOpen: (docId: string) => void;
@@ -137,6 +143,14 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const view = useMemo(() => loadedView ?? viewLibrary(emptyLibrary()), [loadedView]);
   /** 휴지통에 없는 문서 (홈 목록·최근 작업·찾기·합치기·캘린더 일정 연결) · 휴지통 문서 (v0.60) */
   const docs = useMemo(() => allDocs && allDocs.filter((d) => !isTrashed(view.lib, d.id)), [allDocs, view]);
+  /** 오늘 복습할 것 (기능 스티커, v1.4): 문서마다 몇 곳 */
+  const dueDocs = useMemo(() => {
+    const by = new Map<string, { id: string; title: string; n: number }>();
+    for (const it of collectFns((docs ?? []).map((d) => ({ id: d.id, title: d.title, pages: d.manifest.pages, hidden: d.manifest.hidden }))))
+      if (reviewDue(it.fn)) by.set(it.docId, { id: it.docId, title: it.title, n: (by.get(it.docId)?.n ?? 0) + 1 });
+    return [...by.values()];
+  }, [docs]);
+  const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
   const trashedDocs = useMemo(() => (allDocs ?? []).filter((d) => isTrashed(view.lib, d.id)), [allDocs, view]);
 
   // 휴지통: 30일이 지난 문서를 영구 삭제 (홈을 열 때)
@@ -721,6 +735,16 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           <small>{todayLabel()}</small>
           <h1>오늘은 어떤 수업을 펼쳐 볼까요?</h1>
         </div>
+        {dueDocs.length > 0 && (
+          <button type="button" className="home-due" onClick={() => setCollect({ start: "review" })}>
+            <img src={fnIcon("review")} alt="" />
+            <span>
+              <strong>오늘 복습 {dueDocs.reduce((s, d) => s + d.n, 0)}곳</strong>
+              <small>{dueDocs.map((d) => `${d.title} ${d.n}`).join(" · ")}</small>
+            </span>
+            <ChevronRight size={18} />
+          </button>
+        )}
         {/* 새 문서 메뉴(3D 회전 · 카드, v0.59) + 오른쪽 빈 곳에 최근 작업 — v0.75: 둘 다 제 판 위에 (구획) */}
         <div className="home-top">
           <section className="home-panel home-new" aria-label="새 문서">
@@ -829,6 +853,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               </button>
               <button className="tool-btn" onClick={() => setDialog({ type: "newFolder" })}>
                 <Icon name="folder-add" size={18} /> 새 폴더
+              </button>
+              <button className="tool-btn" title="기능 스티커로 모은 중요·질문·시험·오답·복습" onClick={() => setCollect({})}>
+                <Layers size={18} /> 모아 보기
               </button>
               <button className={`tool-btn${selecting ? " on" : ""}`} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
                 <Icon name="select" size={18} /> 선택
@@ -943,6 +970,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
                         {doc.pageCount}쪽 · {relativeTime(doc.updatedAt)}
                         <SyncIcon badge={badgeOf(doc)} />
                       </small>
+                      <DocProgress doc={doc} />
                       {(searching || tagFilter) && <small className="doc-path">{pathLabel(docFolderOf.get(doc.id) ?? null)}</small>}
                       {tagsOf(view.lib, doc.id).length > 0 && (
                         <small className="doc-tags">{tagsOf(view.lib, doc.id).map((t) => `#${t}`).join(" ")}</small>
@@ -1035,6 +1063,18 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
         />
       )}
 
+      {collect && (
+        <Suspense fallback={null}>
+          <CollectDialog
+            start={collect.start}
+            onGo={(to) => {
+              setCollect(null);
+              goToPlace(to);
+            }}
+            onClose={() => setCollect(null)}
+          />
+        </Suspense>
+      )}
       {dialog?.type === "newFolder" && (
         <NameDialog
           title={here ? `‘${here.name}’ 안에 새 폴더` : "새 폴더"}
@@ -1327,6 +1367,20 @@ function SyncIcon({ badge }: { badge: SyncBadge | null }) {
  * 최근 작업 (v0.59, SPEC 6장): 홈 위쪽 오른쪽 빈 곳. 맨 위는 가장 최근 작업한 문서 "이어서",
  * 그다음 즐겨찾기로 고정한 문서(v0.60), 나머지는 최근 작업 순. 위에는 구글 캘린더 위젯(v0.81, 0.80까지 시간표의 지금 수업)
  */
+/** 완료 스티커로 센 진도 (v1.4): 한 쪽이라도 완료했을 때만 */
+function DocProgress({ doc }: { doc: DocRecord }) {
+  const p = useMemo(() => progressOf(doc.manifest), [doc.manifest]);
+  if (!p) return null;
+  return (
+    <span className="doc-progress" title={`${p.total}쪽 가운데 ${p.done}쪽 완료`}>
+      <span>
+        <i style={{ width: `${(p.done / p.total) * 100}%` }} />
+      </span>
+      {p.done}/{p.total}쪽
+    </span>
+  );
+}
+
 function RecentDocs({
   docs,
   view,

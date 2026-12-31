@@ -122,6 +122,10 @@ interface Props {
   /** 이번 강의 모드에서 펼친 상자·걷은 베일 */
   revealed?: ReadonlySet<string>;
   onReveal?: (id: string, open: boolean) => void;
+  /** 가리기 스티커(v1.4)가 맡은 베일: 강의 모드가 아니어도 덮여 있다 */
+  studied?: readonly string[];
+  /** 가리기 스티커를 눌러 걷거나 덮기 (새 객체일 때마다 한 번) */
+  veilReq?: { ids: string[]; open: boolean } | null;
   /** 베일 그리기 (v0.28, 텍스트 모드의 한 갈래): 끌어서 그 자리를 덮는 베일을 만든다 (톡 누르면 기본 크기) */
   veilDraw?: boolean;
   /** 베일 만들기: 페이지 대비 [x, y, w, h], 톡 누름이면 w·h 0 */
@@ -337,7 +341,7 @@ export function BoxLayer(props: Props) {
   /** 지금 쪽지로 접혀 보이는 상자: 강의 모드에서 아직 펼치지 않은 것, 미리 보기의 접힌 때 */
   const isFolded = (b: TextBox) => foldable(b) && (play?.id === b.id ? play.dir === "fold" : !!props.lecture && !editMode && !props.revealed?.has(b.id));
   /** 강의 모드에서 아직 걷지 않은 베일 (씌우는 중 포함) */
-  const isVeiled = (b: TextBox) => !!b.veil && !!props.lecture && !editMode && (!props.revealed?.has(b.id) || (play?.id === b.id && play.dir === "cover"));
+  const isVeiled = (b: TextBox) => !!b.veil && (!!props.lecture || !!props.studied?.includes(b.id)) && !editMode && (!props.revealed?.has(b.id) || (play?.id === b.id && play.dir === "cover"));
   const onRevealRef = useRef(props.onReveal);
   onRevealRef.current = props.onReveal;
   const openBox = (b: TextBox) => {
@@ -352,6 +356,15 @@ export function BoxLayer(props: Props) {
     onRevealRef.current?.(b.id, false);
     setPlay({ id: b.id, dir: "cover", typing: false });
   };
+
+  const doneReq = useRef(props.veilReq);
+  useEffect(() => {
+    const req = props.veilReq;
+    if (!req || req === doneReq.current) return;
+    doneReq.current = req;
+    const list = boxes.filter((b) => b.veil && req.ids.includes(b.id));
+    for (const b of list) (req.open ? liftVeil : coverVeil)(b);
+  });
 
   // ── 강조 (v0.28): 형광펜(칠해지고 남음, 다시 누르면 지움) · 통통 · 반짝 ──
   const [emph, setEmph] = useState<{ id: string; kind: "bounce" | "glow" } | null>(null);
@@ -1006,7 +1019,7 @@ export function BoxLayer(props: Props) {
           );
         }
         // 베일 (v0.28): 강의 모드에서는 천으로 덮고, 누르면 걷힌다. 걷은 뒤에는 오른쪽 위 작은 단추로 다시 씌운다
-        if (b.veil && props.lecture && !editMode) {
+        if (b.veil && (props.lecture || props.studied?.includes(b.id)) && !editMode) {
           const lifting = play?.id === b.id && play.dir === "lift";
           if (isVeiled(b) || lifting) {
             return (
