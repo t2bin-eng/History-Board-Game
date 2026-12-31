@@ -451,6 +451,12 @@ function stickerInside(s: Sticker, box: { w: number; h: number }, ring: readonly
   return hit / (n * n);
 }
 
+/** 획만 틀 F의 페이지에서 틀 G의 페이지로 (v1.3 타임머신의 옛 획) */
+export function moveStrokes(list: Stroke[], F: Frame, G: Frame, baseAspect: number): Stroke[] {
+  return mover(F, G, baseAspect, NO_CONTEXT).strokes(list);
+}
+const NO_CONTEXT: CutContext = { baseAspect: 1, boxSize: () => ({ w: 0, h: 0 }), stickerSize: () => ({ w: 0, h: 0 }) };
+
 /** 틀 F의 페이지에 있던 것을 틀 G의 페이지로 옮겨 적는다 (원래 페이지의 같은 자리·같은 크기) */
 export function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
   const same = Math.abs(F.x - G.x) < 1e-7 && Math.abs(F.y - G.y) < 1e-7 && Math.abs(F.w - G.w) < 1e-7 && Math.abs(F.h - G.h) < 1e-7;

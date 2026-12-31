@@ -13080,3 +13080,209 @@ body {
     min-height: 44px;
   }
 }
+
+/* ── 필기 타임머신 (v1.3, src/ui/TimeMachine.tsx · src/view/ReplayInk.tsx) ── */
+/* 그때의 필기를 보이는 동안 진짜 필기층은 감춘다 */
+.page:has(> .tm-ink) > .ink-layer:not(.tm-ink) {
+  visibility: hidden;
+}
+
+.tm-ghost {
+  opacity: 0.42;
+}
+
+.tm-panel {
+  position: absolute;
+  bottom: 76px;
+  left: 50%;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(760px, calc(100% - 20px));
+  padding: 10px 14px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text);
+  user-select: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.tm-panel.dragging {
+  cursor: grabbing;
+}
+
+/* 알림이 시간 막대에 가려지지 않게 위쪽에 */
+body:has(.tm-panel) .toast {
+  top: 128px;
+  bottom: auto;
+}
+
+.tm-panel header,
+.tm-more,
+.tm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-when small {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.tm-when {
+  min-width: 96px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-count,
+.tm-more small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-spacer {
+  flex: 1;
+}
+
+.tm-icon,
+.tm-chip,
+.tm-play {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.tm-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.tm-chip {
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-color: var(--panel-border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tm-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.tm-chip.danger {
+  color: var(--danger);
+}
+
+.tm-panel button:disabled {
+  opacity: 0.4;
+}
+
+.tm-play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tm-speed {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-empty {
+  margin: 4px 0 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.tm-track {
+  position: relative;
+  height: 40px;
+}
+
+/* 눈금은 손잡이 가운데가 지나는 폭에 맞춘다 (손잡이 22px의 반만큼 안) */
+.tm-track svg {
+  position: absolute;
+  inset: 6px 11px;
+  width: calc(100% - 22px);
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  pointer-events: none;
+}
+
+.tm-track path {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.tm-add {
+  stroke: var(--accent);
+  opacity: 0.55;
+}
+
+.tm-del {
+  stroke: #e03131;
+}
+
+.tm-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.tm-track input::-webkit-slider-runnable-track {
+  height: 40px;
+  background: transparent;
+}
+
+.tm-track input::-webkit-slider-thumb {
+  width: 22px;
+  height: 40px;
+  border: 8px solid transparent;
+  border-radius: 11px;
+  background: var(--text) padding-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.tm-track input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 10px;
+}

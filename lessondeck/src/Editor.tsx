@@ -52,6 +52,7 @@ import {
   Search,
   Share2,
   FileDown,
+  History,
   ImageDown,
   Trash2,
   Type,
@@ -184,9 +185,12 @@ import { ShapeEditor } from "./view/ShapeEditor";
 import { SelectionEditor } from "./view/SelectionEditor";
 import { CutFloat } from "./view/CutFloat";
 import { useScissors } from "./view/useScissors";
-import { frameOf as cutFrameOf, hasShape as hasCutShape } from "./doc/pageCut";
+import { type Frame, frameOf as cutFrameOf, hasShape as hasCutShape, moveStrokes } from "./doc/pageCut";
 import { canGrow, type GrowSide } from "./doc/pageGrow";
 import { GrowPanel } from "./ui/GrowPanel";
+import { ReplayInk } from "./view/ReplayInk";
+import { diffInk } from "./ink/inkLog";
+import { flushInkLog, inkLogOn, pruneInkLog, recordInk } from "./store/inkLogStore";
 import { canQuiz, type QuizItem } from "./doc/veilQuiz";
 import { canCut, visibleAt } from "./doc/pageCut";
 import { SpaceEditor } from "./view/SpaceEditor";
@@ -256,6 +260,7 @@ import { heightForSize } from "./doc/textLayout";
 const FormulaDialog = lazy(() => import("./ui/FormulaDialog"));
 const GraphDialog = lazy(() => import("./ui/GraphDialog"));
 const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
+const TimeMachine = lazy(() => import("./ui/TimeMachine"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -340,6 +345,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const [infoOpen, setInfoOpen] = useState(false);
   /** 페이지 늘리기 창 (v1.1) */
   const [growOpen, setGrowOpen] = useState(false);
+  /** 필기 타임머신 (v1.3): 여는 동안은 읽기 모드. before = 열기 전에도 읽기 모드였는지 */
+  const [timeOpen, setTimeOpen] = useState<{ before: boolean } | null>(null);
   /** 베일 형성평가 (v1.1) */
   const [quizOpen, setQuizOpen] = useState(false);
   const closeGrow = useCallback(() => setGrowOpen(false), []);
@@ -618,6 +625,29 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     manifestTimer.current = setTimeout(flushManifest, MANIFEST_SAVE_DELAY);
   }, [doc, flushManifest]);
 
+  // 필기 과정 기록 (v1.3 타임머신, SPEC 5장): 바뀐 것만 이 기기에 적어 둔다
+  const logFrames = useRef<Record<string, Frame>>({});
+  const logInk = (pageId: string, before: Stroke[] | undefined, after: Stroke[]) => {
+    const frame = cutFrameOf(docRef.current.pages.find((p) => p.id === pageId));
+    const last = logFrames.current[pageId] ?? cutFrameOf(opened.doc.pages.find((p) => p.id === pageId));
+    logFrames.current[pageId] = frame;
+    // 새 페이지에 한꺼번에 들어온 필기(붙여넣기·복제)는 처음부터 있던 것
+    if ((!before && after.length > 1) || !inkLogOn()) return;
+    const event = diffInk(before ?? [], after, Date.now(), before ? last : undefined, frame);
+    if (event) recordInk(doc.id, pageId, event);
+  };
+  useEffect(() => {
+    if (aiMode) return;
+    const id = doc.id;
+    void pruneInkLog(id, docRef.current.pages.map((p) => p.id)).catch((err) => console.error(err));
+    const onHide = () => document.visibilityState === "hidden" && void flushInkLog(id);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      void flushInkLog(id);
+    };
+  }, [doc.id]);
+
   // 필기: 바뀐 페이지만 바로 저장 (실행 취소·지우기·복제 포함)
   const savedInkRef = useRef(opened.ink);
   /** 홈 카드 썸네일 그림을 지금 필기로 다시 만든다 (너무 오래 걸리면 기다리지 않음) */
@@ -634,6 +664,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (aiMode) return;
     for (const [pageId, hist] of Object.entries(ink)) {
       if (prev[pageId]?.present !== hist.present) {
+        logInk(pageId, prev[pageId]?.present, hist.present);
         saveInk(doc.id, pageId, hist.present).catch((err) => {
           console.error(err);
           showToast("필기를 저장하지 못했습니다");
@@ -1049,7 +1080,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   const openTemplatePicker = (pageId: string, x: number, y: number) => setPopover({ kind: "template", pageId, ...pickerAt(x, y) });
 
-  const duplicatePage = (id: string) => {
+  /** 바로 뒤에 복사본. strokes를 주면 그 필기로 (v1.3 타임머신의 "새 페이지로") */
+  const duplicatePage = (id: string, strokes?: Stroke[]): string | undefined => {
     const index = doc.pages.findIndex((p) => p.id === id);
     const page = doc.pages[index];
     if (!page) return;
@@ -1058,8 +1090,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const stickers = copyStickers(page.stickers, {}, stickerIds);
     const copy: Page = { ...page, id: newPageId(), ...copyBoxes(page, stickerIds), stickers };
     setDoc((d) => ({ ...d, pages: insertPages(d.pages, index + 1, [copy]) }));
-    setInk((b) => (b[id] ? { ...b, [copy.id]: { past: [], present: b[id].present, future: [] } } : b));
-    setCurrentId(copy.id);
+    setInk((b) => (strokes || b[id] ? { ...b, [copy.id]: { past: [], present: strokes ?? b[id].present, future: [] } } : b));
+    if (!strokes) setCurrentId(copy.id);
+    return copy.id;
   };
 
   // ── 페이지 복사·잘라내기·붙여넣기 (다른 문서에도) ──────────
@@ -1785,21 +1818,55 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setSelectedArrow(null);
   };
 
+  /** 고치던 것을 모두 놓는다 (읽기 모드·타임머신으로 갈 때) */
+  const letGo = () => {
+    leaveTextMode();
+    setVeilMode(false);
+    setSelectedSticker(null);
+    setCropping(false);
+    setSelectedShape(null);
+    setSelection(null);
+    setSpacer(null);
+    setShapeTool(null);
+    setPopover(null);
+    setMenu(null);
+    setWheel(null);
+  };
+  /** 필기 타임머신 (v1.3): 여는 동안은 읽기 모드 */
+  const openTimeMachine = (pageId?: string) => {
+    if (pageId && pageId !== currentIdRef.current) setCurrentId(pageId);
+    letGo();
+    setGrowOpen(false);
+    setRecPanel(false);
+    setTimeOpen((v) => v ?? { before: reading });
+    setReading(true);
+  };
+  const closeTimeMachine = useCallback(() => {
+    setTimeOpen((v) => {
+      if (v && !v.before) setReading(false);
+      return null;
+    });
+  }, []);
+  const commitMoment = (pageId: string, strokes: Stroke[], message: string) => {
+    setInk((b) => applyInk(b, pageId, { type: "commit", strokes }));
+    showToast(message, { label: "실행 취소", run: () => setInk((b) => applyInk(b, pageId, { type: "undo" })) });
+  };
+  const saveMoment = (pageId: string, strokes: Stroke[], when: string) => {
+    const made = duplicatePage(pageId, strokes);
+    if (!made) return;
+    showToast(`${when}의 필기를 바로 뒤 새 페이지로 담았습니다`, {
+      label: "보기",
+      run: () => {
+        closeTimeMachine();
+        setCurrentId(made);
+      },
+    });
+  };
+
   const toggleReading = () => {
     const on = !reading;
-    if (on) {
-      leaveTextMode();
-      setVeilMode(false);
-      setSelectedSticker(null);
-      setCropping(false);
-      setSelectedShape(null);
-      setSelection(null);
-      setSpacer(null);
-      setShapeTool(null);
-      setPopover(null);
-      setMenu(null);
-      setWheel(null);
-    }
+    if (on) letGo();
+    setTimeOpen(null);
     setReading(on);
     showToast(on ? "읽기 모드: 펜으로 써지지 않습니다 (링크·팝업 그림은 눌러 볼 수 있어요)" : "다시 쓸 수 있습니다");
   };
@@ -2682,6 +2749,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   const quizItem = { label: "베일 형성평가", note: "베일로 가린 곳만 모아 문제로", icon: <ListChecks size={18} />, onSelect: openQuiz };
   const quizReady = useMemo(() => doc.pages.some((p) => !doc.hidden.includes(p.id) && canQuiz(p) && p.boxes?.some((b) => b.veil)), [doc.pages, doc.hidden]);
+  const timeItem = (pageId?: string) => ({ label: "필기 타임머신", short: "타임머신", note: "필기한 과정을 돌려 보고 재생하기", icon: <History size={18} />, onSelect: () => openTimeMachine(pageId) });
   const toolsItem = { label: "수업 도구", note: "타이머 · 초시계 · 번호 뽑기", icon: <Timer size={18} />, onSelect: openClassTools };
   const menuGroups = (): { title?: string; quick?: MenuRow; groups: MenuGroups } => {
     if (!menu) return { groups: [] };
@@ -2923,6 +2991,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             },
             canTemplateCopy(doc.pages[i]) && { label: "같은 바탕으로 새 페이지", icon: <FileStack size={18} />, onSelect: () => templateCopy(id) },
             canGrow(doc.pages[i]) && { label: "페이지 늘리기", icon: <Expand size={18} />, onSelect: () => openGrow(doc.pages[i]) },
+            !aiMode && { ...timeItem(id), note: undefined },
             doc.pages[i].kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(id, menu.x, menu.y) },
             { label: thumbPageId === id ? "썸네일에서 빼기" : "썸네일로 고르기", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(id) },
             { label: "그림으로 내보내기", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(id) },
@@ -3009,6 +3078,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     currentPage.kind === "blank" && { label: "바탕 바꾸기", icon: <LayoutTemplate size={18} />, onSelect: () => openTemplatePicker(currentPage.id, menu.x, menu.y) },
                     { label: thumbPageId === currentPage.id ? "썸네일에서 빼기" : "썸네일로 고르기", short: "썸네일", icon: <BookImage size={18} />, onSelect: () => void chooseThumb(currentPage.id) },
                     canGrow(currentPage) && { label: "페이지 늘리기", short: "늘리기", note: "칸이 부족할 때 위·아래·옆에 종이 붙이기", icon: <Expand size={18} />, onSelect: () => openGrow(currentPage) },
+                    !aiMode && timeItem(),
                     hasCutShape(currentPage.cut) && { label: "자르기 전 모양으로", icon: <Scissors size={18} />, onSelect: () => cutter.uncut(currentPage.id) },
                     { label: "그림으로 내보내기", short: "그림으로", icon: <ImageDown size={18} />, onSelect: () => void exportPageImage(currentPage.id) },
                   ],
@@ -3050,6 +3120,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         [
           !aiMode && toolsItem,
           !aiMode && quizItem,
+          !aiMode && currentPage && timeItem(),
           {
             label: "보기",
             icon: <Eye size={18} />,
@@ -3578,7 +3649,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   // 페이지 위에 그릴 것 (v0.44: 이어 보기는 페이지마다 — 고치는 화면은 지금 페이지만)
   const renderUnderlay = (size: PageSize, page: Page, current: boolean) => (
-              <StickerLayer page={page} assets={doc.assets} size={size} live={current ? liveSticker : null} hiddenId={current && cropping ? selectedSticker : null} />
+              <>
+                <StickerLayer page={page} assets={doc.assets} size={size} live={current ? liveSticker : null} hiddenId={current && cropping ? selectedSticker : null} />
+                {timeOpen && current && <ReplayInk page={size} pageId={page.id} shift={() => inkShiftRef.current[page.id] ?? { x: 0, y: 0 }} />}
+              </>
   );
   const renderOverlay = (size: PageSize, page: Page, current: boolean) => (
               <>
@@ -3971,6 +4045,23 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
           {!aiMode && <ClassTools />}
           {!aiMode && <SearchPanel />}
+          {timeOpen && currentPage && !aiMode && (
+            <Suspense fallback={null}>
+              <TimeMachine
+                docId={doc.id}
+                pageId={currentPage.id}
+                present={pageInk?.present ?? NO_STROKES}
+                frame={cutFrameOf(currentPage)}
+                aspect={pageAspect(currentPage, doc.assets)}
+                remap={(list, from) => moveStrokes(list, from, cutFrameOf(currentPage), basePageAspect(currentPage, doc.assets))}
+                recordings={recordingItems}
+                onSavePage={(list, when) => saveMoment(currentPage.id, list, when)}
+                onCommit={(list, message) => commitMoment(currentPage.id, list, message)}
+                onClose={closeTimeMachine}
+                notify={showToast}
+              />
+            </Suspense>
+          )}
           {!aiMode && growOpen && canGrow(currentPage) && (
             <GrowPanel
               page={currentPage!}

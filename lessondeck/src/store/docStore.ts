@@ -3,6 +3,7 @@ import type { Asset, DocState } from "../doc/types";
 import { emptyHistory, type InkBook } from "../ink/history";
 import type { Stroke } from "../ink/types";
 import { openPdf } from "../pdf/pdfjs";
+import { dropInkLog } from "./inkLogStore";
 import { db, type AssetMeta, type DocRecord, type Manifest, type SyncRecord } from "./db";
 
 // 문서 저장·불러오기. 화면(App)은 DocState로 일하고, 여기서 Manifest·Blob·필기 레코드로 바꿔 저장한다.
@@ -173,6 +174,9 @@ export async function deleteDoc(docId: string, kind: ChangeKind = "deleted"): Pr
   for (const key of await tx.objectStore("assets").index("byDoc").getAllKeys(docId)) await tx.objectStore("assets").delete(key);
   // 문서 글자 색인 (v0.60)
   await tx.objectStore("meta").delete(IDBKeyRange.bound(`text:${docId}:`, `text:${docId}:\uffff`));
+  // 필기 과정 기록 (v1.3)
+  dropInkLog(docId);
+  await tx.objectStore("meta").delete(IDBKeyRange.bound(`inklog:${docId}:`, `inklog:${docId}:\uffff`));
   // 베일 형성평가의 지난 결과 (v1.1)
   await tx.objectStore("meta").delete(`quiz:${docId}`);
   for (const key of await tx.objectStore("ink").index("byDoc").getAllKeys(docId)) await tx.objectStore("ink").delete(key);
