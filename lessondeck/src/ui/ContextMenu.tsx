@@ -25,6 +25,7 @@ export function ContextMenu({ x, y, title, quick, groups, onClose }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   // 메뉴를 연 손가락을 떼는 순간 생기는 click은 버린다. 메뉴 안을 새로 눌러야 항목이 동작한다
   const armed = useRef(false);
+  const rows = groups.length && groups.flat().filter(Boolean).length;
 
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -39,7 +40,8 @@ export function ContextMenu({ x, y, title, quick, groups, onClose }: Props) {
       // 위에도 다 들어가지 않으면 누른 점 가까이, 화면 맨 아래에 맞춰
       return { left, top: y <= low ? y : y - h >= margin ? y - h : Math.max(margin, low), ready: true };
     });
-  }, [x, y, open]);
+    // rows: 연 뒤에 줄이 더해질 때 (쪽의 영어 낱말, v1.12)
+  }, [x, y, open, rows]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

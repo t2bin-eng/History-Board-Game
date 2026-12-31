@@ -60,6 +60,12 @@ export default defineConfig({
             options: { cacheName: "lessondeck-hwp", expiration: { maxEntries: 2 } },
           },
           {
+            // 영어사전(v1.12, 11MB)도 처음 쓸 때 받아 남겨 둔다. 자료를 고치면 이름을 바꿔 새로 받는다
+            urlPattern: /\/dict\/.*\.txt/,
+            handler: "CacheFirst",
+            options: { cacheName: "lessondeck-dict-1", expiration: { maxEntries: 40 } },
+          },
+          {
             urlPattern: /\.woff2$/,
             handler: "CacheFirst",
             options: { cacheName: "lessondeck-fonts", expiration: { maxEntries: 1000 } },

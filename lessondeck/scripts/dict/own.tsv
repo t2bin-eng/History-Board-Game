@@ -1,0 +1,1864 @@
+# 직접 적은 뜻 (v1.12): 한국어기초사전의 영어 대역에 없지만 자주 쓰는 영어 낱말. 낱말<탭>품사:뜻,뜻;품사:뜻
+# 뜻이 "="로 시작하면 적은 그대로 쓴다 (한국어기초사전의 말을 뒤에 보태지 않는다)
+# 품사: n 명사 · v 동사 · a 형용사 · r 부사 · p 전치사 · c 접속사 · o 그 밖(대명사·수·감탄사)
+of	p:~의,~에 대한,~ 중의
+for	p:~을 위해,~ 동안,~에 대해;c:왜냐하면
+as	c:~할 때,~하면서,~이므로,~처럼;p:~로서
+at	p:~에,~에서,~을 향해
+from	p:~에서,~로부터,~부터
+out	r:밖으로,밖에,꺼진;p:~ 밖으로
+its	o:그것의
+than	c:~보다
+after	p:~ 뒤에,~ 다음에;c:~한 뒤에;r:나중에
+into	p:~ 안으로,~으로 (바뀌어)
+through	p:~을 통해,~을 지나,~ 내내;r:지나서,끝까지
+until	p:~까지;c:~할 때까지
+till	p:~까지;c:~할 때까지
+let	v:~하게 하다,허락하다,놓아두다,세놓다
+American	a:미국의,아메리카의;n:미국인
+per	p:~마다,~당
+along	p:~을 따라;r:함께,앞으로
+probably	r:아마,십중팔구
+due	a:~하기로 되어 있는,지급해야 할,마땅한;n:회비,마땅히 받을 것
+either	o:둘 중 하나,어느 한쪽;r:~도 또한 (아니다);c:~이거나
+whether	c:~인지 (아닌지),~이든 아니든
+myself	o:나 자신,나 스스로
+yourself	o:너 자신,너 스스로
+himself	o:그 자신
+herself	o:그 여자 자신
+itself	o:그 자체
+ourselves	o:우리 자신
+themselves	o:그들 자신
+ours	o:우리의 것
+yours	o:너의 것,당신의 것
+hers	o:그 여자의 것
+theirs	o:그들의 것
+seem	v:~처럼 보이다,~인 것 같다
+county	n:(미국의) 군,(영국의) 주
+British	a:영국의;n:영국인
+OK	a:괜찮은,좋은;n:승인;v:승인하다
+federal	a:연방의,연방 정부의
+upon	p:~ 위에,~하자마자
+football	n:축구,미식축구
+website	n:웹사이트,누리집
+European	a:유럽의;n:유럽인
+whose	o:누구의,그 사람의
+whom	o:누구를,누구에게
+towards	p:~ 쪽으로,~을 향하여,~에 대하여
+toward	p:~ 쪽으로,~을 향하여,~에 대하여
+recent	a:최근의,요즈음의
+shall	v:~할 것이다,~해야 한다
+tonight	r:오늘 밤에;n:오늘 밤
+except	p:~을 빼고,~ 말고는;c:~이라는 것 말고는
+via	p:~을 거쳐,~을 통해
+anti	a:반대하는;n:반대하는 사람
+despite	p:~에도 불구하고
+in spite of	p:~에도 불구하고
+centre	n:중심,가운데,센터 (영국식)
+anymore	r:이제는,더 이상 (~않다)
+pro	n:프로 선수,찬성;a:찬성하는,전문의
+Australian	a:오스트레일리아의;n:오스트레일리아인
+Indian	a:인도의,아메리카 원주민의;n:인도인
+literally	r:글자 그대로,정말로
+google	v:인터넷으로 찾아보다
+northern	a:북쪽의,북부의
+southern	a:남쪽의,남부의
+eastern	a:동쪽의,동부의,동양의
+western	a:서쪽의,서부의,서양의;n:서부극
+northwestern	a:북서쪽의
+southeastern	a:남동쪽의
+prior	a:이전의,앞선,우선하는
+royal	a:왕의,왕실의
+digital	a:디지털의,숫자로 나타내는
+African	a:아프리카의;n:아프리카인
+mid	a:가운데의,중간의
+ex	n:전 남편,전 부인,헤어진 애인
+apparently	r:듣자 하니,보아하니,겉보기에는
+Christ	n:그리스도
+apart	r:떨어져,따로,산산이
+nor	c:~도 또한 아니다
+neither	o:둘 다 아니다;r:~도 또한 아니다;c:~도 아니고
+dear	a:사랑하는,소중한,(편지에서) ~에게;n:사랑하는 사람
+onto	p:~ 위로,~ 쪽으로
+ad	n:광고
+billion	n:10억
+bay	n:만,구역
+nuclear	a:핵의,원자력의
+electric	a:전기의,전기로 움직이는
+electrical	a:전기의,전기에 관한
+electronic	a:전자의,전자 공학의
+ill	a:아픈,병든,나쁜;r:나쁘게
+upper	a:위쪽의,상부의,상류의
+lower	a:아래쪽의,하부의;v:낮추다,내리다
+inner	a:안쪽의,내부의,마음속의
+outer	a:바깥쪽의,외부의
+industrial	a:산업의,공업의
+Canadian	a:캐나다의;n:캐나다인
+ensure	v:반드시 ~하게 하다,보장하다
+environmental	a:환경의,환경에 관한
+labour	n:노동,노동자 (영국식)
+republican	a:공화국의,공화주의의;n:공화주의자,공화당원
+attorney	n:변호사,대리인
+tech	n:기술,과학 기술
+download	v:내려받다;n:내려받기
+upload	v:올리다;n:올리기
+email	n:전자 우편,이메일;v:이메일을 보내다
+girlfriend	n:여자 친구
+boyfriend	n:남자 친구
+Muslim	n:이슬람교도;a:이슬람교의
+Islamic	a:이슬람교의,이슬람의
+jersey	n:운동 경기용 셔츠,저지
+sub	n:잠수함,교체 선수,대신하는 것
+urban	a:도시의,도회지의
+rural	a:시골의,농촌의
+suburban	a:교외의
+typically	r:보통,전형적으로
+Jewish	a:유대인의,유대교의
+relevant	a:관련 있는,알맞은
+relevance	n:관련성,타당성
+info	n:정보
+Scottish	a:스코틀랜드의
+nick	n:새긴 자국;v:흠집을 내다
+pacific	a:평화로운,(Pacific) 태평양의
+decade	n:10년
+random	a:무작위의,닥치는 대로의
+senator	n:상원 의원
+afford	v:~할 여유가 있다,형편이 되다
+affordable	a:살 만한,값이 알맞은
+favour	n:호의,부탁;v:편들다,선호하다 (영국식)
+favourite	a:가장 좋아하는;n:가장 좋아하는 것 (영국식)
+programme	n:프로그램,계획 (영국식)
+combat	n:전투,싸움;v:싸우다,막으려 애쓰다
+premier	n:수상,총리;a:최고의,제1의
+tournament	n:토너먼트,승자 진출전,대회
+nearby	a:가까운;r:가까이에
+democrat	n:민주주의자,민주당원
+Irish	a:아일랜드의;n:아일랜드인
+Soviet	a:소련의;n:소련
+bike	n:자전거,오토바이
+officially	r:공식적으로,정식으로
+solar	a:태양의,태양열을 쓰는
+lunar	a:달의,음력의
+presidential	a:대통령의
+theatre	n:극장,연극 (영국식)
+clinical	a:임상의,냉정한
+entitle	v:자격을 주다,제목을 붙이다
+semi	n:준결승
+ford	n:얕은 여울;v:여울을 건너다
+Greek	a:그리스의;n:그리스인,그리스어
+miller	n:방앗간 주인
+rid	v:없애다,제거하다
+get rid of	v:없애다,버리다,처리하다
+Roman	a:로마의;n:로마인
+colour	n:색,빛깔;v:색칠하다 (영국식)
+coloured	a:색깔이 있는 (영국식)
+effectively	r:효과적으로,사실상
+initially	r:처음에
+jury	n:배심원단,심사 위원단
+Olympic	a:올림픽의;n:올림픽
+auto	n:자동차;a:자동의
+grey	a:회색의;n:회색 (영국식)
+gray	a:회색의,흐린;n:회색
+Latin	a:라틴어의,라틴 민족의;n:라틴어
+regardless	r:상관없이,개의치 않고
+regardless of	p:~와 상관없이
+chamber	n:방,회의실,(의회의) 원
+healthcare	n:의료,보건
+immigration	n:이민,이주,출입국 심사
+province	n:지방,주,도
+provincial	a:지방의,주의
+elsewhere	r:다른 곳에서
+infrastructure	n:기반 시설,사회 기반
+offensive	a:모욕적인,공격의;n:공세
+server	n:서버,시중드는 사람
+administrative	a:행정의,관리의
+alongside	p:~ 옆에,~와 함께;r:나란히
+gross	a:총계의,심한,역겨운
+math	n:수학
+maths	n:수학 (영국식)
+photography	n:사진 촬영,사진술
+photographic	a:사진의
+photograph	n:사진;v:사진을 찍다
+respectively	r:각각,저마다
+respective	a:각각의,저마다의
+respectful	a:공손한,존중하는
+successfully	r:성공적으로
+mini	a:아주 작은;n:짧은 치마
+pitch	n:음의 높이,경기장,던지기;v:던지다,세우다
+afterwards	r:나중에,그 뒤에
+afterward	r:나중에,그 뒤에
+thereafter	r:그 뒤로
+android	n:인조인간,안드로이드
+behalf	n:이익,위함
+on behalf of	p:~을 대신하여,~을 위하여
+essentially	r:본질적으로,근본적으로
+hockey	n:하키
+kit	n:용품 한 벌,조립 용품
+lab	n:실험실
+rarely	r:드물게,좀처럼 ~않다
+racist	n:인종 차별주의자;a:인종 차별의
+whoever	o:~하는 사람은 누구나,누가 ~하든
+whatever	o:무엇이든,무슨 ~이든;r:전혀
+whichever	o:어느 쪽이든
+wherever	c:어디든지;r:도대체 어디에
+whenever	c:~할 때마다,언제든지
+Mexican	a:멕시코의;n:멕시코인
+mum	n:엄마 (영국식);a:말이 없는
+whereas	c:~인 반면에
+buddy	n:친구,단짝
+forth	r:앞으로,밖으로
+Israeli	a:이스라엘의;n:이스라엘인
+sake	n:위함,이익,목적
+abroad	r:외국에,외국으로
+Atlantic	a:대서양의;n:대서양
+consist	v:이루어지다,있다
+consist of	v:~으로 이루어지다
+fitness	n:건강,체력,알맞음
+narrative	n:이야기,서술;a:이야기의
+potentially	r:잠재적으로,어쩌면
+subsequent	a:그다음의,뒤이은
+subsequently	r:그 뒤에,나중에
+bishop	n:주교,(체스의) 비숍
+archbishop	n:대주교
+forum	n:토론회,공개 토론장
+jay	n:어치
+alleged	a:(증거 없이) 주장된,~라고 하는
+allegedly	r:전해진 바에 따르면
+allegation	n:혐의,주장
+honour	n:명예,영광;v:존경하다 (영국식)
+honourable	a:명예로운,존경할 만한 (영국식)
+honorary	a:명예의
+asleep	a:잠든,자고 있는
+awake	a:깨어 있는;v:깨다,깨우다
+behaviour	n:행동,태도 (영국식)
+behavioral	a:행동의
+doc	n:의사 선생님,문서
+jean	n:청바지 천
+organisation	n:조직,단체 (영국식)
+organizational	a:조직의
+organise	v:조직하다,준비하다 (영국식)
+eleven	n:열하나,11
+twelve	n:열둘,12
+thirteen	n:열셋,13
+fourteen	n:열넷,14
+fifteen	n:열다섯,15
+sixteen	n:열여섯,16
+seventeen	n:열일곱,17
+eighteen	n:열여덟,18
+nineteenth	a:열아홉째의,19번째의
+agricultural	a:농업의
+genetic	a:유전의,유전자의
+genetically	r:유전적으로
+gene	n:유전자
+liberty	n:자유,해방
+upcoming	a:다가오는,곧 있을
+forthcoming	a:다가오는,곧 나올
+incoming	a:들어오는,새로 취임하는
+constitutional	a:헌법의,입헌의
+residential	a:주거의,주택지의
+robin	n:울새
+teen	n:십 대;a:십 대의
+teenage	a:십 대의
+wildlife	n:야생 동물,야생 생물
+wooden	a:나무로 된,어색한
+communist	n:공산주의자;a:공산주의의
+socialist	n:사회주의자;a:사회주의의
+fascist	n:파시스트;a:파시즘의
+legislative	a:입법의
+ongoing	a:계속되는,진행 중인
+virtual	a:가상의,사실상의
+virtually	r:사실상,거의
+arsenal	n:무기고,무기
+biological	a:생물학의,생물의
+dare	v:감히 ~하다;n:도전
+footage	n:영상,장면
+implementation	n:이행,실행
+implement	v:시행하다,실행하다;n:도구
+unlikely	a:~할 것 같지 않은
+enable	v:할 수 있게 하다
+goodbye	n:작별 인사,안녕히 가세요
+partly	r:부분적으로,어느 정도
+partially	r:부분적으로
+physically	r:신체적으로,물리적으로
+mentally	r:정신적으로
+emotionally	r:감정적으로
+regime	n:정권,체제
+eligible	a:자격이 있는,알맞은
+lifestyle	n:생활 방식
+mall	n:쇼핑센터,쇼핑몰
+con	n:반대,사기;v:속이다
+dual	a:둘의,이중의
+Nazi	n:나치;a:나치의
+odds	n:가능성,승산
+Turkish	a:튀르키예의,터키의;n:터키어
+hilarious	a:아주 재미있는
+stunning	a:놀랄 만큼 아름다운,깜짝 놀랄
+astonishing	a:놀라운
+anime	n:일본 만화 영화
+fiscal	a:재정의,회계의
+homeless	a:집이 없는;n:노숙자
+mutual	a:서로의,공동의
+oral	a:입의,구두의
+verbal	a:말의,언어의
+realise	v:깨닫다,실현하다 (영국식)
+recognise	v:알아보다,인정하다 (영국식)
+criticise	v:비판하다,비평하다 (영국식)
+apologise	v:사과하다 (영국식)
+qualify	v:자격을 얻다,자격을 주다
+alpha	n:알파,첫째
+beta	n:베타,시험판
+gamma	n:감마
+omega	n:오메가,마지막
+vary	v:다르다,달라지다,바꾸다
+beneath	p:~ 아래에;r:아래에
+underneath	p:~ 밑에;r:밑에
+mama	n:엄마
+mommy	n:엄마
+papa	n:아빠
+marshal	n:육군 원수,보안관
+municipal	a:시의,지방 자치의
+municipality	n:지방 자치 단체,시 당국
+metropolitan	a:대도시의,수도권의
+naval	a:해군의
+treasury	n:재무부,금고,국고
+treasurer	n:회계 담당자
+upgrade	v:개선하다,등급을 올리다;n:개선
+baker	n:제빵사
+Brazilian	a:브라질의;n:브라질인
+differently	r:다르게
+furthermore	r:더욱이,뿐만 아니라
+moreover	r:게다가,더욱이
+ranger	n:공원 관리인,순찰 경비대원
+regulatory	a:규제하는,단속하는
+ultra	a:극단적인,초~
+bin	n:통,쓰레기통
+developer	n:개발자,개발 회사
+motivation	n:동기,의욕
+backup	n:예비,지원,(파일) 백업
+Egyptian	a:이집트의;n:이집트인
+hood	n:두건,(자동차) 덮개
+imperial	a:제국의,황제의
+colonial	a:식민지의,식민 시대의;n:식민지 주민
+feudal	a:봉건의,봉건 제도의
+medieval	a:중세의
+legally	r:법적으로,합법적으로
+illegally	r:불법으로
+playoff	n:결승 경기,플레이오프
+Swiss	a:스위스의;n:스위스인
+dose	n:(약의) 1회분;v:약을 먹이다
+wireless	a:무선의
+beside	p:~ 옆에
+besides	p:~ 말고도;r:게다가
+census	n:인구 조사
+coastal	a:해안의
+congressional	a:의회의,국회의
+congressman	n:국회 의원,하원 의원
+parliamentary	a:의회의
+mar	v:망치다,손상시키다
+practically	r:사실상,실제로
+sandy	a:모래의,모래투성이의
+sustainable	a:지속 가능한
+sustainability	n:지속 가능성
+renewable	a:재생 가능한
+turner	n:선반공,뒤집는 도구
+accessible	a:접근하기 쉬운,이해하기 쉬운
+advisory	a:자문의,충고하는;n:주의보
+earl	n:백작
+duchess	n:공작 부인
+duke	n:공작
+baron	n:남작,거물
+runner	n:달리는 사람,주자
+suite	n:스위트룸,모음곡,한 벌
+tropical	a:열대의
+arctic	a:북극의,몹시 추운;n:북극
+polar	a:극지방의,정반대의
+continental	a:대륙의
+Mediterranean	a:지중해의;n:지중해
+maritime	a:바다의,해양의
+offshore	a:앞바다의;r:앞바다에
+Ukrainian	a:우크라이나의;n:우크라이나인
+Russian	a:러시아의;n:러시아인,러시아어
+anonymous	a:익명의,이름을 밝히지 않은
+beloved	a:사랑받는,소중한;n:사랑하는 사람
+compliance	n:따름,준수
+comply	v:따르다,지키다
+magnetic	a:자석의,자기의,매력 있는
+metre	n:미터 (영국식)
+kilometre	n:킬로미터 (영국식)
+metric	a:미터법의;n:측정 기준
+propaganda	n:선전,선전 활동
+ash	n:재,물푸레나무
+deadly	a:치명적인,죽음을 부르는
+mortal	a:언젠가 죽는,치명적인;n:인간
+mortality	n:사망률,죽을 운명
+Iranian	a:이란의;n:이란인
+Iraqi	a:이라크의;n:이라크인
+Syrian	a:시리아의;n:시리아인
+Palestinian	a:팔레스타인의;n:팔레스타인인
+Persian	a:페르시아의;n:페르시아인
+Afghan	a:아프가니스탄의;n:아프가니스탄인
+liability	n:법적 책임,부채
+liable	a:책임이 있는,~하기 쉬운
+accountable	a:책임이 있는
+accountability	n:책임
+preliminary	a:예비의;n:예비 단계
+presidency	n:대통령직,대통령 임기
+rocky	a:바위가 많은,불안정한
+sometime	r:언젠가
+thou	o:그대,너 (옛말)
+tier	n:층,단계
+vocal	a:목소리의;n:보컬
+vocalist	n:가수
+cattle	n:소,소 떼
+collar	n:옷깃,목걸이
+par	n:기준,(골프) 기준 타수
+podcast	n:팟캐스트
+portfolio	n:작품집,서류 가방,투자 목록
+timeline	n:연표,시간표
+Welsh	a:웨일스의;n:웨일스어
+aboard	r:탑승하여;p:~에 타고
+buffalo	n:물소,들소
+dine	v:식사하다
+judicial	a:사법의,재판의
+mason	n:석공,벽돌공
+plug	n:플러그,마개;v:막다,꽂다
+unplug	v:플러그를 뽑다
+accordance	n:일치,따름
+in accordance with	p:~에 따라서
+chancellor	n:(독일의) 총리,(대학) 총장
+consultant	n:상담가,자문 위원
+controller	n:조종 장치,관리자
+iconic	a:상징적인
+lesser	a:덜한,더 작은
+lip	n:입술
+protective	a:보호하는
+provider	n:제공자,부양자
+reportedly	r:전하는 바에 따르면
+athletic	a:운동의,몸이 튼튼한
+athletics	n:육상 경기,운동 경기
+delta	n:삼각주
+dive	v:뛰어들다,잠수하다;n:다이빙
+electoral	a:선거의
+electorate	n:유권자
+incumbent	n:현직자;a:현직의
+referendum	n:국민 투표
+nominee	n:지명된 사람,후보
+candidate	n:후보자,지원자
+interface	n:접점,인터페이스
+occasional	a:가끔의
+Victorian	a:빅토리아 시대의
+artwork	n:삽화,미술 작품
+artifact	n:유물,인공물
+canon	n:규범,정전
+cannon	n:대포
+cognitive	a:인지의,인식의
+dental	a:치과의,이의
+dentist	n:치과 의사
+generic	a:일반적인,포괄적인
+locally	r:그 지방에서,현지에서
+globally	r:전 세계적으로
+nationally	r:전국적으로
+internationally	r:국제적으로
+internally	r:내부적으로
+minimal	a:최소의
+molecular	a:분자의
+molecule	n:분자
+archive	n:기록 보관소,기록물;v:보관하다
+booth	n:칸막이 자리,매표소
+cam	n:카메라
+facial	a:얼굴의
+fig	n:무화과
+hurricane	n:허리케인,큰 폭풍
+tornado	n:토네이도,회오리바람
+lung	n:폐,허파
+monetary	a:화폐의,통화의
+pine	n:소나무;v:애타게 그리워하다
+purely	r:순전히,오로지
+seemingly	r:겉보기에는
+technically	r:기술적으로,엄밀히 말하면
+governance	n:통치,관리
+governmental	a:정부의
+invisible	a:보이지 않는
+visible	a:보이는,뚜렷한
+visually	r:시각적으로
+roster	n:명단,근무표
+viral	a:바이러스의,입소문이 난
+cartoon	n:만화,만화 영화
+historically	r:역사적으로
+politically	r:정치적으로
+economically	r:경제적으로
+socially	r:사회적으로
+financially	r:재정적으로
+commercially	r:상업적으로
+statistically	r:통계적으로
+trainer	n:훈련시키는 사람,운동화
+unbelievable	a:믿을 수 없는,놀라운
+burger	n:햄버거
+notable	a:주목할 만한,유명한;n:유명 인사
+notably	r:특히,눈에 띄게
+outlook	n:전망,관점
+quantum	n:양자
+accommodation	n:숙박 시설,편의,합의
+accommodate	v:수용하다,편의를 도모하다
+grocery	n:식료품,식료품점
+Guinea	n:기니
+independently	r:독립하여,따로
+interactive	a:상호 작용하는,쌍방향의
+martial	a:전쟁의,무술의
+presumably	r:아마,짐작건대
+spectacular	a:장관인,극적인
+median	n:중앙값;a:중앙의
+spam	n:스팸 메일
+supportive	a:지지하는,도와주는
+surgical	a:외과의,수술의
+warfare	n:전쟁,전투
+backwards	r:뒤로,거꾸로
+backward	a:뒤의,뒤떨어진;r:뒤로
+upwards	r:위쪽으로
+blonde	a:금발의;n:금발 여성
+cope	v:대처하다,감당하다
+cope with	v:~에 대처하다,~을 이겨 내다
+creepy	a:오싹한,으스스한
+harp	n:하프
+hart	n:수사슴
+thanksgiving	n:감사,(Thanksgiving) 추수 감사절
+thermal	a:열의,보온이 잘되는
+cannabis	n:대마초
+heroin	n:헤로인
+deploy	v:배치하다,알맞게 쓰다
+deployment	n:배치,전개
+dimensional	a:~차원의,치수의
+headline	n:신문 표제,주요 뉴스
+hype	n:과대 선전;v:과장하여 광고하다
+ranch	n:목장
+thereby	r:그렇게 함으로써
+tin	n:주석,통조림
+tribal	a:부족의,종족의
+aboriginal	a:원주민의,토착의
+algorithm	n:알고리즘,계산 절차
+ferry	n:여객선,나룻배
+machinery	n:기계류,조직
+premises	n:부지,건물
+premise	n:전제
+rider	n:타는 사람,기수
+slam	v:쾅 닫다,세게 놓다
+workout	n:운동
+activate	v:작동시키다,활성화하다
+activation	n:활성화,작동
+aluminum	n:알루미늄
+formally	r:정식으로,공식적으로
+harassment	n:괴롭힘,희롱
+Pakistani	a:파키스탄의;n:파키스탄인
+Nigerian	a:나이지리아의
+Malaysian	a:말레이시아의
+Philippine	a:필리핀의
+Filipino	n:필리핀인;a:필리핀의
+Lebanese	a:레바논의
+Bulgarian	a:불가리아의
+Belgian	a:벨기에의;n:벨기에인
+Austrian	a:오스트리아의;n:오스트리아인
+Finnish	a:핀란드의;n:핀란드어
+Cuban	a:쿠바의;n:쿠바인
+Hawaiian	a:하와이의
+Scots	n:스코틀랜드 사람들
+Celtic	a:켈트족의
+Hindu	n:힌두교도;a:힌두교의
+Hindi	n:힌디어
+Hebrew	n:히브리어;a:히브리 사람의
+Hispanic	a:라틴 아메리카계의
+Latino	n:라틴 아메리카계 사람
+Tamil	n:타밀 사람
+upside	n:위쪽,좋은 면
+void	n:빈 공간;a:무효의,텅 빈
+capitol	n:국회 의사당
+civic	a:시민의,도시의
+drone	n:무인기,윙윙거리는 소리
+flour	n:밀가루
+indie	a:독립 제작의
+interim	a:임시의;n:중간 시기
+lottery	n:복권
+parameter	n:매개 변수,한도
+portal	n:정문,포털
+protester	n:시위자
+facilitate	v:쉽게 하다,돕다
+instrumental	a:중요한 구실을 하는,악기의
+interstate	a:주와 주 사이의;n:고속 도로
+sneak	v:살금살금 가다,몰래 하다
+vector	n:벡터,매개체
+whatsoever	r:전혀,무엇이든
+acoustic	a:소리의,청각의
+atomic	a:원자의,원자력의
+compelling	a:설득력 있는,눈을 뗄 수 없는
+gig	n:공연,임시로 하는 일
+harbour	n:항구 (영국식);v:품다
+harbor	n:항구;v:품다,숨겨 주다
+neighbour	n:이웃 (영국식)
+neighbourhood	n:동네,이웃 (영국식)
+flavour	n:맛,풍미 (영국식)
+armour	n:갑옷 (영국식)
+armor	n:갑옷,장갑
+humour	n:유머 (영국식)
+rumour	n:소문 (영국식)
+fibre	n:섬유 (영국식)
+licence	n:면허,허가 (영국식)
+offence	n:위반,범죄,모욕 (영국식)
+tonne	n:톤
+jewellery	n:보석류 (영국식)
+jaw	n:턱
+sander	n:사포질하는 기계
+teammate	n:팀 동료
+wade	v:(물속을) 걷다
+configuration	n:배열,구성,설정
+hardcore	a:강경한,골수의
+manga	n:일본 만화
+mandate	n:권한,위임 통치;v:명령하다
+memorable	a:기억에 남는
+superintendent	n:감독관,관리자
+therapist	n:치료사
+therapeutic	a:치료의,마음을 편하게 하는
+administer	v:관리하다,집행하다,투여하다
+architectural	a:건축의
+clearance	n:허가,정리,여유 공간
+dame	n:귀부인
+forbidden	a:금지된
+forbid	v:금지하다
+integral	a:없어서는 안 될,완전한
+renowned	a:유명한,이름난
+spa	n:온천,스파
+supposedly	r:아마,이른바
+touchdown	n:착륙,(미식축구) 득점
+trek	n:길고 힘든 여행;v:걸어서 여행하다
+triumph	n:승리,대성공;v:승리하다
+viable	a:실행할 수 있는
+binary	a:이진법의,둘로 된
+herald	v:예고하다,알리다;n:전령
+depot	n:창고,정류장
+synthetic	a:합성의,인조의
+vegan	n:완전 채식주의자
+vegetarian	n:채식주의자;a:채식의
+consequently	r:따라서,그 결과
+generator	n:발전기
+grove	n:작은 숲
+lance	n:창
+optimal	a:최적의
+optimization	n:최적화
+postal	a:우편의
+prep	n:준비
+scam	n:사기
+zombie	n:좀비,살아 움직이는 시체
+automotive	a:자동차의
+conjunction	n:결합,접속사
+directory	n:주소록,목록
+jar	n:병,단지;v:거슬리다
+mentor	n:지도자,조언자
+orthodox	a:정통의,(Orthodox) 정교회의
+overhead	r:머리 위에;a:머리 위의;n:간접비
+raider	n:침입자,습격자
+squadron	n:비행 중대,소함대
+sonic	a:소리의,음속의
+soundtrack	n:영화 음악
+beautifully	r:아름답게
+biblical	a:성경의
+demographic	a:인구의,인구 통계의
+enroll	v:등록하다,입학하다
+enrollment	n:등록,입학
+mint	n:박하,조폐국
+showcase	n:공개 행사,진열장;v:돋보이게 하다
+subsidiary	n:자회사;a:부수적인
+aerial	a:공중의,항공기의
+alcoholic	a:알코올의;n:알코올 의존자
+amazed	a:깜짝 놀란
+batch	n:한 묶음,한 회분
+catalogue	n:목록,카탈로그
+continually	r:계속해서,끊임없이
+coordinator	n:조정자,진행 담당자
+enjoyable	a:즐거운
+delightful	a:아주 즐거운
+lone	a:혼자인,외딴
+meme	n:밈,인터넷 유행 내용
+plaza	n:광장,쇼핑센터
+recreational	a:오락의,여가의
+territorial	a:영토의
+thriller	n:스릴러,긴장감 있는 작품
+transgender	a:성전환자의
+arguably	r:거의 틀림없이,주장하건대
+brigade	n:여단,조직
+legion	n:군단,많은 사람
+champ	n:챔피언
+chrome	n:크롬
+confidential	a:비밀의,기밀의
+griffin	n:그리핀 (신화 속 동물)
+literacy	n:글을 읽고 쓰는 능력,문해력
+opt	v:고르다,택하다
+pharmaceutical	a:제약의;n:약
+shuttle	n:정기 왕복 버스,왕복선
+transparency	n:투명도,투명성
+vault	n:금고실,둥근 천장;v:뛰어넘다
+vet	n:수의사;v:자세히 조사하다
+veterinary	a:수의학의
+adverse	a:불리한,해로운
+awhile	r:잠시
+browser	n:브라우저,둘러보는 사람
+cellular	a:세포의,무선 전화의
+fond	a:좋아하는,다정한
+homer	n:홈런,(Homer) 호메로스
+landmark	n:눈에 띄는 건물,획기적인 사건
+leverage	n:영향력,지렛대의 힘
+midst	n:한가운데,중앙
+module	n:교과 단위,모듈
+mosque	n:이슬람 사원
+positively	r:긍정적으로,분명히
+negatively	r:부정적으로
+rogue	n:악당,장난꾸러기
+bunny	n:토끼
+critically	r:비판적으로,위태롭게
+opener	n:따개,첫 경기
+pointless	a:의미 없는,쓸데없는
+stressful	a:스트레스가 많은
+undoubtedly	r:의심할 여지 없이
+yearly	a:매년의;r:해마다
+abusive	a:학대하는,욕하는
+endorse	v:지지하다,승인하다
+gem	n:보석,보배 같은 것
+glen	n:협곡
+heather	n:(식물) 헤더
+informal	a:격식을 차리지 않은,비공식의
+marker	n:표시,매직펜
+problematic	a:문제가 있는
+promotional	a:홍보의
+prospective	a:장래의,유망한
+psychiatric	a:정신 의학의
+psychiatrist	n:정신과 의사
+psychologist	n:심리학자
+saga	n:대하소설,영웅 이야기
+unacceptable	a:받아들일 수 없는
+unaware	a:알지 못하는
+underway	a:진행 중인
+upstairs	r:위층으로,위층에
+downstairs	r:아래층으로,아래층에
+wee	a:아주 작은
+zip	v:지퍼를 잠그다;n:지퍼
+carnival	n:축제,카니발
+dodge	v:피하다
+endangered	a:멸종 위기에 놓인
+hardy	a:강인한,추위에 강한
+lime	n:라임,석회
+logistics	n:물류,세부 계획
+maple	n:단풍나무
+nonprofit	a:비영리의
+operative	a:운용되는,수술의;n:직공
+prestigious	a:이름난,일류의
+scroll	n:두루마리;v:화면을 움직이다
+surf	n:밀려드는 파도;v:파도타기를 하다
+sync	v:동시에 맞추다
+trilogy	n:3부작
+blogger	n:블로그를 쓰는 사람
+bra	n:브래지어
+geographical	a:지리의
+geological	a:지질의
+ecological	a:생태계의
+niche	n:틈새시장,알맞은 자리
+secondly	r:둘째로
+firstly	r:첫째로
+lastly	r:마지막으로
+spinal	a:척추의
+tub	n:통,욕조
+atmospheric	a:대기의,분위기 있는
+cardiac	a:심장의
+cardiovascular	a:심장 혈관의
+respiratory	a:호흡의
+daylight	n:햇빛,낮
+gel	n:젤
+outrage	n:격분,잔학 행위;v:격분하게 하다
+paperwork	n:서류 작업
+trustee	n:신탁 관리자,이사
+borough	n:자치 도시,자치구
+diagnostic	a:진단의
+imagery	n:형상화,이미지
+isle	n:섬
+aisle	n:통로
+notorious	a:악명 높은
+infamous	a:악명 높은
+outright	a:명백한;r:노골적으로,완전히
+panther	n:흑표범
+rand	n:랜드 (남아프리카 공화국 돈)
+reactor	n:원자로
+reset	v:다시 맞추다,초기화하다
+startup	n:신생 기업,시작
+superstar	n:슈퍼스타
+telecommunication	n:원격 통신
+bot	n:자동 프로그램
+collectively	r:집합적으로,통틀어
+evolutionary	a:진화의
+membrane	n:얇은 막
+metallic	a:금속의
+pier	n:부두,교각
+slate	n:점판암,석판
+tee	n:티셔츠,(골프) 티
+woody	a:나무 같은,숲이 우거진
+alternatively	r:그 대신에
+archer	n:활 쏘는 사람,궁수
+cuisine	n:요리,요리법
+dioxide	n:이산화물
+carbon dioxide	n:이산화탄소
+oxide	n:산화물
+doom	n:불길한 운명,파멸;v:불행하게 하다
+doomed	a:불행한 운명의
+eclipse	n:(해·달의) 식;v:가리다
+gal	n:아가씨
+homemade	a:집에서 만든
+infectious	a:전염되는
+intro	n:도입부
+manor	n:영주의 저택,장원
+mic	n:마이크
+Protestant	n:개신교도;a:개신교의
+retention	n:보유,유지
+roommate	n:방을 같이 쓰는 사람
+amp	n:앰프,암페어
+combo	n:결합물,모둠 요리
+decorative	a:장식의
+displace	v:대신하다,쫓아내다
+ironic	a:반어적인,얄궂은
+ironically	r:반어적으로,얄궂게도
+madame	n:부인
+microwave	n:전자레인지,극초단파
+practitioner	n:의사·변호사 등 전문직 종사자
+predominantly	r:대개,대부분
+psychic	a:초능력의,마음의
+reproductive	a:생식의,번식의
+tutorial	n:개별 지도,사용 지침
+axe	n:도끼 (영국식)
+belle	n:미인
+constable	n:순경 (영국식)
+curb	n:억제,도로 경계석;v:억제하다
+efficiently	r:능률적으로
+populate	v:살다,거주하게 하다
+raven	n:큰까마귀
+receptor	n:수용체
+spokesman	n:대변인
+surroundings	n:주변 환경
+traumatic	a:충격이 큰,외상의
+alignment	n:정렬,제휴
+allergic	a:알레르기가 있는
+avenge	v:복수하다
+vengeance	n:복수
+bliss	n:더없는 행복
+bodily	a:신체의
+buffer	n:완충제,완충 역할
+cosmic	a:우주의
+daisy	n:데이지
+fertility	n:비옥함,생식력
+foremost	a:맨 앞의,가장 중요한
+jointly	r:공동으로
+notch	n:등급,새긴 자국
+packer	n:포장하는 사람
+parental	a:부모의
+maternal	a:어머니의,모성의
+paternal	a:아버지의
+maternity	n:어머니임,임산부의 상태
+parody	n:패러디,풍자적 모방
+prom	n:(고교) 졸업 무도회
+python	n:비단뱀
+traction	n:끌기,견인력
+tractor	n:트랙터
+algebra	n:대수학
+bravo	n:잘한다,브라보
+credible	a:믿을 만한
+credentials	n:자격,자격증
+floral	a:꽃무늬의,꽃의
+flora	n:식물군
+fundamentally	r:근본적으로
+insider	n:내부자
+literal	a:글자 그대로의
+packet	n:통,꾸러미
+pathway	n:오솔길,경로
+registry	n:등기소,등록
+specimen	n:견본,표본
+theological	a:신학의
+undercover	a:비밀리에 하는
+valentine	n:밸런타인데이 카드
+behold	v:보다,바라보다
+bypass	n:우회 도로;v:우회하다
+cedar	n:삼나무
+foil	n:포장용 얇은 금속판;v:좌절시키다
+heath	n:황야
+horrific	a:끔찍한
+dreadful	a:무시무시한,끔찍한
+dire	a:대단히 심각한
+neural	a:신경의
+neuron	n:신경 세포
+payroll	n:급여 대상자 명단
+phenomenal	a:경이로운
+ping	n:핑 하는 소리
+predictable	a:예측할 수 있는
+unpredictable	a:예측할 수 없는
+professionally	r:직업적으로,전문적으로
+rover	n:방랑자,탐사차
+stainless	a:녹슬지 않는
+statutory	a:법으로 정한
+stellar	a:별의,뛰어난
+Tory	n:영국 보수당원
+unveil	v:덮개를 벗기다,발표하다
+ark	n:방주
+chandler	n:양초 장수
+disciplinary	a:징계의
+finite	a:한정된,유한한
+infinite	a:무한한
+forensic	a:법의학의
+ideally	r:이상적으로
+inspirational	a:영감을 주는
+lateral	a:옆의
+bilateral	a:쌍방의,양국 간의
+lifelong	a:평생의
+liner	n:정기 여객선
+temp	n:임시 직원
+valuation	n:평가
+boxer	n:권투 선수
+ceramic	n:도자기;a:도자기의
+reverend	n:목사님
+falcon	n:매
+hedge	n:산울타리,방지책
+joker	n:농담하는 사람,(카드) 조커
+policeman	n:경찰관
+predator	n:포식자,약탈자
+psycho	n:정신병자
+rainy	a:비가 오는
+serum	n:혈청
+supper	n:저녁 식사
+systemic	a:체계의,온몸의
+thereof	r:그것의
+herein	r:이 안에
+unchanged	a:변하지 않은
+aerospace	n:항공 우주 산업
+airborne	a:하늘에 떠 있는,공기로 옮는
+analog	a:아날로그의
+analytical	a:분석적인
+arcade	n:상가,오락실
+bacterial	a:세균의
+covenant	n:계약,서약
+eventual	a:궁극적인
+flex	v:구부리다;n:전선
+hank	n:타래
+Negro	n:흑인 (낮잡는 말)
+paramount	a:가장 중요한,최고의
+paranoid	a:편집증의
+rightly	r:마땅히,제대로
+sniper	n:저격수
+stoke	v:불을 때다,부추기다
+troll	n:(북유럽 신화) 트롤,인터넷에서 분란을 일으키는 사람
+amino	a:아미노기의
+apparel	n:의류
+auburn	a:적갈색의
+classy	a:고급인,세련된
+deluxe	a:고급의
+chic	a:멋진,세련된
+empathy	n:공감,감정 이입
+hulk	n:거대한 사람,폐선
+hydraulic	a:수압의,유압의
+inflammatory	a:선동적인,염증을 일으키는
+mayo	n:마요네즈
+petrol	n:휘발유 (영국식)
+pixel	n:화소
+presently	r:지금,곧
+radioactive	a:방사능의
+reconciliation	n:화해
+unarmed	a:무장하지 않은
+unfinished	a:끝나지 않은
+unpopular	a:인기 없는
+unsafe	a:안전하지 않은
+unofficial	a:비공식적인
+unanimous	a:만장일치의
+volatile	a:변덕스러운,휘발성의
+voluntarily	r:자발적으로
+accredit	v:~의 공으로 보다,승인하다
+appliance	n:가정용 전기 기구
+bingo	n:빙고
+cosmetic	n:화장품;a:겉치레의
+detector	n:탐지기
+distract	v:주의를 흩뜨리다
+funk	n:펑크 음악
+macro	a:대규모의
+micro	a:아주 작은
+mag	n:잡지
+magistrate	n:치안 판사
+routinely	r:일상적으로
+theorem	n:(수학) 정리
+tract	n:넓은 지역,소책자,관
+tribune	n:호민관
+vista	n:전망,경치
+vogue	n:유행
+volcanic	a:화산의
+akin	a:비슷한
+baseline	n:기준치
+beware	v:조심하다
+bisexual	a:양성애의
+boulevard	n:대로
+confederate	a:연합한,(Confederate) 남부 연합의
+dietary	a:음식물의,식이 요법의
+genome	n:게놈,유전체
+gravel	n:자갈
+highland	a:산악 지대의;n:고원
+manually	r:손으로
+millennium	n:천 년
+oracle	n:신탁,예언자
+prank	n:장난
+quartz	n:석영
+residency	n:거주,전공의 기간
+responsive	a:반응하는,민감한
+songwriter	n:작곡가
+tidal	a:조수의
+trousers	n:바지
+varsity	n:대학 대표 팀
+apt	a:알맞은,~하기 쉬운
+avatar	n:화신,아바타
+beverage	n:음료
+broadband	n:광대역 통신망
+coaster	n:컵 받침
+contingent	a:~에 달린;n:파견대
+councillor	n:의회 의원
+cyclist	n:자전거 타는 사람
+entirety	n:전체
+exodus	n:대이동,탈출,(Exodus) 출애굽기
+fallout	n:방사능 낙진,좋지 않은 결과
+footballer	n:축구 선수
+ghetto	n:빈민가,유대인 거주 지역
+invasive	a:급속히 퍼지는
+monarch	n:군주
+monarchy	n:군주제,군주국
+dominion	n:지배권,영토,(영국) 자치령
+peasant	n:소작농,농민
+persona	n:겉으로 드러난 모습
+rabbi	n:유대교 율법학자
+scotch	n:스카치위스키
+shale	n:혈암
+sophomore	n:2학년생
+squirrel	n:다람쥐
+ale	n:에일 맥주
+gin	n:진 (술)
+brewery	n:맥주 공장
+communal	a:공동의
+courier	n:배달원
+drummer	n:드럼 연주자
+piper	n:피리 부는 사람
+freelance	a:자유 계약의
+investigative	a:조사하는
+outreach	n:봉사 활동
+pandemic	n:전 세계적인 유행병
+epidemic	n:유행병;a:유행성의
+perimeter	n:둘레
+pike	n:창,강꼬치고기
+sensory	a:감각의
+theatrical	a:연극의,과장된
+timer	n:타이머
+traveller	n:여행자 (영국식)
+turnout	n:투표율,참가자 수
+activism	n:행동주의,사회 운동
+activist	n:활동가
+charger	n:충전기
+dusty	a:먼지투성이의
+focal	a:중심의,초점의
+gala	n:경축 행사
+inaugural	a:취임의,첫
+lender	n:빌려주는 사람
+Mormon	n:모르몬교도
+muscular	a:근육의,근육이 발달한
+proprietary	a:독점의,소유주의
+protagonist	n:주인공
+rant	v:고함치다;n:폭언
+sac	n:(동식물의) 주머니
+scenic	a:경치가 좋은
+strangely	r:이상하게
+tutor	n:개인 교사;v:가르치다
+cardboard	n:판지
+dime	n:10센트 동전
+drunken	a:술 취한
+hare	n:산토끼
+peripheral	a:주변의
+pint	n:파인트 (액체 단위)
+poop	n:똥
+rouge	n:볼연지
+tangible	a:만질 수 있는,분명히 실재하는
+versatile	a:다재다능한,쓰임새가 많은
+sovereign	a:주권을 가진;n:군주,국왕
+bourgeoisie	n:부르주아 계급,유산 계급
+proletariat	n:무산 계급,노동자 계급
+serfdom	n:농노 신분,농노제
+feudalism	n:봉건 제도
+imperialism	n:제국주의
+colonialism	n:식민주의
+nationalism	n:민족주의
+communism	n:공산주의
+socialism	n:사회주의
+capitalism	n:자본주의
+fascism	n:파시즘
+totalitarianism	n:전체주의
+absolutism	n:절대주의
+crusade	n:십자군 전쟁,개혁 운동
+annexation	n:합병
+annex	v:합병하다;n:부속 건물
+protectorate	n:보호국
+reparation	n:배상,보상
+tariff	n:관세
+envoy	n:사절,특사
+delegation	n:대표단,위임
+insurgent	n:반란자
+abolish	v:폐지하다
+emancipation	n:해방
+segregation	n:분리,인종 차별
+dynasty	n:왕조
+ratify	v:비준하다
+famine	n:기근
+plague	n:전염병,흑사병
+excavation	n:발굴
+inscription	n:새겨진 글,비문
+chronology	n:연대순 배열,연대표
+prehistoric	a:선사 시대의
+antiquity	n:고대,유물
+archaeology	n:고고학
+archaeologist	n:고고학자
+anthropology	n:인류학
+absent	a:없는,결석한,자리에 없는
+alive	a:살아 있는,생생한
+afraid	a:무서워하는,두려워하는
+different	a:다른,여러 가지의
+abandon	v:버리다,포기하다,그만두다,단념하다
+set	v:놓다,두다,정하다,(해가) 지다;n:한 벌,세트,무대 장치;a:정해진
+base	n:기초,토대,기지;v:~에 바탕을 두다
+about	p:~에 대하여,~에 관한;r:약,거의,대략
+above	p:~보다 위에,~을 넘는;r:위에;a:위의
+across	p:~을 가로질러,~ 건너편에;r:가로질러,건너서
+against	p:~에 반대하여,~에 맞서,~에 기대어
+among	p:~ 가운데에,~ 사이에,~ 중에서
+around	p:~ 주위에,~을 돌아;r:약,쯤,여기저기,빙 둘러
+because	c:~ 때문에,왜냐하면
+before	p:~ 전에,~ 앞에;c:~하기 전에;r:전에
+behind	p:~ 뒤에,~보다 뒤떨어져;r:뒤에,뒤떨어져
+below	p:~ 아래에,~보다 낮은;r:아래에
+between	p:~ 사이에,~ 중간에
+beyond	p:~ 너머에,~을 넘어서,~ 이후에
+but	c:그러나,하지만,그런데;p:~을 제외하고
+by	p:~에 의해,~ 옆에,~까지,~로 (수단)
+down	r:아래로,아래에;p:~ 아래쪽으로;a:내려간,우울한
+during	p:~ 동안,~ 중에
+if	c:만약 ~라면,~인지 (아닌지)
+in	p:~ 안에,~에서,~에,~ 뒤에 (시간);r:안으로,안에
+inside	p:~ 안에;r:안에,안으로;n:안쪽,내부;a:안쪽의
+like	v:좋아하다,~하고 싶다;p:~ 같은,~처럼;a:비슷한
+near	p:~ 가까이에;a:가까운;r:가까이
+off	r:떨어져,꺼져,쉬어;p:~에서 떨어져
+on	p:~ 위에,~에 (날짜),~에 대하여;r:켜져,계속하여
+or	c:또는,혹은,그렇지 않으면
+outside	p:~ 밖에;r:밖에,밖으로;n:바깥쪽,외부;a:바깥의
+over	p:~ 위에,~을 넘어,~ 이상,~ 동안;r:끝나서,넘어서,다시
+past	n:과거,지난날;a:지나간,과거의;p:~을 지나서
+since	p:~ 이후로;c:~한 이래로,~이므로;r:그 이후로
+so	r:그렇게,매우,너무나;c:그래서,그러므로
+that	o:저것,그것;a:저,그;c:~하다는 것;r:그렇게
+the	a:그,저
+though	c:~이지만,~에도 불구하고;r:그렇지만
+throughout	p:~ 내내,~ 곳곳에;r:처음부터 끝까지
+to	p:~로,~에게,~까지,~에
+under	p:~ 아래에,~ 미만의,~ 중인,~의 지배를 받는;r:아래에
+unless	c:~하지 않는 한,만약 ~이 아니라면
+up	r:위로,위에,일어나서,다;p:~ 위로
+when	c:~할 때;r:언제;o:언제
+where	r:어디에,어디로;c:~하는 곳에;o:어디
+while	c:~하는 동안,~인 반면에;n:잠깐,동안
+with	p:~와 함께,~을 가지고,~이 있는
+within	p:~ 이내에,~ 안에
+without	p:~ 없이,~이 없으면
+yet	r:아직,벌써;c:그렇지만
+also	r:또한,역시,게다가
+just	r:막,단지,그저,꼭;a:공정한,정당한
+even	r:~조차도,심지어,훨씬 더;a:평평한,고른,짝수의
+still	r:아직도,여전히,그럼에도;a:가만히 있는,고요한
+often	r:자주,흔히
+very	r:매우,아주,무척;a:바로 그
+rather	r:꽤,오히려,차라리
+almost	r:거의,하마터면
+enough	a:충분한;r:충분히;o:충분한 양
+ever	r:언젠가,지금까지,한 번이라도
+here	r:여기에,이리로;n:여기
+there	r:거기에,그곳에;n:그곳,거기
+then	r:그때,그러면,그 다음에
+now	r:지금,이제;n:지금,현재
+how	r:어떻게,얼마나;c:~하는 방법
+what	o:무엇,~하는 것;a:무슨,어떤
+who	o:누구,~하는 사람
+which	o:어느 것,~하는 것;a:어느,어떤
+why	r:왜,어째서;n:이유
+this	o:이것,이 사람;a:이;r:이렇게
+these	o:이것들;a:이 (여럿)
+those	o:저것들,그것들,~한 사람들;a:저,그 (여럿)
+such	a:그러한,이와 같은;r:매우
+some	a:약간의,몇몇의,어떤;o:조금,몇몇
+any	a:어떤,아무,조금도;o:아무것도,누구든
+no	a:~이 없는,아닌;o:아니,아니요
+none	o:아무도 (~않다),하나도 (~않다)
+all	a:모든,전부의;o:모두,전부;r:완전히
+both	a:둘 다의,양쪽의;o:둘 다,양쪽
+each	a:각각의,각자의;o:각각,각자;r:각각
+every	a:모든,~마다
+much	a:많은 (양);r:많이,훨씬;o:많음
+many	a:많은 (수);o:많은 사람,많은 것
+more	a:더 많은;r:더,더욱;o:더 많은 것
+most	a:가장 많은,대부분의;r:가장;o:대부분
+few	a:거의 없는,소수의;o:소수
+less	a:더 적은;r:더 적게,덜;o:더 적은 것
+least	a:가장 적은;r:가장 적게;o:최소
+other	a:다른,그 밖의;o:다른 사람,다른 것
+another	a:또 하나의,다른;o:또 하나,다른 것
+same	a:같은,똑같은;o:같은 것;r:똑같이
+own	a:자신의;v:소유하다
+not	r:~ 않다,~ 아니다
+can	v:~할 수 있다,~해도 된다;n:깡통,통조림
+could	v:~할 수 있었다,~일 수도 있다
+may	v:~일지도 모른다,~해도 된다;n:(May) 5월
+might	v:~일지도 모른다;n:힘,세력
+must	v:~해야 한다,~임에 틀림없다;n:필수품
+should	v:~해야 한다,~일 것이다
+will	v:~할 것이다;n:의지,뜻,유언장
+would	v:~할 것이었다,~하곤 했다,~일 것이다
+do	v:하다,행하다
+have	v:가지고 있다,먹다,~하게 하다
+be	v:~이다,있다,~이 되다
+being	n:존재,생명체;v:~인 상태,~하는 중
+i	o:나,나는
+you	o:너,당신,너희
+he	o:그,그는
+she	o:그녀,그녀는
+it	o:그것
+we	o:우리,우리는
+they	o:그들,그것들,사람들
+me	o:나를,나에게
+him	o:그를,그에게
+her	o:그녀를,그녀에게,그녀의
+us	o:우리를,우리에게
+them	o:그들을,그들에게,그것들을
+my	o:나의
+your	o:너의,당신의
+his	o:그의,그의 것
+our	o:우리의
+their	o:그들의
+mine	o:나의 것;n:광산,지뢰;v:채굴하다
+used	a:중고의,익숙한 (used to ~에 익숙한);v:쓰인,~하곤 했다 (used to)
+left	n:왼쪽,좌파;a:왼쪽의,남은;r:왼쪽으로
+united	a:연합한,통합된,단결한
+interesting	a:흥미로운,재미있는
+thought	n:생각,사고,사상
+lost	a:잃어버린,길을 잃은,패배한
+saw	n:톱;v:톱질하다
+shot	n:발사,총성,주사,(사진) 장면
+ground	n:땅,지면,운동장,근거;v:근거를 두다
+felt	n:펠트 (천)
+born	a:태어난,타고난
+broken	a:부서진,고장 난,깨진
+rose	n:장미,장밋빛
+crew	n:승무원,선원,팀
+lay	v:놓다,눕히다,(알을) 낳다
+drunk	a:술에 취한
+hidden	a:숨은,숨겨진
+bound	a:~할 것이 틀림없는,묶인,~로 향하는;v:뛰다
+frozen	a:얼어붙은,냉동된
+worn	a:낡은,닳은,지친
+wound	n:상처,부상;v:상처를 입히다
+bore	v:지루하게 하다,구멍을 뚫다;n:지루한 사람
+found	v:설립하다,세우다,기초를 두다
+gone	a:가 버린,사라진,없어진
+given	a:정해진,주어진;p:~을 고려하면
+mistaken	a:잘못된,잘못 알고 있는
+stuck	a:움직일 수 없는,막힌
+bit	n:조금,약간,조각
+torn	a:찢어진
+written	a:글로 쓴,성문의
+chosen	a:선택된,뽑힌
+swollen	a:부어오른,불어난
+sunken	a:가라앉은,움푹 들어간
+limited	a:제한된,한정된
+related	a:관련된,친척의
+involved	a:관련된,연루된,복잡한
+excited	a:신이 난,흥분한
+tired	a:피곤한,지친,싫증 난
+advanced	a:선진의,고급의,진보한
+learned	a:학식 있는,학습된
+concerned	a:걱정하는,관련된
+surprised	a:놀란
+mixed	a:섞인,혼합된,뒤섞인
+determined	a:단호한,결심한
+complicated	a:복잡한
+confused	a:혼란스러운,헷갈리는
+pleased	a:기쁜,만족한
+disappointed	a:실망한
+armed	a:무장한,무기를 가진
+dedicated	a:헌신적인,전용의
+detailed	a:자세한,상세한
+satisfied	a:만족한
+educated	a:교육받은,교양 있는
+impressed	a:감명받은
+injured	a:다친,부상당한
+wounded	a:부상당한,상처 입은
+shocked	a:충격을 받은
+experienced	a:경험이 많은,노련한
+committed	a:헌신적인,열성적인
+inspired	a:영감을 받은,뛰어난
+isolated	a:고립된,외딴
+fixed	a:고정된,정해진
+closed	a:닫힌,폐쇄된
+opposed	a:반대하는,대립하는
+occupied	a:점령된,사용 중인,바쁜
+colonized	a:식민지가 된
+civilized	a:문명화된,교양 있는
+industrialized	a:산업화된
+developed	a:발달한,선진의
+connected	a:연결된,관련된
+balanced	a:균형 잡힌
+expected	a:예상된,기대되는
+designed	a:설계된,계획된
+prepared	a:준비된,각오한
+qualified	a:자격이 있는
+retired	a:은퇴한
+unified	a:통일된
+combined	a:결합된,합친
+divided	a:나뉜,분열된
+away	r:떨어져,멀리,떠나서;a:떨어져 있는
+care	n:돌봄,주의,조심;v:관심을 가지다,신경 쓰다
+free	a:자유로운,무료의,한가한;v:풀어 주다,해방하다
+however	r:그러나,하지만,아무리 ~해도
+lot	n:많음 (a lot of 많은),제비,토지
+nothing	o:아무것도 (~않다);n:무,없음
+public	a:공공의,대중의,공개된;n:대중,일반 사람들
+real	a:진짜의,실제의,현실의
+second	a:두 번째의,둘째의;n:초,두 번째
+start	v:시작하다,출발하다;n:시작,출발
+top	n:꼭대기,맨 위,정상;a:최고의
+actually	r:실제로,사실은
+call	v:부르다,전화하다,~라고 이름 짓다;n:전화,부름
+country	n:나라,국가,시골
+everyone	o:모든 사람,모두
+everything	o:모든 것
+far	r:멀리,훨씬;a:먼
+full	a:가득 찬,배부른,완전한
+general	a:일반적인,전체적인;n:장군
+hard	a:단단한,어려운,힘든;r:열심히,세게
+including	p:~을 포함하여
+later	r:나중에,뒤에;a:더 늦은
+mean	v:의미하다,뜻하다;a:심술궂은,비열한;n:평균
+open	v:열다,펴다;a:열린,공개된
+read	v:읽다,독서하다
+stop	v:멈추다,그만두다,막다;n:정류장,멈춤
+support	v:지지하다,지원하다,받치다;n:지지,지원
+tell	v:말하다,알리다,구별하다
+thank	v:감사하다,고마워하다
+try	v:노력하다,해 보다,시도하다;n:시도
+yes	o:네,응,그래
+able	a:~할 수 있는,유능한
+ago	r:~ 전에
+air	n:공기,공중,대기;v:방송하다,바람을 쐬다
+anyone	o:누군가,누구든지,아무도
+become	v:~이 되다,~해지다
+cause	n:원인,이유,대의;v:일으키다,~의 원인이 되다
+control	v:통제하다,지배하다,조절하다;n:통제,지배,조절
+court	n:법정,법원,궁정,(테니스) 코트
+happy	a:행복한,기쁜,만족한
+hope	v:바라다,희망하다;n:희망,기대
+important	a:중요한,중대한
+international	a:국제적인,국제의
+kind	a:친절한,상냥한;n:종류
+large	a:큰,넓은,많은
+level	n:수준,단계,높이;a:평평한
+local	a:지역의,현지의;n:현지인
+maybe	r:아마,어쩌면
+mind	n:마음,정신,생각;v:신경 쓰다,꺼리다
+nice	a:좋은,멋진,친절한
+possible	a:가능한,있을 수 있는
+post	n:우편,기둥,직위,게시물;v:게시하다,(우편을) 부치다
+pretty	a:예쁜,귀여운;r:꽤,상당히
+problem	n:문제,골칫거리
+remember	v:기억하다,생각해 내다
+several	a:몇몇의,여러
+single	a:단 하나의,혼자의,독신의;n:한 개,독신자
+south	n:남쪽,남부;a:남쪽의;r:남쪽으로
+north	n:북쪽,북부;a:북쪽의;r:북쪽으로
+east	n:동쪽,동양;a:동쪽의;r:동쪽으로
+west	n:서쪽,서양;a:서쪽의;r:서쪽으로
+talk	v:말하다,이야기하다;n:이야기,회담
+true	a:사실인,참된,진정한
+wait	v:기다리다
+wrong	a:틀린,잘못된,나쁜;n:잘못,악
+yeah	o:응,그래
+act	v:행동하다,연기하다;n:행동,법령,(연극의) 막
+ask	v:묻다,부탁하다,요청하다
+available	a:이용할 수 있는,구할 수 있는,시간이 있는
+bring	v:가져오다,데려오다
+buy	v:사다,구입하다
+chance	n:기회,가능성,우연
+check	v:확인하다,점검하다;n:확인,점검,수표
+current	a:현재의,지금의;n:흐름,해류,전류
+experience	n:경험,체험;v:경험하다,겪다
+final	a:마지막의,최종적인;n:결승전,기말시험
+fire	n:불,화재;v:해고하다,발사하다
+form	n:형태,형식,양식;v:형성하다,만들다
+former	a:이전의,전자의;o:전자
+further	r:더 멀리,더 나아가;a:추가의,더 이상의
+late	a:늦은,작고한,후기의;r:늦게
+leave	v:떠나다,남기다,두고 가다;n:휴가
+living	a:살아 있는,현존하는;n:생활,생계
+meet	v:만나다,충족시키다
+phone	n:전화,전화기;v:전화하다
+quite	r:꽤,상당히,완전히
+ready	a:준비된
+report	n:보고서,보도;v:보고하다,보도하다,신고하다
+short	a:짧은,키가 작은,부족한
+soon	r:곧,머지않아,빨리
+stay	v:머무르다,~인 채로 있다;n:머무름,체류
+study	v:공부하다,연구하다;n:공부,연구,서재
+turn	v:돌다,돌리다,바뀌다;n:차례,회전
+account	n:계좌,설명,기술,계정;v:설명하다 (for),차지하다 (for)
+bill	n:계산서,법안,지폐
+break	v:깨다,부수다,어기다;n:휴식,중단
+certain	a:확실한,틀림없는,어떤
+common	a:흔한,공통의,보통의
+couple	n:두 개,한 쌍,부부
+cut	v:자르다,베다,줄이다;n:상처,삭감
+dead	a:죽은,생기 없는
+exactly	r:정확히,꼭,틀림없이
+fine	a:좋은,괜찮은,고운;n:벌금
+force	n:힘,무력,군대;v:강요하다,억지로 ~하게 하다
+guess	v:추측하다,짐작하다;n:추측,짐작
+happen	v:일어나다,발생하다,우연히 ~하다
+hold	v:잡다,들다,열다 (행사를),유지하다
+instead	r:대신에
+likely	a:~할 것 같은,있음 직한;r:아마
+main	a:주된,주요한
+medical	a:의학의,의료의
+miss	v:놓치다,그리워하다,빠뜨리다
+original	a:원래의,독창적인;n:원본,원작
+perfect	a:완벽한,완전한
+present	a:현재의,출석한;n:현재,선물;v:주다,발표하다,제시하다
+press	v:누르다,압박하다;n:언론,신문
+project	n:계획,과제,사업;v:투영하다,예상하다
+rest	n:나머지,휴식;v:쉬다
+return	v:돌아오다,돌려주다;n:귀환,반환
+sense	n:감각,의미,느낌;v:느끼다
+sign	n:표지판,신호,조짐;v:서명하다
+sorry	a:미안한,유감스러운
+source	n:근원,출처,자료
+space	n:공간,우주,빈 곳
+stuff	n:물건,것;v:채워 넣다
+super	a:대단한,최고의;r:매우
+worth	a:~의 가치가 있는;n:가치
+addition	n:추가,덧셈
+additional	a:추가의,부가적인
+ahead	r:앞에,앞으로,미리
+beat	v:이기다,때리다,두드리다;n:박자
+build	v:짓다,건설하다,쌓다;n:체격
+cannot	v:~할 수 없다
+career	n:직업,경력
+character	n:성격,등장인물,글자
+charge	v:청구하다,고소하다,충전하다;n:요금,책임,혐의
+chief	a:주된,최고의;n:우두머리,추장
+claim	v:주장하다,요구하다;n:주장,권리
+complete	a:완전한,완성된;v:끝내다,완성하다
+consider	v:고려하다,숙고하다,~라고 여기다
+contact	n:접촉,연락;v:연락하다
+content	n:내용,목차;a:만족한
+cross	v:건너다,가로지르다;n:십자가
+crazy	a:미친,열광하는
+daily	a:매일의,일상의;r:매일
+definitely	r:분명히,확실히
+entire	a:전체의,온
+expect	v:기대하다,예상하다
+extra	a:추가의,여분의;n:추가되는 것
+favorite	a:가장 좋아하는;n:가장 좋아하는 것
+figure	n:숫자,인물,모습,도형;v:생각하다,계산하다
+financial	a:재정의,금융의
+fit	v:맞다,적합하다;a:건강한,알맞은
+focus	v:집중하다;n:초점,중점
+foreign	a:외국의,이질적인
+gay	n:동성애자;a:동성애자의
+grand	a:웅장한,위대한
+hurt	v:다치게 하다,아프다;a:다친
+individual	n:개인;a:개인의,각각의
+join	v:가입하다,함께하다,연결하다
+judge	v:판단하다,재판하다;n:판사,심판
+key	n:열쇠,비결;a:핵심적인
+last	a:마지막의,지난;v:계속되다;r:마지막으로
+lead	v:이끌다,안내하다;n:선두,납
+leading	a:선두의,주요한
+lose	v:잃다,지다
+married	a:결혼한,기혼의
+match	n:경기,시합,성냥,어울리는 것;v:어울리다,일치하다
+missing	a:없어진,실종된
+moving	a:감동적인,움직이는
+natural	a:자연의,자연스러운,타고난
+nearly	r:거의
+nobody	o:아무도 (~않다)
+note	n:메모,음,주석;v:주목하다,적어 두다
+particular	a:특정한,특별한,까다로운
+particularly	r:특히
+pass	v:지나가다,합격하다,건네주다;n:통과,통행증
+please	r:제발,부디;v:기쁘게 하다
+positive	a:긍정적인,확신하는,양성의
+practice	n:연습,관행,실천;v:연습하다,실천하다
+previous	a:이전의,앞의
+rate	n:비율,속도,요금;v:평가하다
+range	n:범위,산맥;v:~의 범위에 이르다
+recently	r:최근에
+risk	n:위험;v:위험을 무릅쓰다
+save	v:구하다,저축하다,절약하다,저장하다
+secretary	n:비서,장관
+serious	a:심각한,진지한
+similar	a:비슷한,닮은
+specific	a:구체적인,특정한
+spend	v:(돈을) 쓰다,(시간을) 보내다
+stand	v:서다,참다;n:입장,태도
+sure	a:확신하는,확실한;r:물론
+take	v:가지고 가다,잡다,(시간이) 걸리다,받아들이다
+get	v:얻다,받다,~하게 되다,이르다
+make	v:만들다,~하게 하다
+put	v:놓다,두다,넣다
+give	v:주다,제공하다
+go	v:가다,~하게 되다
+come	v:오다,~하게 되다
+see	v:보다,알다,만나다
+say	v:말하다
+think	v:생각하다
+know	v:알다
+want	v:원하다,바라다
+find	v:찾다,발견하다,알게 되다
+work	v:일하다,작동하다;n:일,작업,작품
+use	v:쓰다,사용하다;n:사용,용도
+look	v:보다,~처럼 보이다;n:봄,표정,모습
+feel	v:느끼다,~한 기분이 들다;n:느낌
+keep	v:유지하다,계속하다,지키다,보관하다
+let	v:~하게 하다,허락하다
+help	v:돕다,도와주다;n:도움
+show	v:보여 주다,나타내다;n:공연,프로그램
+play	v:놀다,연주하다,경기하다;n:연극,놀이
+move	v:움직이다,옮기다,이사하다,감동시키다;n:움직임
+live	v:살다,생활하다;a:살아 있는,생방송의
+believe	v:믿다,생각하다
+old	a:늙은,오래된,나이가 ~인
+new	a:새로운,새
+good	a:좋은,착한,잘하는;n:이익,선
+great	a:큰,위대한,훌륭한
+little	a:작은,거의 없는;r:거의 ~않다;o:조금
+long	a:긴,오랜;r:오래;v:간절히 바라다
+right	a:옳은,오른쪽의;n:권리,오른쪽;r:바로,정확히
+well	r:잘,훌륭하게;a:건강한;n:우물;o:글쎄
+one	o:하나,한 사람;a:하나의,어떤
+two	o:둘,이;a:둘의
+three	o:셋,삼;a:셋의
+first	a:첫 번째의,최초의;r:먼저,처음으로;n:처음
+home	n:집,가정,고향;r:집으로
+back	n:등,뒤쪽;r:뒤로,되돌아;v:후원하다
+way	n:방법,길,방식
+people	n:사람들,국민,민족
+man	n:남자,사람,인간
+love	n:사랑;v:사랑하다,아주 좋아하다
+high	a:높은;r:높이
+big	a:큰,중요한
+best	a:가장 좋은;r:가장 잘;n:최선,최고
+better	a:더 좋은;r:더 잘;v:개선하다
+something	o:무언가,어떤 것
+anything	o:무엇이든,아무것도
+someone	o:어떤 사람,누군가
+next	a:다음의;r:다음에
+house	n:집,주택,의회
+place	n:장소,곳,자리;v:놓다,두다
+part	n:부분,역할;v:헤어지다
+end	n:끝,목적;v:끝나다,끝내다
+again	r:다시,또
+too	r:너무,~도 또한
+only	a:유일한;r:오직,단지
+never	r:결코 ~않다,한 번도 ~않다
+always	r:항상,늘
+really	r:정말로,실제로
+already	r:이미,벌써
+ability	n:능력,재능
+approach	v:다가가다,접근하다;n:접근,접근법
+challenge	n:도전,난제;v:도전하다,이의를 제기하다
+civil	a:시민의,민간의,예의 바른
+commission	n:위원회,수수료,임무
+condition	n:상태,조건,환경
+degree	n:정도,학위,(온도의) 도
+direct	a:직접적인;v:지도하다,감독하다
+disease	n:병,질병
+effective	a:효과적인
+executive	n:임원,경영진;a:행정의,집행의
+features	n:특징,이목구비
+growing	a:증가하는,자라는
+highly	r:매우,높이
+imagine	v:상상하다
+latest	a:최신의,최근의
+location	n:위치,장소
+majority	n:대다수,과반수
+potential	a:잠재적인;n:잠재력,가능성
+response	n:반응,대답
+significant	a:중요한,상당한
+various	a:다양한,여러 가지의
+version	n:판,형태,버전
+wide	a:넓은,폭이 ~인
+state	n:국가,주,상태;v:진술하다,말하다
+trial	n:재판,시험,시련
+settle	v:정착하다,해결하다
+disabled	a:장애가 있는,작동하지 않는
+girl	n:소녀,여자아이
+deaf	a:귀가 들리지 않는
+blind	a:눈이 보이지 않는,맹목적인;n:블라인드 (가리개)
+dwarf	n:난쟁이 (이야기 속),작은 별
+dumb	a:말을 못 하는,어리석은
+lame	a:다리를 저는,설득력 없는
+# 역사·사회 낱말 (적은 그대로)
+abolition	=n:폐지,철폐
+absolute	=a:절대적인,완전한,확실한
+ancient	=a:고대의,아주 오래된
+aristocracy	=n:귀족 계급,귀족 정치
+aristocrat	=n:귀족
+artisan	=n:장인,숙련공
+assembly	=n:의회,집회,조립
+barbarian	=n:야만인,이민족;a:야만의
+bureaucracy	=n:관료제,관료 정치,관료 집단
+capital	=n:수도,자본,자금,대문자;a:주요한,사형의
+caste	=n:카스트 (신분 제도),신분 계급
+chronicle	=n:연대기,기록;v:연대순으로 기록하다
+citizenship	=n:시민권,국적,시민 의식
+civilian	=n:민간인;a:민간의
+clan	=n:씨족,가문,문중
+class	=n:수업,학급,계급,계층,종류
+clergy	=n:성직자 (집단)
+coalition	=n:연합,연립 정부,제휴
+collapse	=v:무너지다,붕괴하다,쓰러지다;n:붕괴,와해
+colony	=n:식민지,(동식물의) 집단
+colonist	=n:식민지 개척자,이주민
+colonize	=v:식민지로 만들다,대량 서식하다
+commerce	=n:상업,무역,통상
+commodity	=n:상품,물품,원자재
+commoner	=n:평민,서민
+commune	=n:공동체,코뮌
+concession	=n:양보,이권,조계
+confederation	=n:연합,연맹,연방
+conquer	=v:정복하다,이겨 내다
+conservative	=a:보수적인;n:보수주의자
+constitution	=n:헌법,구성,체질
+council	=n:의회,평의회,협의회
+coup	=n:쿠데타,정변
+decline	=v:감소하다,쇠퇴하다,거절하다;n:감소,쇠퇴
+decree	=n:법령,칙령;v:(법령으로) 명하다
+defeat	=v:패배시키다,물리치다;n:패배
+delegate	=n:대표,사절;v:위임하다
+democracy	=n:민주주의,민주 국가
+democratic	=a:민주적인,민주주의의
+demonstration	=n:시위,시범,증명
+depression	=n:우울(증),불경기,(the Great Depression) 대공황
+descendant	=n:후손,자손
+despot	=n:폭군,전제 군주
+dictatorship	=n:독재,독재 정권
+domain	=n:영역,분야,영토
+dominate	=v:지배하다,두드러지다,우위를 차지하다
+economy	=n:경제,절약
+edict	=n:칙령,포고령
+elect	=v:선출하다,뽑다
+elite	=n:엘리트,상류층,정예;a:정예의
+embargo	=n:통상 금지,수출입 금지;v:통상을 금지하다
+emigrate	=v:(다른 나라로) 이민 가다,이주하다
+empire	=n:제국
+enlightenment	=n:깨우침,계몽,(the Enlightenment) 계몽주의
+enslave	=v:노예로 만들다
+era	=n:시대,시기,연대
+estate	=n:토지,소유지,재산,신분
+ethnic	=a:민족의,인종의
+evolution	=n:진화,발전
+exile	=n:망명,추방,유배,망명자;v:추방하다
+expansion	=n:확장,확대,팽창
+expedition	=n:원정,탐험,원정대,탐험대
+exploit	=v:착취하다,이용하다,개발하다;n:위업,공적
+exploitation	=n:착취,이용,개발
+export	=v:수출하다;n:수출,수출품
+federation	=n:연방,연맹,연합
+frontier	=n:국경,변경,미개척 분야
+garrison	=n:수비대,주둔지;v:주둔시키다
+genocide	=n:집단 학살,대량 학살
+govern	=v:다스리다,통치하다,지배하다
+government	=n:정부,정치,통치
+governor	=n:주지사,총독,지사
+guild	=n:길드,동업 조합
+harvest	=n:수확,추수,수확물;v:수확하다,거두다
+hegemony	=n:패권,헤게모니
+heir	=n:상속인,후계자
+heritage	=n:유산,전통
+hierarchy	=n:계급 (제도),위계질서,계층
+historic	=a:역사적으로 중요한,역사에 남을
+historical	=a:역사의,역사상의,역사적인
+hostage	=n:인질,볼모
+human	=n:인간,사람;a:인간의,인간다운
+impose	=v:부과하다,강요하다,도입하다
+indemnity	=n:배상금,배상,보장
+independence	=n:독립,자립,자주
+independent	=a:독립한,독립적인,자주적인
+indigenous	=a:토착의,원산의
+industry	=n:산업,공업,업계,근면
+injustice	=n:부정,불의,불평등
+insurrection	=n:반란,폭동,봉기
+intervene	=v:개입하다,끼어들다,간섭하다
+intervention	=n:개입,간섭,중재
+invade	=v:침략하다,침입하다,침해하다
+invader	=n:침략자,침입자
+invasion	=n:침략,침입,침해
+isolationism	=n:고립주의,쇄국 정책
+issue	=n:문제,쟁점,발행,(잡지의) 호;v:발행하다,발표하다
+justice	=n:정의,공정,사법,재판관
+king	=n:왕,국왕
+kingdom	=n:왕국,(생물의) 계
+labor	=n:노동,일,노동력,출산;v:일하다,노동하다
+laborer	=n:노동자
+landlord	=n:집주인,지주
+landowner	=n:지주,토지 소유자
+league	=n:동맹,연맹,(경기) 리그
+legacy	=n:유산,업적
+legislation	=n:법률 제정,입법,법률
+legislature	=n:입법부,의회
+legitimate	=a:합법적인,정당한,정통의
+liberal	=a:자유주의의,진보적인,후한;n:자유주의자
+liberalism	=n:자유주의
+liberate	=v:해방하다,자유롭게 하다
+loyalty	=n:충성,충성심,의리
+manufacture	=v:제조하다,생산하다;n:제조,생산,제품
+march	=v:행진하다,진군하다;n:행진,행군,(March) 3월
+massacre	=n:대학살,학살;v:학살하다
+military	=a:군사의,군대의;n:군대,군
+militia	=n:민병대,의용군
+minister	=n:장관,성직자,목사
+minority	=n:소수,소수 집단,미성년
+monk	=n:수도사,승려
+monopoly	=n:독점,전매,독점권
+movement	=n:운동,움직임,이동
+nation	=n:국가,국민,민족
+national	=a:국가의,국민의,전국적인;n:국민
+nationalist	=n:민족주의자,국가주의자;a:민족주의의
+navy	=n:해군,남색
+nobility	=n:귀족 (계급),고귀함
+noble	=a:고귀한,숭고한,귀족의;n:귀족
+oath	=n:맹세,서약,선서
+occupation	=n:점령,직업
+occupy	=v:점령하다,차지하다,거주하다
+official	=a:공식적인,공무의;n:공무원,관리
+oppose	=v:반대하다,대항하다,맞서다
+opposition	=n:반대,저항,야당,상대편
+oppress	=v:억압하다,탄압하다
+oppression	=n:억압,탄압,압제
+overthrow	=v:뒤엎다,타도하다,전복시키다;n:타도,전복
+partition	=n:분할,분단,칸막이;v:분할하다
+patriot	=n:애국자
+patriotism	=n:애국심
+petition	=n:청원,탄원서;v:청원하다,탄원하다
+plantation	=n:대농장,플랜테이션
+policy	=n:정책,방침
+politician	=n:정치인,정치가
+politics	=n:정치,정치학
+possession	=n:소유,소유물,재산,속령
+prime	=a:주요한,최고의;n:전성기,한창때
+privilege	=n:특권,특전
+proclaim	=v:선언하다,선포하다,공포하다
+proclamation	=n:선언,선포,포고,선언문
+prohibit	=v:금지하다,막다
+prosperity	=n:번영,번창,호황
+protest	=n:항의,시위;v:항의하다,시위하다
+provisional	=a:임시의,잠정적인
+rebel	=n:반란자,반항아;v:반란을 일으키다,반항하다
+rebellion	=n:반란,반역,저항
+reconstruction	=n:재건,복원,재구성
+reform	=n:개혁,개선;v:개혁하다,개선하다
+reformation	=n:개혁,(the Reformation) 종교 개혁
+refugee	=n:난민,피난민,망명자
+reign	=n:통치,치세,재위 기간;v:통치하다,군림하다
+renaissance	=n:부흥,(the Renaissance) 르네상스
+republic	=n:공화국,공화제
+resist	=v:저항하다,반대하다,견디다,참다
+resistance	=n:저항,반대,저항력
+resolution	=n:결의,결심,해결,해상도
+restoration	=n:복원,복구,회복,(왕정) 복고
+restore	=v:회복시키다,복원하다,되찾게 하다
+revenue	=n:수입,세입
+revolt	=n:반란,봉기;v:반란을 일으키다,반발하다
+revolution	=n:혁명,공전,회전
+revolutionary	=a:혁명의,혁명적인;n:혁명가
+riot	=n:폭동,소요;v:폭동을 일으키다
+ritual	=n:의식,의례;a:의식의
+rival	=n:경쟁자,맞수;v:필적하다
+ruler	=n:통치자,지배자,(길이를 재는) 자
+sanction	=n:제재,승인;v:제재하다,승인하다
+serf	=n:농노
+settlement	=n:정착,정착지,합의,해결
+settler	=n:정착민,이주민,개척자
+shogun	=n:쇼군,(일본 막부의) 장군
+siege	=n:포위 (공격)
+slave	=n:노예
+slavery	=n:노예 제도,노예 신분
+sovereignty	=n:주권,통치권,자주권
+statesman	=n:정치가
+strategy	=n:전략,계획
+strike	=v:치다,때리다,부딪치다,파업하다;n:파업,타격,공습
+subject	=n:주제,과목,신하,국민,(실험) 대상;a:~을 받기 쉬운
+submit	=v:제출하다,복종하다,항복하다
+successor	=n:후계자,계승자,후임자
+suffrage	=n:참정권,선거권,투표권
+suppress	=v:진압하다,억누르다,참다
+suppression	=n:진압,억압,탄압,억제
+supreme	=a:최고의,최상의
+surrender	=v:항복하다,넘겨주다,포기하다;n:항복
+surveillance	=n:감시
+temple	=n:사원,절,신전,관자놀이
+territory	=n:영토,영역,지역
+textile	=n:직물,섬유
+trade	=n:무역,거래,교역;v:거래하다,무역하다
+traitor	=n:반역자,배신자
+treason	=n:반역(죄)
+tribute	=n:조공,공물,찬사,헌사
+troop	=n:(troops) 군대,병력,무리
+tyranny	=n:폭정,압제,독재
+tyrant	=n:폭군,독재자
+unification	=n:통일,통합
+uprising	=n:봉기,반란
+vassal	=n:(봉건 시대) 가신,봉신
+violence	=n:폭력,격렬함
+volunteer	=n:자원봉사자,지원자,의용군;v:자원하다,자원봉사하다
+vote	=n:투표,표,투표권;v:투표하다
+warlord	=n:군벌
+warrior	=n:전사,무사
+worship	=n:숭배,예배;v:숭배하다,예배하다
+extraterritorial	=a:치외 법권의
+extraterritoriality	=n:치외 법권
+suzerainty	=n:종주권
+annals	=n:연대기,실록
+primary source	=n:1차 사료
+secondary source	=n:2차 사료
+Industrial Revolution	=n:산업 혁명
+World War	=n:세계 대전
+Cold War	=n:냉전
+civil war	=n:내전
+civil rights	=n:시민권,시민의 권리
+human rights	=n:인권
+slave trade	=n:노예 무역
+free trade	=n:자유 무역
+great power	=n:강대국,열강
+balance of power	=n:세력 균형
+divine right	=n:왕권신수설
+Silk Road	=n:비단길
+Middle Ages	=n:중세
+Opium War	=n:아편 전쟁
+Open Door Policy	=n:문호 개방 정책
+unequal treaty	=n:불평등 조약
+self-determination	=n:자결(권),민족 자결
+martial law	=n:계엄(령)
+provisional government	=n:임시 정부
+righteous army	=n:의병
+comfort women	=n:일본군 위안부
+forced labor	=n:강제 노동
+Great Depression	=n:대공황
+League of Nations	=n:국제 연맹
+United Nations	=n:국제 연합,유엔
+trusteeship	=n:신탁 통치
+armistice	=n:휴전,정전 협정
+truce	=n:휴전
+ceasefire	=n:휴전,정전

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { cleanBookName, type Book } from "../doc/book";
+import { addWords, editWord, markWords, type AddResult, type NewWord, type Word } from "../doc/words";
 import { newId } from "../doc/types";
 import { getMeta, setMeta } from "./db";
 import { deleteDoc, listDocs } from "./docStore";
@@ -297,4 +298,41 @@ export async function mergeRemoteLibrary(remote: Library): Promise<boolean> {
   if (libraryKey(merged) === libraryKey(local)) return false;
   await commit(merged, "remote");
   return true;
+}
+
+// ── 영어 단어장 (v1.12, SPEC 5장 words) ──
+
+export async function keepWords(list: readonly NewWord[]): Promise<AddResult> {
+  let out: AddResult = { added: [], again: [] };
+  await change((lib, _v, now) => {
+    out = addWords((lib.words ??= {}), list, now);
+  });
+  return out;
+}
+
+/** 외운 단어로 · 다시 외울 단어로 */
+export async function setWordsDone(keys: readonly string[], done: boolean) {
+  await change((lib, _v, now) => void markWords((lib.words ??= {}), keys, done, now));
+}
+
+/** 낱말·뜻 고치기. 이미 있는 낱말로는 바꿀 수 없다 (false) */
+export async function saveWord(key: string, next: { w: string; m: string }): Promise<boolean> {
+  let ok = false;
+  await change((lib, _v, now) => {
+    ok = editWord((lib.words ??= {}), key, next, now) !== null;
+  });
+  return ok;
+}
+
+export async function deleteWords(keys: readonly string[]) {
+  await change((lib, _v, now) => {
+    for (const k of keys) if (lib.words?.[k] && !lib.words[k].deleted) lib.words[k] = { w: "", m: "", at: 0, updatedAt: now, deleted: true };
+  });
+}
+
+/** 지운 것 되돌리기 (알림의 "실행 취소") */
+export async function restoreWords(words: Record<string, Word>) {
+  await change((lib, _v, now) => {
+    for (const [k, x] of Object.entries(words)) (lib.words ??= {})[k] = { ...x, updatedAt: now };
+  });
 }

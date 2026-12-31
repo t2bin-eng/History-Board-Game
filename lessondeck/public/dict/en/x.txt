@@ -1,0 +1,12 @@
+x	n|the cardinal number that is the sum of nine and one; the base of the decimal system||ten, 10, tenner¦n|the 24th letter of the Roman alphabet||ex¦a|being one more than nine||ten, 10	
+x ray	n|electromagnetic radiation of short wavelength produced when high-speed electrons strike a solid target||X-ray, X-radiation, roentgen ray¦n|a radiogram made by exposing photographic film to X rays; used in medical diagnosis||roentgenogram, X-ray, X-ray picture	
+x-ray	n|electromagnetic radiation of short wavelength produced when high-speed electrons strike a solid target||X ray, X-radiation, roentgen ray¦n|a radiogram made by exposing photographic film to X rays; used in medical diagnosis||roentgenogram, X ray, X-ray picture¦v|examine by taking x-rays||¦v|take an x-ray of something or somebody|The doctor x-rayed my chest|	엑스레이|보통의 빛이 뚫고 지나가지 못하는 물체를 뚫고 지나가는, 눈에 보이지 않는 광선.¦엑스선|보통의 빛과 달리 물체를 뚫고 지나가서 질병의 진단 및 치료, 금속 재료의 내부 검사 등에 쓰이는 광선.
+xanthine	n|crystalline oxidation product of the metabolism of nucleoproteins; precursor of uric acid; found in many organs and in urine||	
+xavier	n|Spanish missionary and Jesuit who establish missionaries in Japan and Ceylon and the East Indies (1506-1552)||Saint Francis Xavier	
+xenon	n|a colorless odorless inert gaseous element occurring in the earth's atmosphere in trace amounts||Xe, atomic number 54	
+xerox	n|a copy made by a xerographic copier||xerox copy¦n|a duplicator (trade mark Xerox) that copies graphic matter by the action of light on an electrically charged photoconductive insulating surface in which the latent image is developed with a resinous powder||xerographic copier, Xerox machine¦v|reproduce by xerography||photocopy, run off	
+xi	n|the cardinal number that is the sum of ten and one||eleven, 11¦n|the 14th letter of the Greek alphabet||¦a|being one more than ten||eleven, 11	
+xylem	n|the woody part of plants: the supporting and water-conducting tissue, consisting primarily of tracheids and vessels||	
+xylene	n|a colorless flammable volatile liquid hydrocarbon used as a solvent||xylol	
+xylophone	n|a percussion instrument with wooden bars tuned to produce a chromatic scale and with resonators; played with small mallets||marimba	실로폰|대 위에 길이와 두께가 다른 나무토막을 음계 순서로 놓고 두 개의 채로 때리거나 비벼서 소리를 내는 악기.
+xylose	n|a sugar extracted from wood or straw; used in foods for diabetics||wood sugar	

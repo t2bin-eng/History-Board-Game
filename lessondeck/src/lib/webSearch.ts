@@ -4,9 +4,10 @@ import { isNativeApp } from "./platform";
 
 // 팝업 검색창 (v1.0, SPEC 6장 "팝업 검색창"): 검색 서비스·주소 만들기·창 상태, 안드로이드의 따로 된 웹뷰(SearchViewPlugin)
 
-export type EngineId = "google" | "image" | "naver" | "wiki" | "youtube" | "dict";
+export type EngineId = "google" | "image" | "naver" | "wiki" | "youtube" | "dict" | "en";
 
-export const ENGINES: { id: EngineId; label: string; url: (q: string) => string }[] = [
+/** url이 없는 것(영어사전, v1.12)은 앱에 든 자료에서 찾아 창 안에 바로 보인다 */
+export const ENGINES: { id: EngineId; label: string; url?: (q: string) => string }[] = [
   // 수업 화면에 비치므로 세이프서치를 켠 채로
   { id: "google", label: "구글", url: (q) => `https://www.google.com/search?q=${q}&hl=ko&safe=active` },
   { id: "image", label: "이미지", url: (q) => `https://www.google.com/search?q=${q}&hl=ko&safe=active&udm=2` },
@@ -14,6 +15,7 @@ export const ENGINES: { id: EngineId; label: string; url: (q: string) => string 
   { id: "wiki", label: "위키백과", url: (q) => `https://ko.wikipedia.org/w/index.php?search=${q}` },
   { id: "youtube", label: "유튜브", url: (q) => `https://www.youtube.com/results?search_query=${q}` },
   { id: "dict", label: "국어사전", url: (q) => `https://ko.dict.naver.com/#/search?query=${q}` },
+  { id: "en", label: "영어사전" },
 ];
 
 /** 찾을 말이 길면 앞부분만 (글상자의 글로 찾을 때) */
@@ -36,7 +38,8 @@ export function searchUrl(engine: EngineId, text: string): string | null {
   }
   const q = cleanQuery(raw);
   if (!q) return null;
-  return (ENGINES.find((e) => e.id === engine) ?? ENGINES[0]).url(encodeURIComponent(q));
+  const url = (ENGINES.find((e) => e.id === engine) ?? ENGINES[0]).url;
+  return url ? url(encodeURIComponent(q)) : null;
 }
 
 // ── 기기 설정 (고른 서비스 · 창 크기) ──
@@ -87,6 +90,8 @@ export interface SearchState {
   query: string;
   /** 바로 찾아 달라는 부탁 (열 때마다 늘어남) */
   ask: number;
+  /** 이번 부탁만 이 서비스로 (없으면 마지막에 고른 것) */
+  engine?: EngineId;
 }
 
 let state: SearchState = { open: false, query: "", ask: 0 };
@@ -98,9 +103,9 @@ export function setSearch(patch: Partial<SearchState>): void {
 }
 
 /** 검색창 열기. 말을 주면 바로 찾는다 */
-export function openSearch(query?: string): void {
+export function openSearch(query?: string, engine?: EngineId): void {
   const q = query ? cleanQuery(query) : "";
-  setSearch(q ? { open: true, query: q, ask: state.ask + 1 } : { open: true });
+  setSearch(q ? { open: true, query: q, ask: state.ask + 1, engine } : { open: true });
 }
 
 let taken = 0;

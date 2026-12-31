@@ -1,0 +1,639 @@
+v	n|a unit of potential equal to the potential difference between two points on a conductor carrying a current of 1 ampere when the power dissipated between the two points is 1 watt; equivalent to the potential difference across a resistance of 1 ohm when 1 ampere of current flows through it||volt¦n|a soft silvery white toxic metallic element used in steel alloys; it occurs in several complex minerals including carnotite and vanadinite||vanadium, atomic number 23¦a|being one more than four||five, 5	
+vacancy	n|being unoccupied||¦n|an empty area or space||void, emptiness, vacuum	결원|조직의 구성원이 빠져 정원에 차지 않고 빔. 또는 그런 인원.
+vacant	a|void of intelligence or thought|a vacant mind|¦a|without an occupant or incumbent|the throne is never vacant|	비다|어떤 공간에 아무도, 혹은 아무것도 없다.¦멍하다|정신이 나간 것처럼 반응이 없다.¦하염없다|걱정에 싸여 아무 생각이 없이 멍하다.
+vacant home		빈집|사람이 살지 않아 비어 있는 집.
+vacant room		공방|사람이 살지 않아 비워 둔 방.¦빈방|아무도 살지 않아 비어 있는 방.
+vacantly	r|in a vacant manner||	텅|큰 것의 속이 아무것도 없이 빈 모양.¦우두커니|넋이 나간 듯이 한 자리에 가만히 서 있거나 앉아 있는 모양.¦멀거니|정신을 차리지 않은 채로 한 곳을 움직이지 않고 바라보고 있는 모양.¦오도카니|한 자리에 가만히 멈추어 멍하게 있는 모양.
+vacate	v|leave (a job, post, or position) voluntarily|She vacated the position when she got pregnant|resign, renounce, give up¦v|leave behind empty; move out of|You must vacate your office by tonight|empty, abandon	비우다|어떤 장소에 아무도 없게 하다.¦빼다|셋방 등과 같이 빌려서 사는 곳을 비우다.
+vacation	n|leisure time away from work devoted to rest or pleasure|we get two weeks of vacation every summer|holiday¦v|spend or take a vacation||holiday¦n|the act of making something legally void||	휴가|직장이나 군대 등의 단체에 속한 사람이 일정한 기간 동안 일터를 벗어나서 쉬는 일. 또는 그런 기간.¦방학|학교에서 한 학기가 끝나고 정해진 기간 동안 수업을 쉬는 것. 또는 그 기간.¦바캉스|더위를 피하거나 편안히 쉬려고 가는 휴가.
+vacation bonus		휴가비|직장 등에서 휴가를 얻은 사람에게 주는 돈.
+vacationer	n|someone on vacation; someone who is devoting time to pleasure or relaxation rather than to work||vacationist	행락객|야외로 놀러 나온 사람.
+vaccinate	v|perform vaccinations or produce immunity in by inoculation|We vaccinate against scarlet fever|immunize, immunise, inoculate	맞히다|주사나 침 등을 맞게 하다.¦접종하다|병의 예방, 치료, 진단, 실험 등을 위해 병원균이나 항독소, 항체 등을 사람이나 동물의 몸속에 넣다.
+vaccination	n|taking a vaccine as a precaution against contracting a disease||inoculation¦n|the scar left following inoculation with a vaccine||	접종|병의 예방, 치료, 진단, 실험 등을 위해 병원균이나 항독소, 항체 등을 사람이나 동물의 몸속에 넣음. 또는
+vaccine	n|immunogen consisting of a suspension of weakened or dead pathogenic cells injected in order to stimulate the production of antibodies||vaccinum	백신|전염병에 대한 면역력을 기르기 위해 병의 균이나 독소를 이용하여 만든 약품.
+vaccinia	n|a local infection induced in humans by inoculation with the virus causing cowpox in order to confer resistance to smallpox; normally lasts three weeks and leaves a pitted scar||vaccina, variola vaccine, variola vaccinia	
+vacillate	v|be undecided about something; waver between conflicting positions or courses of action||hover, vibrate, oscillate	흐느적거리다|생활이나 마음을 다잡지 못하고 자꾸 헤매다.¦흔들대다|마음이나 생각 등이 단단하지 못해 이리저리 자꾸 망설이다.
+vacillating	a|uncertain in purpose or action||vacillant, wavering	
+vacillation	n|indecision in speech or action||hesitation, wavering	
+vacuity	n|the absence of matter||vacuum	
+vacuole	n|a tiny cavity filled with fluid in the cytoplasm of a cell||	
+vacuous	a|devoid of intelligence or thought|a vacuous mind|mindless¦a|devoid of significance or force|vacuous comments|empty, hollow	
+vacuum	n|the absence of matter||vacuity¦v|clean with a vacuum cleaner|vacuum the carpets|vacuum-clean, hoover¦n|an empty area or space|without their support he'll be ruling in a vacuum|void, vacancy, emptiness	진공|공기가 거의 없는 상태.
+vacuum bottle	n|flask with double walls separated by vacuum; used to maintain substances at high or low temperatures||vacuum flask	
+vacuum cleaner	n|an electrical home appliance that cleans by suction||vacuum	청소기|전기를 이용하여 먼지나 작은 쓰레기를 빨아들이는, 청소할 때 쓰는 기계.¦진공청소기|전동기의 힘으로 먼지를 빨아들이는 청소 도구.
+vacuum pump	n|a pump that moves air in or out of something||air pump	
+vade mecum	n|a concise reference book providing specific information about a subject or location||handbook, enchiridion	
+vagabond	n|anything that resembles a vagabond in having no fixed place|pirate ships were vagabonds of the sea|¦n|a wanderer who has no established residence or visible means of support||vagrant, drifter, floater¦v|move about aimlessly or without any destination, often in search of food or employment|roving vagabonds|roll, wander, swan¦a|wandering aimlessly without ties to a place or community|led a vagabond life|rootless	낭인|일정한 직업이 없이 떠돌아다니며 노는 사람.¦유랑민|일정하게 자리를 잡고 사는 곳이 없이 이리저리 떠돌아다니는 사람.¦집시|(비유적으로) 한군데 머무르지 않고 이리저리 떠돌아다니는 사람.¦떠돌이|일정하게 사는 곳이 없이 이리저리 떠돌아다니는 사람.
+vagina	n|the lower part of the female reproductive tract; a moist canal in female mammals extending from the labia minora to the uterus|the vagina receives the penis during coitus|	질|자궁과 바깥 생식 기관을 연결하는 여성의 생식 통로.
+vaginitis	n|inflammation of the vagina (usually associated with candidiasis)||	
+vagrancy	n|the state of wandering from place to place; having no permanent home or means of livelihood||	
+vagrant	n|a wanderer who has no established residence or visible means of support||drifter, floater, vagabond¦a|continually changing especially as from one abode or occupation to another|vagrant hippies of the sixties|aimless, drifting, floating	부랑자|일정하게 사는 곳과 하는 일 없이 떠돌아다니는 사람.
+vague	a|not clearly expressed or understood|their descriptions of human behavior become vague, dull, and unclear"- P.A.Sorokin|obscure¦a|not precisely limited, determined, or distinguished|vague feelings of sadness|undefined	모호하다|어떤 말이나 태도가 정확하게 무엇을 뜻하는지 분명하지 않다.¦흐리다|기억이나 생각 등이 분명하지 않다.¦막연하다|뚜렷하지 않고 어렴풋하다.¦애매하다|태도나 상황이 분명하지 않다.
+vaguely	r|in a vague way|he looked vaguely familiar|mistily	막연히|뚜렷하지 않고 어렴풋하게.¦어렴풋이|기억이나 생각 등이 분명하지 않고 흐릿하게.¦어정쩡|말이나 행동이 분명하지 않은 태도.¦묘연히|오래되어 기억이 흐리게.
+vain	a|characteristic of false pride; having an exaggerated sense of self-importance|vain about her clothes|conceited, egotistic, egotistical¦a|unproductive of success|a vain attempt|bootless, fruitless, futile	부질없다|헛되고 쓸모가 없다.¦헛되다|아무런 보람이나 실속이 없다.¦공허하다|아무런 실속이나 보람이 없이 헛되다.¦한갓되다|아무런 보람이나 실속이 없다.
+vain desire		허욕|헛된 욕심.
+vain effort		헛수고|실속이나 보람도 없이 애를 씀. 또는 그런 수고.¦헛고생|실속이나 보람도 없이 고생함. 또는 그런 고생.
+vain hope		꿈|이루어질 가능성이 아주 적거나 없는 헛된 기대나 생각.
+vainglorious	a|feeling self-importance||big, swelled	
+vainglory	n|outspoken conceit||boastfulness	
+vainly	r|to no avail|he looked for her in vain|in vain	괜히|특별한 이유나 실속이 없게.¦헛되이|아무런 보람이나 실속이 없게.¦공연히|특별한 이유나 실속이 없게.¦공연스레|특별한 이유나 실속이 없는 데가 있게.
+valedictorian	n|the student with the best grades who usually delivers the valedictory address at commencement||valedictory speaker	
+valedictory	n|a farewell oration (especially one delivered during graduation exercises by an outstanding member of a graduating class)||valediction, valedictory address, valedictory oration¦a|of or relating to an occasion or expression of farewell|a valedictory address|¦a|of a speech expressing leave-taking|a valedictory address|	
+valence	n|(biology) a relative capacity to unite or react or interact as with antigens or a biological substrate||valency¦n|(chemistry) a property of atoms or radicals; their combining power given in terms of the number of hydrogen atoms (or the equivalent)||valency	
+valencia	n|an industrial city in northern Venezuela||¦n|a city in eastern Spain on the Mediterranean|Valencia is the third largest city in Spain|	
+valenciennes	n|a town in northeastern France long noted for its lace industry||	
+valentine	n|a sweetheart chosen to receive a greeting on Saint Valentine's Day|will you be my valentine?|¦n|a card sent or given (as to a sweetheart) on Saint Valentine's Day||	
+valentine day	n|a day for the exchange of tokens of affection||Valentine's Day, Saint Valentine's Day, St Valentine's Day	밸런타인데이|고대 로마의 성 발렌티누스가 순교한 것을 기념하는 날로 2월 14일.
+valerian	n|a plant of the genus Valeriana having lobed or dissected leaves and cymose white or pink flowers||	
+valet	n|a manservant who acts as a personal attendant to his employer||valet de chambre, gentleman, gentleman's gentleman¦v|serve as a personal attendant to||	
+valiant	a|having or showing valor|a valiant attempt to prevent the hijack|valorous	
+valid	a|well grounded in logic or truth or having legal force|a valid inference|¦a|still legally acceptable|the license is still valid|	유효하다|사용할 수 있거나 효과가 있다.¦타당하다|사물의 이치에 맞아 올바르다.
+validate	v|declare or make legally valid||formalize, formalise¦v|prove valid; show or confirm the validity of something||	성립하다|일이나 관계 등이 제대로 이루어지다.¦성립시키다|일이나 관계 등을 제대로 이루어지게 하다.
+validation	n|the act of validating; finding or testing the truth of something||proof, substantiation¦n|the cognitive process of establishing a valid proof||establishment	성립|일이나 관계 등이 제대로 이루어짐.
+validity	n|the quality of being valid and rigorous||cogency, rigor, rigour¦n|the quality of having legal force or effectiveness||validness	타당성|사물의 이치에 맞아 올바른 성질.
+valise	n|a small overnight bag for short trips||	
+valium	n|a tranquilizer (trade name Valium) used to relieve anxiety and relax muscles; acts by enhancing the inhibitory actions of the neurotransmitter GABA; can also be used as an anticonvulsant drug in cases of nerve agent poisoning||diazepam	
+valletta	n|the capital of Malta; located on the northeastern coast of the island||Valetta, capital of Malta	
+valley	n|a long depression in the surface of the land that usually contains a river||vale	골|두 산이나 언덕 사이에 깊숙하게 패어 들어간 부분.¦계곡|물이 흐르는 골짜기.¦골짜기|두 산이나 언덕 사이에 깊숙하게 들어간 곳.¦골짝|두 산이나 언덕 사이에 깊숙하게 들어간 곳.
+valorous	a|having or showing valor||valiant	
+valuable	a|having great material or monetary value especially for use or exchange|a valuable diamond|¦a|having worth or merit or value|a valuable friend|worthful¦n|something of value|all our valuables were stolen|	소중하다|매우 귀중하다.¦귀중하다|귀하고 중요하다.¦값지다|가치나 의의가 크다.¦귀하다|아주 가치가 있고 소중하다.
+valuation	n|an appraisal of the value of something|he set a high valuation on friendship|evaluation, rating¦n|assessed price|the valuation of this property is much too high|	
+value	n|a numerical quantity measured or assigned or computed|the value assigned was 16 milliseconds|¦n|the quality (positive or negative) that renders something desirable or valuable|the Shakespearean Shylock is of dubious value in the modern world|¦v|fix or determine the value of; assign a value to|value the jewelry and art work in the estate|¦v|hold dear||prize, treasure, appreciate	가치|값이나 귀중한 정도.¦값어치|어떤 것이 지니는, 인정할 만한 가치.¦값|일정한 수치.¦상당|어느 정도의 값이 나감.¦위하다|물건이나 사람을 소중하게 여기다.¦사다|다른 사람이나 어떤 일의 가치를 인정하다.¦아끼다|사람이나 물건을 보살피고 소중하게 여기다.¦치다|무엇을 어떻게 생각하거나 인정하다.
+value-added tax	n|a tax levied on the difference between a commodity's price before taxes and its cost of production||VAT, ad valorem tax	
+valued	a|(usually used in combination) having value of a specified kind|triple-valued|¦a|held in great esteem for admirable qualities especially of an intrinsic nature|a valued friend|precious	
+valueless	a|of no value||	값싸다|가치가 적거나 질이 낮다.¦무가치하다|아무런 가치가 없다.
+values	n|beliefs of a person or social group in which they have an emotional investment (either for or against something)|he has very conservatives values|	가치관|사람이 어떤 것의 가치에 대하여 가지는 태도나 판단의 기준.
+valve	n|a structure in a hollow organ (like the heart) with a flap to insure one-way flow of fluid through it||¦n|device in a brass wind instrument for varying the length of the air column to alter the pitch of a tone||	밸브|관을 통과하는 기름, 가스, 물의 양이나 압력을 조절하는 장치.¦판막|심장이나 핏줄 속에서 피가 거꾸로 흐르는 것을 막는 막.
+valvular	a|relating to or operating by means of valves||	
+vamp	n|a seductive woman who uses her sex appeal to exploit men||coquette, flirt, vamper¦n|an improvised musical accompaniment||¦v|make up|vamp up an excuse for not attending the meeting|vamp up¦v|piece (something old) with a new part|vamp up an old speech|vamp up	
+vampire	n|(folklore) a corpse that rises at night to drink the blood of the living||lamia	흡혈귀|밤에 무덤에서 나와 사람의 피를 빨아 먹는다고 하는 귀신.
+vampirism	n|belief in the existence of vampires||¦n|the actions or practices of a vampire||	
+van	n|any creative group active in the innovation and application of new concepts and techniques in a given field (especially in the arts)||avant-garde, vanguard, new wave¦n|the leading units moving at the head of an army||vanguard	승합차|많은 사람을 태울 수 있는 대형 자동차.¦봉고차|열 명 정도가 탈 수 있는 대형 자동차.
+vanadium	n|a soft silvery white toxic metallic element used in steel alloys; it occurs in several complex minerals including carnotite and vanadinite||V, atomic number 23	
+vanadium steel	n|steel alloyed with vanadium for greater strength and high-temperature stability||	
+vancomycin	n|an antibiotic (trade name Vancocin) effective against some bacterial infections||Vancocin	
+vancouver	n|English navigator remembered for his exploration of the Pacific coast of North America (1757-1798)||George Vancouver¦n|a town in southwestern Washington on the Columbia River across from Portland, Oregon||	
+vandalism	n|willful wanton and malicious destruction of the property of others||hooliganism, malicious mischief	
+vane	n|mechanical device attached to an elevated structure; rotates freely to show the direction of the wind||weathervane, weather vane, wind vane¦n|a fin attached to the tail of an arrow, bomb or missile in order to stabilize or guide it||	
+vanessa	n|painted beauty and red admiral||genus Vanessa	
+vanguard	n|the leading units moving at the head of an army||van¦n|any creative group active in the innovation and application of new concepts and techniques in a given field (especially in the arts)||avant-garde, van, new wave	선봉대|맨 앞에 서거나 제일 먼저 어떤 일을 하는 부대나 무리.¦선봉장|군대나 단체, 무리를 이끄는 장수나 대표자.
+vanilla	n|any of numerous climbing plants of the genus Vanilla having fleshy leaves and clusters of large waxy highly fragrant white or green or topaz flowers||¦n|a flavoring prepared from vanilla beans macerated in alcohol (or imitating vanilla beans)||vanilla extract¦a|flavored with vanilla extract|he liked vanilla ice cream|¦a|plain and without any extras or adornments|the most common type of bond is the straight or plain vanilla bond|	바닐라|열대 식물의 열매에서 짜낸 것으로 과자나 아이스크림에 넣는 향료.
+vanillin	n|a crystalline compound found in vanilla beans and some balsam resins; used in perfumes and flavorings||	
+vanish	v|get lost, as without warning or explanation||disappear, go away¦v|become invisible or unnoticeable|The effect vanished when day broke|disappear, go away	사라지다|어떤 현상이나 물체의 자취 등이 없어지다.¦가다|없어져 보이지 않게 되다.¦가시다|어떤 상태나 기운이 없어지거나 달라지다.¦스러지다|어떤 모양이 점점 어렴풋해지다가 없어지다.
+vanishing point	n|the point beyond which something disappears or ceases to exist||¦n|the appearance of a point on the horizon at which parallel lines converge||	
+vanishingly	r|so as to disappear or approach zero||	간데없이|사라져 어디로 갔는지 알 수가 없게.
+vanity	n|feelings of excessive pride||amour propre, conceit, self-love¦n|the quality of being valueless or futile|he rejected the vanities of the world|emptiness	허영|자기의 분수에 넘치고 실속이 없이 겉을 화려하게 꾸미는 것.¦허영심|자기의 분수에 넘치고 실속이 없이 겉을 화려하게 꾸미려는 마음.¦자만|자기에 관한 것을 스스로 자랑하며 잘난 체함.¦교만|잘난 체하면서 남을 무시하고 말이나 행동이 건방짐.
+vanquish	v|come out better in a competition, race, or conflict||beat, beat out, crush	완파하다|상대편을 완전히 이기다.¦완파|상대편을 완전히 이김.
+vantage	n|place or situation affording some advantage (especially a comprehensive view or commanding perspective)||¦n|the quality of having a superior or more favorable position||advantage	
+vanuatu	n|a volcanic island republic in Melanesia; independent since 1980||Republic of Vanuatu, New Hebrides	
+vapid	a|lacking taste or flavor or tang|vapid beer|bland, flat, flavorless¦a|lacking significance or liveliness or spirit or zest|a vapid conversation|	무미건조하다|흥미로운 것이 없이 단조롭고 메마르다.
+vapor	n|a visible suspension in the air of particles of some substance||vapour¦n|the process of becoming a vapor||vaporization, vaporisation, vapour	수증기|물이 증발하여 기체 상태로 된 것.¦증기|기체 상태로 되어 있는 물.
+vapor bath	n|a room that can be filled with steam in which people bathe; `vapour bath' is a British term||steam bath, steam room, vapour bath¦n|you sweat in a steam room before getting a rubdown and cold shower||Turkish bath, steam bath, vapour bath	
+vaporization	n|annihilation by vaporizing something||vaporisation¦n|the process of becoming a vapor||vaporisation, vapor, vapour	증발|어떤 물질이 액체 상태에서 기체 상태로 변함. 또는 그런 현상.¦기화|액체가 기체로 변함.
+vaporize	v|kill with or as if with a burst of gunfire or electric current or as if by shooting|in this computer game, space travellers are vaporized by aliens|zap¦v|turn into gas||gasify, vaporise, aerify	증발시키다|어떤 물질을 액체 상태에서 기체 상태로 변하게 하다.¦증발되다|어떤 물질이 액체 상태에서 기체 상태로 변하게 되다.
+vaporous	a|so thin as to transmit light||diaphanous, filmy, gauzy	
+vaquero	n|local names for a cowboy (`vaquero' is used especially in southwestern and central Texas and `buckaroo' is used especially in California)||buckaroo, buckeroo	
+variability	n|the quality of being subject to variation||variableness, variance¦n|the quality of being uneven and lacking uniformity||unevenness	가변|형태나 성질이 바뀌거나 달라질 수 있음. 또는 형태나 성질을 바꾸거나 달라지게 할 수 있음.¦가변성|일정한 조건이나 상황에서 변하는 성질.
+variable	a|liable to or capable of change|rainfall in the tropics is notoriously variable|¦n|something that is likely to vary; something that is subject to variation|the weather is one variable to be considered|¦n|a quantity that can assume any of a set of values||variable quantity¦a|marked by diversity or difference|nature is infinitely variable|varying	변수|어떤 일에 변화를 일으킬 수 있는 요인.¦변인|성질이나 모습이 달라지는 원인.¦가변적|변할 수 있거나 변하는.
+variable resistor	n|resistor for regulating current||rheostat	
+variance	n|an event that departs from expectations||discrepancy, variant¦n|discord that splits a group||division	
+variant	n|an event that departs from expectations||discrepancy, variance¦a|differing from a norm or standard|a variant spelling|¦n|(biology) a group of organisms within a species that differ in trivial ways from similar groups||form, strain, var.¦a|exhibiting variation and change|letters variant in size|	이본|주로 소설 등의 문학 작품에서 큰 줄거리는 같으나 부분적으로 내용이 다른 책.¦변종|같은 종류나 유형에 속하면서 모양이나 성질 등이 달라져 나타남. 또는 그런 것.
+variate	n|a variable quantity that is random||random variable, variant, stochastic variable	
+variation	n|an instance of change; the rate or magnitude of change||fluctuation¦n|an activity that varies from a norm or standard|any variation in his routine was immediately reported|variance	변주|음악 연주나 예술 창작에서, 하나의 주제를 바탕으로 가락, 리듬, 내용, 성질 등을 조금씩 바꾸어 연주하거나
+varicella	n|an acute contagious disease caused by herpes varicella zoster virus; causes a rash of vesicles on the face and body||chickenpox	
+varicose	a|abnormally swollen or knotty|varicose veins|	
+varied	a|characterized by variety|immigrants' varied ethnic and religious traditions|¦a|widely different|varied motives prompt people to join a political party|wide-ranging	다채롭다|여러 가지 색, 종류, 모양 등이 어울려 다양하고 화려하다.
+variegated	a|having a variety of colors||varicolored, varicoloured	
+variegated colors		채색|여러 가지 고운 빛깔.
+variety	n|a collection containing a variety of sorts of things|he had a variety of disorders|assortment, mixture, mixed bag¦n|noticeable heterogeneity|the range and variety of his work is amazing|diverseness, diversity, multifariousness	종|식물에서 나온 씨 또는 씨앗.¦갖가지|여러 가지.¦변종|같은 종류나 유형에 속하면서 모양이나 성질 등이 달라져 나타남. 또는 그런 것.¦가지가지|여러 가지.
+variety meat	n|edible viscera of a butchered animal||organs	
+variety show	n|a show consisting of a series of short unrelated performances||variety	
+variola	n|a highly contagious viral disease characterized by fever and weakness and skin eruption with pustules that form scabs that slough off leaving scars||smallpox, variola major	
+variorum	n|an edition containing various versions of a text or notes by various scholars or editors||variorum edition	
+various	a|of many different kinds purposefully arranged but lacking any uniformity|his disguises are many and various|assorted¦a|considered individually|the various reports all agreed|respective, several	폭넓다|어떤 것을 다루는 시각이나 연구하는 방법이 다양하다.¦다양하다|색깔, 모양, 종류, 내용 등이 여러 가지로 많다.¦별의별|보통과 다른 여러 가지의.¦별별|보통과 다른 여러 가지의.
+various purposes		다목적|여러 가지 목적.
+various sides		면면|여러 면. 또는 각 방면.
+variously	r|in diverse ways|the alternatives that are variously represented by the participants|diversely, multifariously	
+varmint	n|an irritating or obnoxious person||vermin¦n|any usually predatory wild animal considered undesirable; e.g., coyote||varment	
+varna	n|a port city in northeastern Bulgaria on the Black Sea||¦n|(Hinduism) the name for the original social division of Vedic people into four groups (which are subdivided into thousands of jatis)||	
+varnish	n|a coating that provides a hard, lustrous, transparent finish to a surface||¦v|cover with varnish||seal	
+varsity	n|a British abbreviation of `university'; usually refers to Oxford University or Cambridge University||¦n|a team representing a college or university||first team	
+varuna	n|in Vedism, god of the night sky who with his thousand eyes watches over human conduct and judges good and evil and punishes evildoers; often considered king of the Hindu gods and frequently paired with Mitra as an upholder of the world||	
+vary	v|become different in some particular way, without permanently losing one's or its former characteristics or essence|The supermarket's selection of vegetables varies according to the season|change, alter¦v|be at variance with; be out of line with||deviate, diverge, depart	
+varying	a|marked by diversity or difference|the varying angles of roof slope|variable	
+vas	n|a tube in which a body fluid circulates||vessel	
+vas deferens	n|a duct that carries spermatozoa from the epididymis to the ejaculatory duct||ductus deferens	
+vascular	a|of or relating to or having vessels that conduct and circulate fluids|vascular constriction|	
+vascularity	n|the property being vascular||	
+vasculitis	n|inflammation of a blood vessel||	
+vase	n|an open jar of glass or porcelain used as an ornament or to hold flowers||	꽃병|꽃을 꽂아 놓는 병.¦화병|꽃을 꽂아 놓는 병.
+vaseline	n|a trademarked brand of petroleum jelly||	바셀린|화장품의 원료나 녹 방지제 등으로 쓰는 무색 또는 옅은 노란색의 연고.
+vasopressin	n|hormone secreted by the posterior pituitary gland (trade name Pitressin) and also by nerve endings in the hypothalamus; affects blood pressure by stimulating capillary muscles and reduces urine flow by affecting reabsorption of water by kidney tubules||antidiuretic hormone, ADH, Pitressin	
+vassal	n|a person holding a fief; a person who owes allegiance and service to a feudal lord||liege, liegeman, liege subject	신하|임금을 섬기어 나랏일을 맡아서 하는 관리.
+vassalage	n|the state of a serf||serfdom, serfhood	
+vast	a|unusually great in size or amount or degree or especially extent or scope|at vast (or immense) expense|huge, immense, Brobdingnagian	막막하다|끝이 없을 정도로 넓고 아득하다.¦광활하다|아주 넓다.¦광대하다|크고 넓다.¦망막하다|넓고 멀어 아득하다.
+vastly	r|to an exceedingly great extent or degree|He had vastly overestimated his resources|immensely	
+vastness	n|unusual largeness in size or extent or number||enormousness, grandness, greatness	
+vat	n|a tax levied on the difference between a commodity's price before taxes and its cost of production||value-added tax, ad valorem tax¦n|a large open vessel for holding or storing liquids||tub	
+vatican	n|the residence of the Catholic Pope in the Vatican City||Vatican Palace	
+vaudeville	n|a variety show with songs and comic acts etc.||music hall	
+vaudevillian	n|a performer who works in vaudeville||	
+vault	n|a burial chamber (usually underground)||burial vault¦n|a strongroom or compartment (often made of steel) for safekeeping of valuables||bank vault¦v|jump across or leap over (an obstacle)||overleap¦v|bound vigorously||	
+vaulted	a|having a hemispherical vault or dome||domed	
+vaulter	n|an athlete who jumps over a high crossbar with the aid of a long pole||pole vaulter, pole jumper	
+vaulting	n|(architecture) a vaulted structure|arches and vaulting|¦n|a light leap by a horse in which both hind legs leave the ground before the forelegs come down||curvet¦a|revealing excessive self-confidence; reaching for the heights|vaulting ambition|overreaching	
+vaulting horse	n|a gymnastic horse without pommels and with one end elongated; used lengthwise for vaulting||long horse, buck	뜀틀|달려가다가 두 손으로 짚고 뛰어넘는 운동 틀. 또는 그 틀을 뛰어넘는 체조 운동.
+vector	n|a variable quantity that can be resolved into components||¦n|a straight line segment whose length is magnitude and whose orientation in space is direction||	
+vedanta	n|(from the Sanskrit for `end of the Veda') one of six orthodox philosophical systems or viewpoints rooted in the Upanishads as opposed to Mimamsa which relies on the Vedas and Brahmanas||	
+veer	v|turn sharply; change direction abruptly|The motorbike veered to the right|swerve, sheer, curve¦v|shift to a clockwise direction|the wind veered|	
+veg	n|edible seeds or roots or stems or leaves or bulbs or tubers or nonsweet fruits of any of numerous herbaceous plant||vegetable, veggie	
+vega	n|prolific Spanish playwright (1562-1635)||Lope de Vega, Lope Felix de Vega Carpio¦n|the brightest star in the constellation Lyra||	
+vegan	n|a strict vegetarian; someone who eats no animal or dairy products at all||	
+vegetable	n|edible seeds or roots or stems or leaves or bulbs or tubers or nonsweet fruits of any of numerous herbaceous plant||veggie, veg¦n|any of various herbaceous plants cultivated for an edible part such as the fruit or the root of the beet or the leaf of spinach or the seeds of bean plants or the flower buds of broccoli or cauliflower||	채소|밭에서 기르며 주로 그 잎이나 줄기, 열매를 먹는 농작물.¦야채|밭에서 기르며 주로 그 잎이나 줄기, 열매를 먹는 농작물.
+vegetable field		채소밭|채소를 심어 가꾸는 밭.
+vegetable garden	n|a small garden where vegetables are grown||kitchen garden, vegetable patch	채소밭|채소를 심어 가꾸는 밭.
+vegetable sponge	n|the loofah climber that has cylindrical fruit||loofah, Luffa cylindrica	
+vegetables diet		초식|주로 풀이나 채소, 나물만 먹고 삶. 또는 그 풀이나 채소, 나물.
+vegetarian	n|eater of fruits and grains and nuts; someone who eats no meat or fish or (often) any animal products||	
+vegetarian diet		채식|고기를 먹지 않고 주로 채소, 과일, 해초 등의 식물성 음식만 먹음.
+vegetarianism	n|a diet excluding all meat and fish||	채식주의|고기를 먹지 않고 주로 채소, 과일, 해초 등의 식물성 음식만을 먹는 식생활이 좋다고 생각하는 태도.
+vegetation	n|all the plant life in a particular region or period|Pleistocene vegetation|flora, botany¦n|the process of growth in plants||	목초|나무와 풀.¦초목|풀과 나무.
+vegetative	a|composed of vegetation or plants|vegetational cover|vegetational, vegetal¦a|of or relating to an activity that is passive and monotonous|a dull vegetative lifestyle|vegetive	
+veggie	n|edible seeds or roots or stems or leaves or bulbs or tubers or nonsweet fruits of any of numerous herbaceous plant||vegetable, veg	
+vehemence	n|intensity or forcefulness of expression|the vehemence of his denial|emphasis¦n|the property of being wild or turbulent||ferocity, fierceness, furiousness	맹위|사납고 맹렬한 기세.
+vehement	a|marked by extreme intensity of emotions or convictions; inclined to react violently; fervid|vehement dislike|fierce, tearing, violent¦a|characterized by great force or energy|vehement deluges of rain|	죽다|모든 힘을 다해. 또는 정도가 매우 심하게.
+vehicle	n|a conveyance that transports people or objects||¦n|a medium for the expression or achievement of something|his editorials provided a vehicle for his political views|	차|바퀴가 달려 있어 사람이나 짐을 실어 나르는 기관.¦차량|열차의 한 칸.¦탈것|사람이 타고 다니는 물건.
+vehicle body		차체|자동차나 기차 등의 몸체.
+vehicle owner		차주|차의 주인.
+vehicle window		차창|기차나 자동차 등에 달린 창문.
+vehicular	a|of or relating to or intended for (motor) vehicles|vehicular traffic|	
+veil	v|to obscure, or conceal with or as if with a veil|women in Afghanistan veil their faces|¦n|a garment that covers the head and face||head covering¦n|a membranous covering attached to the immature fruiting body of certain mushrooms||velum¦v|make undecipherable or imperceptible by obscuring or concealing|a veiled threat|obscure, blot out, obliterate	베일|여자들이 얼굴을 가리거나 장식을 하기 위해 머리에 쓰는 얇은 천.¦가리다|막거나 감추어 보이거나 통하지 않게 되다.¦노골화하다|숨김없이 모두가 있는 그대로 드러나다. 또는 숨김없이 모두를 있는 그대로 드러내다.
+veiled	a|having or as if having a veil or concealing cover|a veiled dancer|¦a|muted or unclear|veiled sounds|	
+veiling	n|a net of transparent fabric with a loose open weave||gauze, netting	
+vein	n|a blood vessel that carries blood from the capillaries toward the heart|all veins except the pulmonary vein carry unaerated blood|vena, venous blood vessel¦n|a distinctive style or manner|he continued in this vein for several minutes|¦v|make a veinlike pattern||	정맥|몸속을 돈 피를 심장으로 보내는 핏줄.¦핏줄|몸속에서 피가 흐르는 관.
+vela	n|a constellation in the southern hemisphere between Carina and Pyxis|because of its configuration Vela is sometimes called `the Sails'|	
+velar	n|a consonant produced with the back of the tongue touching or near the soft palate||velar consonant¦a|of or relating to the velum||¦a|produced with the back of the tongue touching or near the soft palate (as `k' in `cat' and `g' in `gun' and `ng' in `sing')||	
+velcro	n|nylon fabric used as a fastening||¦v|fasten with Velcro|velcro the belt|	
+vellum	n|a heavy creamy-colored paper resembling parchment||¦n|fine parchment prepared from the skin of a young animal e.g. a calf or lamb||	
+vellum paper		모조지|잘 찢어지지 않으며 윤이 나고 품질이 좋은 종이.
+velocity	n|distance travelled per unit time||speed	속력|물체가 움직이거나 일이 진행되는 빠르기의 크기. 또는 그런 빠르기를 이루는 힘.
+velocity of light		광속|진공 상태에서의 빛의 속도.
+velodrome	n|a banked oval track for bicycle or motorcycle racing||	경주장|경주를 하기 위해 만든 곳.
+velour	n|heavy fabric that resembles velvet||velours	
+velvet	n|a silky densely piled fabric with a plain back||¦a|smooth and soft to sight or hearing or touch or taste||velvety, velvet-textured¦a|resembling velvet in having a smooth soft surface||velvety	벨벳|짧고 부드러운 털이 촘촘히 돋아 있는 천.
+velveteen	n|a usually cotton fabric with a short pile imitating velvet||	
+velvety	a|smooth and soft to sight or hearing or touch or taste||velvet, velvet-textured¦a|resembling velvet in having a smooth soft surface||velvet	
+venal	a|capable of being corrupted|a venal police officer|corruptible, bribable, dishonest	
+venality	n|prostitution of talents or offices or services for reward||	
+venation	n|(botany) the arrangement of veins in a leaf||	
+vend	v|sell or offer for sale from place to place||peddle, monger, huckster	
+vendee	n|a person who buys||buyer, purchaser, emptor	
+vending machine	n|a slot machine for selling goods||	자판기|돈을 넣고 원하는 물건을 고르면 사려는 물건이 자동으로 나오는 장치.¦자동판매기|돈을 넣고 원하는 물건을 고르면 사려는 물건이 자동으로 나오는 장치.¦발매기|돈을 넣으면 자동으로 표나 상품 등을 파는 기계.
+vendor	n|someone who promotes or exchanges goods or services for money||seller, marketer, vender	장수|물건을 사람들에게 파는 사람.¦시정|시장에서 장사하는 사람의 무리.¦매도인|물건의 소유권을 팔아서 다른 사람에게 넘기는 사람.
+veneer	n|coating consisting of a thin layer of superior wood glued to a base of inferior wood||veneering¦n|an ornamental coating to a building||facing¦v|cover with veneer|veneer the furniture to protect it|	베니어|얇게 만든 널빤지.¦합판|얇고 판판하게 자른 나뭇조각을 여러 겹 붙여 만든 판.
+venerable	a|impressive by reason of age|a venerable sage with white hair and beard|¦a|profoundly honored||august, revered	귀하다|존중하거나 떠받들어 모실 만하다.
+veneration	n|a feeling of profound respect for someone or something|his respect for the law bordered on veneration|fear, reverence, awe¦n|religious zeal; the willingness to serve God||devotion, cultism	
+venereal	a|of or relating to the external sex organs|venereal disease|genital	
+venetia	n|a region of northeastern Italy on the Adriatic||Veneto, Venezia-Euganea	
+venetian	n|a resident of Venice||¦a|of or relating to or characteristic of Venice or its people|Venetian glass|	
+venezia	n|the provincial capital of Veneto; built on 118 islands within a lagoon in the Gulf of Venice; has canals instead of streets; one of Italy's major ports and a famous tourist attraction||Venice	
+venezuela	n|a republic in northern South America on the Caribbean; achieved independence from Spain in 1811; rich in oil||Republic of Venezuela	베네수엘라|남아메리카 북부에 있는 나라. 세계적인 산유국이고 금, 커피, 코코아, 사탕수수 등도 많이 난다. 공용어는 
+venezuelan	n|a native or inhabitant of Venezuela||¦a|of or relating to or characteristic of Venezuela or its people|Venezuelan oil|	
+vengeance	n|the act of taking revenge (harming someone in retaliation for something harmful that they have done) especially in the next life|he swore vengeance on the man who betrayed him|retribution, payback	
+venial	a|warranting only temporal punishment||minor	
+venice	n|the provincial capital of Veneto; built on 118 islands within a lagoon in the Gulf of Venice; has canals instead of streets; one of Italy's major ports and a famous tourist attraction||Venezia	
+venison	n|meat from a deer used as food||	
+venom	n|toxin secreted by animals; secreted by certain snakes and poisonous insects (e.g., spiders and scorpions)||¦n|feeling a need to see others suffer||malice, maliciousness, spite	
+venomous	a|extremely poisonous or injurious; producing venom|venomous snakes|deadly, virulent¦a|marked by deep ill will; deliberately harmful|venomous criticism|poisonous, vicious	독하다|마음이나 성격이 인정이 없고 모질다.¦지독하다|마음이나 성격이 매우 모질고 독하며 매섭다.¦지독스럽다|마음이나 성격이 매우 모질고 독하며 매서운 데가 있다.¦유독하다|독이 있어 해롭다.
+venomously	r|in a very malevolent manner||poisonously	지독스레|마음이나 성격이 매우 모질고 독하며 매서운 데가 있게.¦지독히|마음이나 성격이 매우 모질고 독하며 매섭게.
+venous	a|of or contained in or performing the function of the veins|venous inflammation|	
+vent	v|give expression or utterance to|She vented her anger|ventilate, give vent¦n|a hole for the escape of gas or air||venthole, vent-hole, blowhole¦n|external opening of urinary or genital system of a lower vertebrate||¦v|expose to cool or cold air so as to cool or freshen||ventilate, air out, air	배출구|안에서 만들어진 것을 밖으로 밀어 내보내는 구멍이나 통로.¦통풍구|바람이 통하도록 만든 구멍.¦분출구|쌓였던 감정이 한꺼번에 터져 나오는 곳. 또는 쌓였던 감정을 터뜨리기 위한 수단.¦터뜨리다|마음속에 있던 좋지 않은 감정을 갑자기 밖으로 드러내다.¦터트리다|마음속에 있던 좋지 않은 감정을 갑자기 밖으로 드러내다.
+ventilate	v|expose to cool or cold air so as to cool or freshen||vent, air out, air¦v|expose to the circulation of fresh air so as to retard spoilage|Wheat should be well ventilated|	환기하다|더럽고 탁한 공기를 맑은 공기로 바꾸다.¦유통되다|공기 등이 막힘없이 흐르게 되다.
+ventilation	n|the act of supplying fresh air and getting rid of foul air||airing¦n|a mechanical system in a building that provides fresh air|she was continually adjusting the ventilation|ventilation system, ventilating system	환기|더럽고 탁한 공기를 맑은 공기로 바꿈.¦통풍|바람이 통함. 또는 바람이 통하게 함.¦유통|공기 등이 막힘없이 흐름.¦통기|공기가 통함. 또는 공기가 통하게 함.
+ventilator	n|a device (such as a fan) that introduces fresh air or expels foul air||¦n|a device that facilitates breathing in cases of respiratory failure||breathing device, breathing apparatus, breathing machine	환기통|더럽고 탁한 공기를 맑은 공기로 바꾸기 위해 실내와 바깥이 통하게 뚫은 구멍.¦환풍기|방 안의 더럽고 탁한 공기를 내보내고 바깥의 맑은 공기를 들어오게 하는 기구.
+venting	n|the act of venting||discharge	
+venting one's anger		화풀이|화를 풀려고 하는 일.
+venting one's spite		한풀이|한을 푸는 일.
+ventral fin	n|either of a pair of fins attached to the pelvic girdle in fishes that help control the direction of movement; correspond to hind limbs of a land vertebrate||pelvic fin	
+ventricle	n|one of four connected cavities in the brain; is continuous with the central canal of the spinal cord and contains cerebrospinal fluid||¦n|a chamber of the heart that receives blood from an atrium and pumps it to the arteries||heart ventricle	
+ventricular	a|of or relating to a ventricle (of the heart or brain)||	
+ventriloquism	n|the art of projecting your voice so that it seems to come from another source (as from a ventriloquist's dummy)||ventriloquy	
+venture	v|proceed somewhere despite the risk of possible dangers|We ventured into the world of high-tech and bought a supercomputer|embark¦v|put forward, of a guess, in spite of possible refutation||guess, pretend, hazard¦n|any venturesome undertaking especially one with an uncertain outcome||¦n|an investment that is very risky but could yield great profits||speculation	벤처|첨단의 신기술과 아이디어를 가지고 모험적인 경영을 하는 것. 또는 그러한 기업.¦감행하다|위험이나 두려움이 있지만 과감하게 실행하다.
+venturer	n|a merchant who undertakes a trading venture (especially a venture that sends goods overseas)||merchant-venturer	
+venturi	n|United States architect (born in 1925)||Robert Venturi, Robert Charles Venturi¦n|a tube with a constriction; used to control fluid flow (as in the air inlet of a carburetor)||	
+venue	n|the scene of any event or action (especially the place of a meeting)||locale, locus¦n|in law: the jurisdiction where a trial will be held||	장소|어떤 일이 일어나는 곳. 또는 어떤 일을 하는 곳.¦마당|어떤 일이 벌어지는 곳.¦행사장|행사가 열리는 장소.¦장|어떤 일이 벌어지거나 행해지는 곳.
+venus	n|the second nearest planet to the sun; it is peculiar in that its rotation is slow and retrograde (in the opposite sense of the Earth and all other planets except Uranus); it is visible from Earth as an early `morning star' or an `evening star'||¦n|goddess of love; counterpart of Greek Aphrodite||Urania	금성|태양에서 둘째로 가까운, 수성과 지구 사이에 있는 행성.¦샛별|새벽에 동쪽 하늘에서 보이는 별인 금성.
+veracity	n|unwillingness to tell lies||	
+veranda	n|a porch along the outside of a building (sometimes partly enclosed)||verandah, gallery	베란다|주로 아파트와 같은 서양식 주택에서 튀어나오게 만들어 지붕만 덮고 벽을 만들지 않은 공간.
+verb	n|the word class that serves as the predicate of a sentence||¦n|a content word that denotes an action, occurrence, or state of existence||	동사|사람이나 사물의 움직임을 나타내는 품사.
+verbal	a|communicated in the form of words|verbal imagery|¦a|of or relating to or formed from words in general|verbal ability|	
+verbal expression	n|the communication (in speech or writing) of your beliefs or opinions|he helped me find verbal expression for my ideas|expression, verbalism	
+verbalize	v|be verbose|This lawyer verbalizes and is rather tedious|verbalise¦v|express in speech|This depressed patient does not verbalize|talk, speak, utter	
+verbally	r|as a verb|he had a habit of using nouns verbally|¦r|by means of language|verbally expressive|	
+verbatim	a|in precisely the same words used by a writer or speaker|repeated their dialog verbatim|direct¦r|using exactly the same words|he repeated her remarks verbatim|word for word	
+verbena	n|any of numerous tropical or subtropical American plants of the genus Verbena grown for their showy spikes of variously colored flowers||vervain	
+verbiage	n|overabundance of words||verbalism¦n|the manner in which something is expressed in words|use concise military verbiage"- G.S.Patton|wording, diction, phrasing	
+verbose	a|using or containing too many words|verbose and ineffective instructional methods|long-winded, tedious, windy	
+verbosity	n|an expressive style that uses excessive or empty words||verboseness	
+verdant	a|characterized by abundance of verdure||	청청하다|식물이 싱싱하게 푸르다.
+verdict	n|(law) the findings of a jury on issues of fact submitted to it for decision; can be used in formulating a judgment||finding of fact	평결|평가하여 결정함. 또는 그런 내용.
+verdigris	n|a blue or green powder used as a paint pigment||cupric acetate	
+verdure	n|green foliage||greenery	신록|늦은 봄이나 이른 여름에 새로 나온 잎의 초록 빛깔.
+verge	n|a region marking a boundary||brink, threshold¦n|the limit beyond which something happens or changes|on the verge of tears|brink¦v|border on; come close to|His behavior verges on the criminal|	가|어떤 장소나 물건의 둘레나 끝부분.¦직전|어떤 일이 일어나기 바로 전.¦끝자락|전체의 맨 아래나 끝의 넓적한 부분.
+verger	n|a church officer who takes care of the interior of the building and acts as an attendant (carries the verge) during ceremonies||	
+verification	n|additional proof that something that was believed (some fact or hypothesis or theory) is correct||confirmation, check, substantiation¦n|(law) an affidavit attached to a statement confirming the truth of that statement||	증명|어떤 사건이나 내용이나 판단이 진실인지 아닌지를 증거를 들어서 밝힘.¦검증|검사하여 사실임을 증명함.¦확인|틀림없이 그러한지를 알아보거나 인정함.
+verifier	n|someone who vouches for another or for the correctness of a statement||voucher	
+verify	v|confirm the truth of|Please verify that the doors are closed|¦v|check or regulate (a scientific experiment) by conducting a parallel experiment or comparing with another standard||control	맞추다|둘 이상의 대상을 같이 놓고 비교하여 살피다.¦증명하다|어떤 사건이나 내용이나 판단이 진실인지 아닌지를 증거를 들어서 밝히다.¦검증하다|검사하여 사실임을 증명하다.¦확인하다|틀림없이 그러한지를 알아보거나 인정하다.
+verisimilitude	n|the appearance of truth; the quality of seeming to be true||	
+vermicelli	n|pasta in strings thinner than spaghetti||	
+vermiculite	n|any of a group of yellow or brown hydrous silicate minerals having a micaceous structure||	
+vermiform appendix	n|a vestigial process that extends from the lower end of the cecum and that resembles a small pouch||appendix, vermiform process, cecal appendage	맹장|소장과 대장 사이에 있는 주머니 모양의 작은 창자.
+vermilion	a|of a vivid red to reddish-orange color||vermillion, cinnabar, Chinese-red¦n|a variable color that is vivid red but sometimes with an orange tinge||scarlet, orange red¦v|color vermilion||	
+vermin	n|an irritating or obnoxious person||varmint¦n|any of various small animals or insects that are pests; e.g. cockroaches or rats|cereals must be protected from mice and other vermin|	
+vernacular	n|a characteristic language of a particular group (as among thieves)||slang, cant, jargon¦n|the everyday speech of the people (as distinguished from literary language)||¦a|being or characteristic of or appropriate to everyday language|a vernacular term|common, vulgar	방언|어떤 지역이나 계층의 사람들만 쓰는 독특한 언어.
+vernal	a|suggestive of youth; vigorous and fresh||youthful, young¦a|of or characteristic of or occurring in spring|the vernal equinox|	
+vernal equinox	n|March 21||March equinox, spring equinox¦n|(astronomy) the equinoctial point that lies in the constellation of Pisces||	
+vernier	n|French mathematician who described the vernier scale (1580-1637)||Paul Vernier¦n|a small movable scale that slides along a main scale; the small scale is calibrated to indicate fractional divisions of the main scale||vernier scale	
+verona	n|a city in Veneto on the River Adige||	
+vers libre	n|unrhymed verse without a consistent metrical pattern||free verse	
+versailles	n|a city in north central France near Paris; site of the Palace of Versailles that was built by Louis XIV in the 17th century||¦n|a palace built in the 17th century for Louis XIV southwest of Paris near the city of Versailles||Palace of Versailles	
+versatile	a|having great diversity or variety|his vast and versatile erudition|various¦a|changeable or inconstant|versatile moods|	
+versatility	n|having a wide variety of skills||	
+verse	n|literature in metrical form||poetry, poesy¦n|a piece of poetry||rhyme¦v|compose verses or put into verse|He versified the ancient saga|versify, poetize, poetise¦v|familiarize through thorough study or experience|She versed herself in Roman archeology|	절|둘 이상의 가사가 붙어 있는 한 노래에서 이를 나눈 각각의 부분.¦마디|말, 글, 노래 등을 일정하게 나눈 부분.¦소절|말, 글, 노래 등을 일정하게 나눈 부분.¦운문|시와 같이 일정한 규칙이나 리듬에 따라 지은 글.
+versification	n|a metrical adaptation of something (e.g., of a prose text)||	
+version	n|an interpretation of a matter from a particular viewpoint|his version of the fight was different from mine|¦n|something a little different from others of the same type|an experimental version of the night fighter|variant, variation, edition	판본|전체적으로는 같으나 인쇄한 장소나 시기, 부분적인 내용에 따라 다르게 구별할 수 있는 책.
+verso	n|left-hand page||¦n|the side of a coin or medal that does not bear the principal design||reverse	
+versus		대|두 대상이 서로 마주 대하거나 겨루는 상태임을 나타내는 말.
+vertebra	n|one of the bony segments of the spinal column||	
+vertebral	a|of or relating to or constituting vertebrae||	
+vertebrate	n|animals having a bony or cartilaginous skeleton with a segmented spinal column and a large brain enclosed in a skull or cranium||craniate¦a|having a backbone or spinal column||	척추동물|척추가 있는 동물.
+vertex	n|the point of intersection of lines or the point opposite the base of a figure||¦n|the highest point (of something)||peak, apex, acme	꼭짓점|두 개의 선이나 세 개 이상의 면이 만나는 점.
+vertical	a|at right angles to the plane of the horizon or a base line|a vertical camera angle|perpendicular¦n|something that is oriented vertically||¦n|a vertical structural member as a post or stake||upright¦a|relating to or involving all stages of a business from production to distribution||	종적|어떤 일이나 사물의 관계가 위와 아래로 연결되어 있는.¦길이|위에서 아래로의 방향.
+vertical axis		세로축|좌표 평면에서 세로로 놓인 축.
+vertical line		세로줄|위에서 아래로 그은 줄.
+vertical pattern		세로무늬|위에서 아래로 길게 나 있는 무늬.
+vertical stroke		세로획|글자에서, 위에서 아래로 긋는 획.
+vertical union	n|a labor union that admits all workers in a given industry irrespective of their craft||industrial union	
+verticality	n|position at right angles to the horizon||verticalness, erectness, uprightness	
+vertiginous	a|having or causing a whirling sensation; liable to falling||dizzy, giddy, woozy	
+vertigo	n|a reeling sensation; a feeling that you are about to fall||dizziness, giddiness, lightheadedness	현기증|어지러워서 정신이 아득해지는 증상.¦어지럼증|정신이 아득해지고 눈앞이 캄캄해지는 증상.
+vervain	n|any of numerous tropical or subtropical American plants of the genus Verbena grown for their showy spikes of variously colored flowers||verbena	
+very	r|used as intensifiers; `real' is sometimes used informally for `really'; `rattling' is informal|she was very gifted|really, real, rattling¦a|precisely as stated|the very center of town|¦a|being the exact same one; not any other:|on this very spot|identical, selfsame¦r|precisely so|on the very next page|	매우|보통보다 훨씬 더.¦아주|보통 정도보다 훨씬 더 넘어선 상태로.¦무척|다른 것과 비교할 수 없을 만큼, 매우, 아주, 대단히.¦좀|상태의 정도가 보통에 가깝거나 그보다 약간 더 하게.¦맨|더 할 수 없을 정도로 제일.
+very high frequency	n|30 to 300 megahertz||VHF	
+very light	n|a colored flare fired from a Very pistol||Very-light	
+very low frequency	n|3 to 30 kilohertz||VLF	
+very much	r|to a very great degree or extent|we enjoyed ourselves very much|a lot, lots, a good deal	매우|보통보다 훨씬 더.¦퍽|보통 정도를 훨씬 넘게.¦대단히|보통의 정도보다 훨씬 더하게.¦천만|보통의 정도보다 훨씬 더. 또는 아무리 해도 전혀.¦크다|‘대단히’, ‘무척’, ‘많이’의 뜻을 나타내는 말.
+very pistol	n|a pistol for firing Very-light flares||Verey pistol	
+very rich person		만석꾼|(비유적으로) 거두는 곡식이 만 석이 될 만한 논밭을 가진 아주 큰 부자.
+very skinny person		말라깽이|(속된 말로) 몸이 몹시 마른 사람.
+vesicle	n|a small anatomically normal sac or bladderlike structure (especially one containing fluid)||cyst	
+vesicular	a|of or relating to or involving vesicles||	
+vesper	n|a planet (usually Venus) seen at sunset in the western sky||evening star, Hesperus¦n|a late afternoon or evening worship service||	
+vessel	n|a tube in which a body fluid circulates||vas¦n|a craft designed for water transportation||watercraft	배|사람이나 물건을 싣고 물 위를 다니는 교통수단.¦선박|여러 시설이 갖추어진 큰 배.¦함선|군함이나 선박.
+vest	v|provide with power and authority|They vested the council with special rights|invest, enthrone¦n|a man's sleeveless garment worn underneath a coat||waistcoat¦n|a collarless men's undergarment for the upper part of the body||singlet, undershirt¦v|place (authority, property, or rights) in the control of a person or group of persons|She vested her vast fortune in her two sons|	조끼|윗옷에 덧입는, 소매가 없는 옷.
+vesta	n|(Roman mythology) goddess of the hearth and its fire whose flame was tended by vestal virgins; counterpart of Greek Hestia||¦n|the brightest asteroid but the fourth to be discovered||	
+vestal	n|a chaste woman||¦a|of or relating to Vesta|vestal virgin|¦a|in a state of sexual virginity|pure and vestal modesty|pure, virgin, virginal	
+vested	a|fixed and absolute and without contingency|a vested right|	
+vested rights		기득권|개인이나 집단 등이 전부터 이미 가지고 있는 권리.
+vestibule	n|a large entrance or reception room or area||anteroom, antechamber, entrance hall¦n|any of various bodily cavities leading to another cavity (as of the ear or vagina)||	
+vestige	n|an indication that something has been present||trace, tincture, shadow	잔재|과거의 낡은 사고방식이나 생활 양식의 찌꺼기.¦잔영|희미하게 남은 그림자나 모습.
+vestment	n|gown (especially ceremonial garments) worn by the clergy||	
+vestry	n|in the Protestant Episcopal Church: a committee elected by the congregation to work with the churchwardens in managing the temporal affairs of the church||¦n|a room in a church where sacred vessels and vestments are kept or meetings are held||sacristy	
+vet	n|a doctor who practices veterinary medicine||veterinarian, veterinary, veterinary surgeon¦n|a person who has served in the armed forces||veteran, ex-serviceman¦v|work as a veterinarian|She vetted for the farms in the area for many years|¦v|examine carefully|Someone should vet this report before it goes out|	
+vetch	n|any of various climbing plants of the genus Vicia having pinnately compound leaves that terminate in tendrils and small variously colored flowers; includes valuable forage and soil-building plants||	
+veteran	a|rendered competent through trial and experience|veteran steadiness|seasoned¦n|a serviceman who has seen considerable active service|the veterans laughed at the new recruits|veteran soldier¦n|a person who has served in the armed forces||vet, ex-serviceman	선배|같은 분야에서 자기보다 먼저 활동하여 경험이나 지위 등이 더 앞선 사람.¦베테랑|어떤 분야에서 오랫동안 일하여 기술이 뛰어나고 능숙한 사람.¦고참병|군대 생활을 오래한 병사.¦노병|경험이 많아 노련한 병사.
+veterans day	n|a legal holiday in the United States; formerly Armistice Day but called Veterans' Day since 1954||Veterans' Day, Armistice Day, November 11	
+veterinarian	n|a doctor who practices veterinary medicine||veterinary, veterinary surgeon, vet	수의사|동물의 병을 진찰하고 치료하는 의사.
+veterinary	a|of or relating to veterinarians or veterinary medicine||¦n|a doctor who practices veterinary medicine||veterinarian, veterinary surgeon, vet	
+veterinary hospital		가축병원|가축의 병을 진찰하고 치료하는 병원.
+veterinary medicine	n|the branch of medicine that deals with the diagnosis and treatment of diseases and injuries of animals (especially domestic animals)||	
+veterinary science		수의학|동물의 병을 진찰하고 치료하며, 가축을 기르고 보살피는 법 등을 연구하는 학문.
+veto	n|a vote that blocks a decision||¦v|vote against; refuse to endorse; refuse to assent|The President vetoed the bill|blackball, negative¦v|command against|Mother vetoed the trip to the chocolate store|forbid, prohibit, interdict¦n|the power or right to prohibit or reject a proposed or intended act (especially the power of a chief executive to reject a bill passed by the legislature)||	거부권|거부할 수 있는 권리.
+vex	v|cause annoyance in; disturb, especially by minor irritations||annoy, rag, get to¦v|disturb the peace of mind of; afflict with mental agitation or distress||worry	
+vexation	n|anger produced by some annoying irritation||annoyance, chafe	
+vexed	a|troubled persistently especially with petty annoyances|the vexed parents of an unruly teenager|annoyed, harassed, harried¦a|causing difficulty in finding an answer or solution; much disputed|the vexed issue of priorities|	
+viability	n|(of living things) capable of normal growth and development||¦n|capable of being done in a practical and useful way||	
+viable	a|capable of being done with means at hand and circumstances as they are||feasible, executable, practicable¦a|capable of life or normal growth and development|viable seeds|	
+viaduct	n|bridge consisting of a series of arches supported by piers used to carry a road (or railroad) over a valley||	
+viagra	n|virility drug (trade name Viagra) used to treat erectile dysfunction in men||sildenafil, sildenafil citrate	
+vial	n|a small bottle that contains a drug (especially a sealed sterile container for injection by needle)||phial, ampule, ampul	
+vibe	n|a distinctive emotional aura experienced instinctively|that place gave me bad vibrations|vibration	정취|어떤 사물이나 장소가 불러일으키는 감정이나 기분, 분위기.
+vibrancy	n|having the character of a loud deep sound; the quality of being resonant||plangency, resonance, reverberance	
+vibrant	a|vigorous and animated|a vibrant group that challenged the system|vivacious¦a|of sounds that are strong and resonating|the men's vibrant voices|	활기차다|힘이 넘치고 생기가 가득하다. 
+vibraphone	n|a percussion instrument similar to a xylophone but having metal bars and rotating disks in the resonators that produce a vibrato sound||vibraharp, vibes	
+vibrate	v|shake, quiver, or throb; move back and forth rapidly, usually in an uncontrolled manner||¦v|move or swing from side to side regularly||oscillate	진동하다|흔들려 움직이다.
+vibration	n|the act of vibrating||quiver, quivering¦n|a shaky motion||shaking, shakiness, trembling	진동|흔들려 움직임.
+vibrato	n|(music) a pulsating effect in an instrumental or vocal tone produced by slight and rapid variations in pitch||	
+vibrator	n|a mechanical device that vibrates|a reed is the vibrator that produces the sound|¦n|mechanical device that produces vibratory motion; used for massage||	
+vibratory	a|moving very rapidly to and fro or up and down||	
+vibrio	n|curved rodlike motile bacterium||vibrion	
+viburnum	n|deciduous or evergreen shrubs or small trees: arrow-wood; wayfaring tree||genus Viburnum	
+vicar	n|a Roman Catholic priest who acts for another higher-ranking clergyman||¦n|(Episcopal Church) a clergyman in charge of a chapel||	
+vicarious	a|experienced at secondhand|read about mountain climbing and felt vicarious excitement|¦a|occurring in an abnormal part of the body instead of the usual site involved in that function|vicarious menstruation|	
+vice	n|moral weakness||frailty¦n|a specific form of evildoing|vice offends the moral standards of the community|	악|올바르지 않고 도덕적 기준에 어긋나 나쁜 것.¦악덕|부도덕하고 나쁜 마음이나 행동.
+vice chairman	n|one ranking below or serving in the place of a chairman||	부회장|회장 다음으로 높은 자리. 또는 그 자리에 있는 사람.
+vice minister		차관|장관을 보좌하고 장관의 직무를 대행할 수 있는 장관 다음의 직위. 또는 그 직위에 있는 사람.
+vice president	n|an executive officer ranking immediately below a president; may serve in the president's place under certain circumstances||V.P.	부통령|일부 대통령 중심제 국가에서 대통령을 돕고 대통령이 없을 때에는 대통령의 역할를 대신 하기도 하는 직위. 또¦부사장|회사에서 사장 바로 아래의 지위. 또는 그 지위에 있는 사람.¦부반장|학급, 부서 등의 반에서 반장을 도와 반의 일을 맡아보는 직위. 또는 그런 사람.
+vice squad	n|a police group to enforce laws against gambling and prostitution||	
+vice-president		부총장|대학에서, 총장을 돕고 총장이 없을 때에는 총장을 대신하는 총장에 다음가는 직위. 또는 그 직위에 있는 사람¦부총재|총재를 돕고 총재가 없을 때에는 총재를 대신하는, 총재에 다음가는 직위. 또는 그 직위에 있는 사람.
+vice-principal		교감|학교에서 교장을 도와 학교 일을 관리하거나 지휘하는 직위, 또는 그러한 일을 하는 사람.
+viceregal	a|of or relating to a viceroy||	
+viceroy	n|governor of a country or province who rules as the representative of his or her king or sovereign||vicereine¦n|showy American butterfly resembling the monarch but smaller||Limenitis archippus	총독|정치, 경제, 군사의 모든 통치권을 가지고 다스리는, 식민지 통치 기구의 우두머리.
+vichy	n|a town in central France (south of Paris) noted for hot mineral springs; was capital of the unoccupied part of France during World War II||	
+vicinity	n|a surrounding or nearby region|the plane crashed in the vicinity of Asheville|locality, neighborhood, neighbourhood	근처|어떤 장소나 물건, 사람을 중심으로 하여 가까운 곳.¦부근|어떤 곳을 중심으로 그 곳에서 가까운 곳.¦곁|어떤 대상의 바로 옆. 또는 아주 가까운 곳.¦근방|가까운 곳.
+vicious	a|(of persons or their actions) able or disposed to inflict pain or suffering|vicious kicks|barbarous, brutal, cruel¦a|having the nature of vice||evil	패악스럽다|사람으로서 마땅히 해야 할 도리에 어긋나고 성질이 악한 데가 있다.¦패악하다|사람으로서 마땅히 해야 할 도리에 어긋나고 성질이 악하다.¦포악하다|성격이나 행동이 사납고 악하다.¦흉하다|성질이 엉큼하고 거칠다.
+vicious circle	n|one trouble leads to another that aggravates the first||vicious cycle¦n|an argument that assumes that which is to be proved||	악순환|나쁜 일이 나쁜 결과를 내고 또 그 결과가 원인이 되어 다시 나쁜 결과를 내는 현상이 계속 되풀이됨.
+viciousness	n|the trait of extreme cruelty||ferociousness, brutality, savagery	악성|악한 성질.¦악랄|성질이 악하고 잔인함.¦악독|성질이 고약하고 독함.¦극악|더할 나위 없이 악하고 독함.
+victim	n|an unfortunate person who suffers from some adverse circumstance||¦n|a person who is tricked or swindled||dupe	피해자|피해를 입은 사람.¦희생자|희생을 당한 사람.¦사망자|죽은 사람.
+victim of disaster		이재민|홍수, 지진, 화재 등의 재해로 피해를 입은 사람.
+victimization	n|adversity resulting from being made a victim|his victimization infuriated him|¦n|an act that exploits or victimizes someone (treats them unfairly)|paying Blacks less and charging them more is a form of victimization|exploitation, victimisation, using	
+victimize	v|make a victim of|I was victimized by this con-man|victimise¦v|punish unjustly||victimise	희생시키다|어떤 사람이나 목적을 위해 목숨, 재산, 명예, 이익 등을 바치거나 버리게 하다.
+victor	n|a combatant who is able to defeat rivals||master, superior¦n|the contestant who wins the contest||winner	승자|싸움이나 경기 등에서 이긴 사람. 또는 그런 단체.
+victoria cross	n|a British military decoration for gallantry||	
+victorian	a|of or relating to Queen Victoria of Great Britain or to the age in which she ruled|Victorian morals|¦n|a person who lived during the reign of Victoria||¦a|exaggeratedly proper||priggish, prim, prissy	
+victoriana	n|collection of materials of or characteristic of the Victorian era||	
+victorious	a|having won|the victorious entry|winning¦a|experiencing triumph||triumphant	
+victorious country		승전국|싸움에서 이긴 나라.
+victory	n|a successful ending of a struggle or contest|a narrow victory|triumph	승리|전쟁이나 경기 등에서 이김.¦우승|경기나 시합에서 상대를 모두 이겨 일 위를 차지함.¦승|싸움이나 경기 등에서 이김.¦승전|싸움에서 이김.
+victory and defeat		승부|이김과 짐.
+victory garden	n|a kitchen garden planted during wartime to relieve food shortages||	
+victory or defeat		승패|승리와 패배.
+victory shout		개가|큰 승리나 성과를 거두었을 때 기뻐서 크게 외치는 소리.
+video	n|the visible part of a television transmission||picture¦n|a recording of both the visual and audible components (especially one containing a recording of a movie or television program)||video recording	비디오|텔레비전에서, 음성과 대응되는 영상.¦동영상|흔히 컴퓨터로 보는 움직이는 화면.
+video game	n|a game played against a computer||computer game	오락|컴퓨터 전자 게임.
+video recording	n|a recording of both the visual and audible components (especially one containing a recording of a movie or television program)||video	녹화|실제 모습이나 동작을 나중에 다시 보기 위해서 기계 장치에 그대로 옮겨 둠.
+videocassette	n|a cassette for videotape||	
+videotape	n|a video recording made on magnetic tape||¦n|a relatively wide magnetic tape for use in recording visual images and associated sound||¦v|record on videotape||tape	비디오|영상과 소리를 기록한 테이프.¦녹화하다|실제 모습이나 동작을 나중에 다시 보기 위해서 기계 장치에 그대로 옮겨 두다.
+vie	v|compete for something; engage in a contest; measure oneself against others||compete, contend	경쟁하다|어떤 분야에서 이기거나 앞서려고 서로 겨루다.¦싸우다|경기 등에서 더 낫고 못함을 가리기 위해 경쟁하다.
+viennese	a|of or relating to or characteristic of Vienna or its inhabitants||	
+vientiane	n|the capital and largest city of Laos||Laotian capital, capital of Laos	
+vietnam	n|a communist state in Indochina on the South China Sea; achieved independence from France in 1945||Socialist Republic of Vietnam, Viet Nam, Annam¦n|a prolonged war (1954-1975) between the communist armies of North Vietnam who were supported by the Chinese and the armies of South Vietnam who were supported by the United States||Vietnam War	베트남|동남아시아의 인도차이나반도 동쪽에 있는 나라. 제이 차 세계 대전 이후 남과 북으로 분리되었다가 전쟁 끝에 ¦월남|동남아시아의 인도차이나반도에 있는 나라. ‘베트남’을 한국식 한자음으로 읽은 이름이다.
+vietnam war	n|a prolonged war (1954-1975) between the communist armies of North Vietnam who were supported by the Chinese and the armies of South Vietnam who were supported by the United States||Vietnam	
+vietnamese	n|a native or inhabitant of Vietnam||Annamese¦n|the Mon-Khmer language spoken in Vietnam||Annamese, Annamite¦a|of or relating to or characteristic of Vietnam or its people or its language|the Vietnamese countryside|	베트남어|베트남 사람들이 쓰는 언어.
+view	n|a way of regarding situations or topics etc.|consider what follows from the positivist view|position, perspective¦v|deem to be|She views this quite differently from me|see, consider, reckon¦n|the visual percept of a region|the most desirable feature of the park are the beautiful views|aspect, prospect, scene¦v|look at carefully; study mentally|view a problem|consider, look at	전망|어떤 곳을 멀리 바라봄. 또는 멀리 바라보이는 경치.¦견해|사람, 사물이나 현상에 대하여 사람마다 가지는 의견이나 생각.¦풍경|자연이나 지역의 아름다운 모습.¦경치|자연이나 지역의 아름다운 모습.
+viewable	a|capable of being viewed||	
+viewer	n|a close observer; someone who looks at something (such as an exhibition of some kind)|television viewers|spectator, witness, watcher¦n|an optical device for viewing photographic transparencies||	시청자|텔레비전의 방송 프로그램을 보는 사람.
+viewfinder	n|optical device that helps a user to find the target of interest||finder, view finder	
+viewing	n|the display of a motion picture||screening, showing¦n|a vigil held over a corpse the night before burial||wake	
+viewing stone		수석|형태나 색채, 무늬 등이 아름다워 실내에 두고, 보고 즐기는 자연 그대로의 돌.
+viewpoint	n|a mental position from which things are viewed|we should consider this problem from the viewpoint of the Russians|point of view, stand, standpoint¦n|a place from which something can be viewed||vantage point	시각|무엇을 보고 이해하고 판단하는 관점.¦눈|무엇을 보는 표정이나 태도.¦관점|사물이나 현상을 보고 생각하는 개인의 입장 또는 태도.¦견해|사람, 사물이나 현상에 대하여 사람마다 가지는 의견이나 생각.
+vigil	n|a period of sleeplessness||¦n|the rite of staying awake for devotional purposes (especially on the eve of a religious festival)||watch	불침번|밤에 잠을 자지 않고 사고가 나지 않도록 살피며 지키는 일. 또는 그 일을 맡은 사람.
+vigilance	n|the process of paying close and continuous attention|vigilance is especially susceptible to fatigue|watchfulness, wakefulness, alertness¦n|vigilant attentiveness||watchfulness, weather eye	경각심|정신을 차리고 주의하며 경계하는 마음.¦경각|정신을 차리고 주의하며 깨어 있음.
+vigilance committee	n|a volunteer committee to maintain order where an efficient legal system does not exist||	
+vigilant	a|carefully observant or attentive; on the lookout for possible danger|the vigilant eye of the town watch|argus-eyed, open-eyed, wakeful	
+vigilante	n|member of a vigilance committee||vigilance man	
+vignette	n|a brief literary description||sketch¦n|a photograph whose edges shade off gradually||	콩트|단편 소설보다도 더 짧고 재치 있게 쓴 소설.
+vigor	n|forceful exertion||energy, vigour, zip¦n|active strength of body or mind||vigour, dynamism, heartiness	기세|힘차게 뻗치는 기운이나 세력.¦패기|어떤 힘겨운 일이라도 해내려는 굳센 정신.¦기염|매우 강하고 맹렬한 기세.¦혈기|힘을 쓰고 활동하게 하는 기운.
+vigorous	a|characterized by forceful and energetic action or activity|a vigorous hiker|¦a|strong and active physically or mentally|a vigorous old man who spent half of his day on horseback"- W.H.Hudson|	활발하다|생기가 있고 힘차다.¦시원시원하다|말이나 행동이 기분이 좋을 정도로 막힘이 없다.¦힘차다|힘이 있고 씩씩하다.¦가열하다|주장이나 행동이 격렬하거나 열심이다.
+vigorous young man		장정|나이가 젊고 기운이 좋은 남자.
+vigorously	r|with vigor; in a vigorous manner|he defended his ideas vigorously|smartly	활발히|생기가 있고 힘차게.¦찍|종이나 천 등을 세게 찢는 소리. 또는 그 모양.¦직|종이나 천 등을 세게 찢는 소리. 또는 그 모양.¦시원시원|말이나 행동이 기분이 좋을 정도로 막힘이 없는 모양.
+viking	n|any of the Scandinavian people who raided the coasts of Europe from the 8th to the 11th centuries||	
+vile	a|morally reprehensible|the vile development of slavery appalled them|despicable, ugly, slimy¦a|causing or able to cause nausea||nauseating, nauseous, noisome	
+vilification	n|slanderous defamation||smear, malignment¦n|a rude expression intended to offend or hurt||abuse, insult, revilement	죄악시|죄악으로 보거나 여김.¦모욕죄|다른 사람을 공개적으로 낮추어 보고 창피를 주고 불명예스럽게 하여 성립하는 범죄.
+vilify	v|spread negative information about|The Nazi propaganda vilified the Jews|revile, vituperate, rail	죄악시하다|죄악으로 보거나 여기다.¦악담하다|남을 헐뜯거나 남에게 나쁜 일이 일어나도록 저주하는 말을 하다.
+villa	n|Mexican revolutionary leader (1877-1923)||Pancho Villa, Francisco Villa, Doroteo Arango¦n|detached or semidetached suburban house||	별장|평소에 머물러 사는 집이 아닌, 가끔 가서 쉬기 위하여 조용한 곳에 따로 지은 집.
+village	n|a community of people smaller than a town||small town, settlement¦n|a settlement smaller than a town||hamlet	동네|자기가 사는 집 근처.¦고장|사람들이 사는 일정한 지역.¦촌|주로 시골에서, 여러 집이 모여 사는 지역.¦부락|주로 시골에서, 여러 집이 모여 사는 곳.
+village chief		동장|동의 행정을 맡아보는 가장 높은 직위. 또는 그 직위에 있는 사람.¦촌장|한 마을을 대표하고 이끌어 나가는 사람.
+village of commoners		여염|백성들이 많이 모여 사는 마을.
+village senior		촌로|시골에 사는 나이 많은 사람.
+villager	n|one who has lived in a village most of their life||	부락민|부락에 사는 사람.
+villain	n|a wicked or evil person; someone who does evil deliberately||scoundrel¦n|the principal bad character in a film or work of fiction||baddie	악인|나쁜 사람.¦악당|비도덕적이고 나쁜 행동을 하는 무리.¦악한|부도덕하고 나쁜 행동을 하는 사람.¦깡패|(속된 말로) 폭력을 쓰면서 나쁜 짓을 하는 사람이나 무리.
+villainous	a|extremely wicked|a villainous plot|nefarious	
+villainy	n|the quality of evil by virtue of villainous behavior||villainousness¦n|a criminal or vicious act||	
+vim	n|a healthy capacity for vigorous activity|he seemed full of vim and vigor|energy, vitality¦n|an imaginative lively style (especially style of writing)||energy, muscularity, vigor	
+vinaigrette	n|oil and vinegar with mustard and garlic||French dressing, sauce vinaigrette	
+vincristine	n|periwinkle plant derivative used as an antineoplastic drug (trade name Oncovin); used to treat cancer of the lymphatic system||Oncovin	
+vindicate	v|show to be right by providing justification or proof|vindicate a claim|justify¦v|maintain, uphold, or defend|vindicate the rights of the citizens|	씻다|누명, 오해, 죄, 실수 등의 나쁜 것을 완전히 없애다.¦소명하다|사정이나 이유를 알아내 설명하다.¦입증하다|증거를 들어서 어떤 사실을 증명하다.
+vindication	n|the act of vindicating or defending against criticism or censure etc.|friends provided a vindication of his position|exoneration¦n|the justification for some act or belief||defense, defence	소명|사정이나 이유를 알아내 설명함.
+vindicator	n|a person who argues to defend or justify some policy or institution||apologist, justifier	
+vine	n|a plant with a weak stem that derives support from climbing, twining, or creeping along a surface||	덩굴|길게 뻗어 나가면서 다른 물건을 감아 오르거나 바닥에 퍼져 나가는 식물의 줄기.
+vinegar	n|sour-tasting liquid produced usually by oxidation of the alcohol in wine or cider and used as a condiment or food preservative||acetum¦n|dilute acetic acid||	식초|원료를 발효시켜서 만드는 신맛이 나는 액체 조미료.¦초|원료를 발효시켜서 만드는 신맛이 나는 액체 조미료.
+vinegar fly	n|flies whose larvae feed on pickles and imperfectly sealed preserves||	날파리|날아다니는 작은 곤충.
+vinegared soy sauce		초장|식초를 넣은 간장.
+vinegary	a|tasting or smelling like vinegar||acetose, acetous, vinegarish	
+vinery	n|a farm of grapevines where wine grapes are produced||vineyard	포도밭|포도를 심어 기르는 밭.
+vines of arrowroots		칡넝쿨|길게 뻗어 나가면서 다른 것들을 감거나 땅바닥에 퍼지는 칡의 줄기.¦칡덩굴|길게 뻗어 나가면서 다른 것들을 감거나 땅바닥에 퍼지는 칡의 줄기.
+vineyard	n|a farm of grapevines where wine grapes are produced||vinery	포도밭|포도를 심어 기르는 밭.
+vinous	a|of or relating to wine||vinaceous	
+vintage	n|a season's yield of wine from a vineyard||¦n|the oldness of wines||time of origin	예스럽다|옛것과 같은 느낌이 있다.
+vinyl	n|a univalent chemical radical derived from ethylene||vinyl group, vinyl radical¦n|shiny and tough and flexible plastic; used especially for floor coverings||	비닐|주로 포장에 사용되는 물건을 만드는 데 쓰는, 불에 잘 타지 않으며 물과 공기가 통하지 않는 질긴 물질.
+viola	n|any of the numerous plants of the genus Viola||¦n|large genus of flowering herbs of temperate regions||genus Viola	비올라|바이올린보다 조금 크고 네 줄로 되어 있으며 어둡고 둔한 소리를 내는 서양 현악기.
+violate	v|fail to agree with; be in violation of; as of rules or patterns|This sentence violates the rules of syntax|go against, break¦v|act in disregard of laws, rules, contracts, or promises|violate the basic laws or human civilization|transgress, offend, infract	위반하다|법, 명령, 약속 등을 지키지 않고 어기다.¦깨다|약속 등을 지키지 않다.¦깨뜨리다|약속이나 규칙 등을 지키지 않다.¦반하다|남의 의견이나 법 등을 따르지 않고 어기다.
+violation	n|a crime less serious than a felony||misdemeanor, misdemeanour, infraction¦n|an act that disregards an agreement or a right|he claimed a violation of his rights under the Fifth Amendment|infringement	위반|법, 명령, 약속 등을 지키지 않고 어김.¦위배|법, 명령, 약속 등을 지키지 않고 어김.¦침해|남의 땅이나 권리, 재산 등을 범하여 해를 끼침.¦침범|남의 땅이나 나라, 권리, 재산 등을 범하여 손해를 끼침.
+violation of regulations		범칙|규칙을 어김.
+violative	a|violating or tending to violate or offend against||offensive	
+violator	n|someone who violates the law||lawbreaker, law offender¦n|someone who assaults others sexually||debaucher, ravisher	위반자|법, 명령, 약속 등을 지키지 않고 어긴 사람.¦사범|법적인 처벌을 받을 만한 행위. 또는 그런 행위를 한 사람.
+violence	n|an act of aggression (as one against a person who resists)|he may accomplish by craft in the long run what he cannot do by force and violence in the short one|force¦n|the property of being wild or turbulent|the storm's violence|ferocity, fierceness, furiousness	폭행|다른 사람을 때리거나 해치는 등의 거칠고 사나운 행동.¦폭력|남을 해치거나 사납게 제압하기 위해 주먹이나 발, 무기 등을 사용해 쓰는 힘.¦주먹|(비유적으로) 물리적인 힘이나 폭력, 폭력배.¦행패|버릇이 없고 도리에 어긋나는 난폭한 말이나 행동.
+violent	a|acting with or marked by or resulting from great force or energy or emotional intensity|a violent attack|¦a|effected by force or injury rather than natural causes|a violent death|	세다|물, 불, 바람 등의 기세가 보통보다 크거나 빠르다.¦폭력적|폭력을 쓰는.¦난폭하다|행동이 거칠고 사납다.¦격하다|감정이나 행동이 지나치게 거세고 크다.
+violent acts		난동|질서를 어지럽히며 멋대로 행동함. 또는 그런 행동.
+violent collision		격돌|세차게 부딪침.
+violent crimes section		강력계|경찰서에서 살인이나 강도와 같은 강력 범죄를 다루는 사무를 맡은 부서.¦강력반|경찰서에서 살인이나 강도와 같은 강력 범죄를 다루는 사무를 맡은 부서.
+violent habit		손버릇|물건을 망가뜨리거나 남을 때리는 등의 나쁜 버릇.
+violent language		폭언|거칠고 사납게 말함. 또는 그런 말.
+violent offender		강력범|폭력이나 흉기를 사용하여 강도나 살인 같은 범죄를 저지른 사람.¦폭력범|폭력이나 흉기를 사용하여 강도나 살인 같은 범죄를 저지른 사람.
+violently	r|in a violent manner|they attacked violently|	막|아주 심하게.¦격렬히|말이나 행동 등이 몹시 거칠고 세차게.¦찍|종이나 천 등을 세게 찢는 소리. 또는 그 모양.¦맹렬히|기운이나 기세가 세차고 사납게.
+violet	n|any of numerous low-growing violas with small flowers||¦n|a variable color that lies beyond blue in the spectrum||reddish blue¦a|of a color intermediate between red and blue||purple, purplish	보라색|파랑과 빨강을 섞은 색.¦보라|파랑과 빨강을 섞은 색.¦보랏빛|파랑과 빨강을 섞은 빛.¦제비꽃|봄에 들에서 피는, 한 뼘 정도 되는 꽃줄기에 다섯 장의 꽃잎이 달리는 보라색 꽃.
+violin	n|bowed stringed instrument that is the highest member of the violin family; this instrument has four strings and a hollow body and an unfretted fingerboard and is played with a bow||fiddle	바이올린|가운데가 잘록한 타원형 몸통에 네 줄을 매고 활로 줄을 문질러서 소리를 내는 악기.
+violinist	n|a musician who plays the violin||fiddler	바이올리니스트|바이올린 연주를 직업으로 하는 사람.
+vip	n|an important or influential (and often overbearing) person||very important person, high-up, dignitary	큰손|특별하게 대접해야 하는 귀한 손님.
+vip room		특실|병원, 기차, 호텔 등에서 가장 좋은 방.
+viper	n|venomous Old World snakes characterized by hollow venom-conducting fangs in the upper jaw||	독사|이빨에 독이 있는 뱀.¦독뱀|독이 있는 뱀.
+viper snake		살모사|갈색이나 회색 바탕에 둥근 무늬가 있고 독이 있는 뱀.
+virago	n|a noisy or scolding or domineering woman||	
+viral	a|relating to or caused by a virus|viral infection|	
+vireo	n|any of various small insectivorous American birds chiefly olive-grey in color||	
+virgin	n|a person who has never had sex||¦a|being used or worked for the first time|virgin wool|¦n|(astrology) a person who is born while the sun is in Virgo||Virgo¦a|in a state of sexual virginity|a spinster or virgin lady|pure, vestal, virginal	처녀|남자와 성적 관계를 한 번도 맺지 않은 여자.¦총각|여자와 성적 관계가 한 번도 없는 남자.¦숫처녀|남자와 성적 관계가 한번도 없는 여자.¦숫총각|여자와 성적 관계가 한번도 없는 남자.
+virgin birth	n|human conception without fertilization by a man||parthenogenesis, parthenogeny¦n|the theological doctrine that Jesus Christ had no human father; Christians believe that Jesus's birth fulfilled Old Testament prophecies and was attended by miracles; the Nativity is celebrated at Christmas||Nativity	
+virgin forest	n|forest or woodland having a mature or overly mature ecosystem more or less uninfluenced by human activity||old growth	원시림|사람이 찾아가거나 살기 힘든 곳에 있는 자연 그대로의 숲.
+virgin mary	n|the mother of Jesus; Christians refer to her as the Virgin Mary; she is especially honored by Roman Catholics||Mary, The Virgin, Blessed Virgin¦n|a Bloody Mary made without alcohol||bloody shame	
+virgin wool	n|wool not used before; wool not processed or woven before||	
+virginal	n|a legless rectangular harpsichord; played (usually by women) in the 16th and 17th centuries||pair of virginals¦a|characteristic of a virgin or virginity|virginal white dresses|¦a|untouched or undefiled|nor is there anything more virginal than the shimmer of young foliage"- L.P.Smith|	순결하다|이성과 육체적인 관계가 없다.
+virginia creeper	n|common North American vine with compound leaves and bluish-black berrylike fruit||American ivy, woodbine, Parthenocissus quinquefolia	
+virginia reel	n|an American country dance which starts with the couples facing each other in two lines||reel	
+virginian	n|a native or resident of Virginia||	
+virginity	n|the condition or quality of being a virgin||	처녀성|처녀로서 지니고 있는 성적 순결.¦순결|이성과 육체적인 관계가 없음. 또는 그런 상태.¦정조|이성 관계에서의 순결을 지니는 일.
+virgo	n|(astrology) a person who is born while the sun is in Virgo||Virgin¦n|a large zodiacal constellation on the equator; between Leo and Libra||	
+virile	a|characterized by energy and vigor|a virile and ever stronger free society|¦a|characteristic of a man||male, manful, manlike	강건하다|글이나 말투 등이 굳세고 힘이 있다.
+virility	n|the masculine property of being capable of copulation and procreation||¦n|the trait of being manly; having the characteristics of an adult male||manfulness, manliness	
+virion	n|(virology) a complete viral particle; nucleic acid and capsid (and a lipid envelope in some viruses)||	
+virology	n|the branch of medical science that studies viruses and viral diseases||	
+virtu	n|love of or taste for fine objects of art||vertu, connoisseurship	
+virtual	a|being actually such in almost every respect|the once elegant temple lay in virtual ruin|practical¦a|existing in essence or effect though not in actual fact|a virtual dependence on charity|	
+virtual image	n|a reflected optical image (as seen in a plane mirror)||	허상|빛이 거울이나 렌즈로 인해 반사될 때, 반사되는 방향과 반대 방향으로 생기는 상.
+virtually	r|in essence or effect but not in fact|the strike virtually paralyzed the city|¦r|(of actions or states) slightly short of or not quite accomplished; all but|virtually all the parties signed the contract|about, almost, most	
+virtue	n|the quality of doing what is right and avoiding what is wrong||virtuousness, moral excellence¦n|any admirable quality or attribute||merit	덕|남을 이해하고 받아들이는 너그럽고 도덕적인 인격.¦미덕|칭찬을 받을 만큼 아름답고 훌륭한 태도나 행위.¦선행|착하고 올바른 행동.¦덕목|도덕적, 윤리적으로 실현해야 할 이상의 종류.
+virtuosity	n|technical skill or fluency or style exhibited by a virtuoso||	
+virtuoso	n|someone who is dazzlingly skilled in any field||ace, adept, champion¦a|having or revealing supreme mastery or skill|a virtuoso performance|consummate, masterful, masterly¦n|a musician who is a consummate master of technique and artistry||	거장|특정 분야에서 능력이나 실력이 뛰어난 사람.
+virtuous	a|morally excellent||¦a|in a state of sexual virginity||pure, vestal, virgin	선량하다|성품이나 행실이 어질고 착하다.¦덕성스럽다|성품이 착하고 마음이 넓다.¦후덕하다|말과 행동, 성품 등이 어질고 덕이 후하다.¦현숙하다|여자의 마음이 너그럽고 슬기로우며 행실이 바르다.
+virtuous circle		선순환|좋은 일이 좋은 결과를 내고 또 그 결과가 원인이 되어 다시 좋은 결과를 내는 현상이 계속 되풀이됨.
+virtuous daughter-in-law		효부|시부모를 잘 모시어 받드는 며느리.
+virtuous function		순기능|본래 목적대로 작용하는 좋은 기능.
+virtuous man		열부|죽은 아내를 사랑하는 마음을 굳게 지켜 다시 결혼하지 않은 남자.
+virtuous woman		열부|남편에 대한 절개를 지킨 여자.
+virulence	n|extreme harmfulness (as the capacity of a microorganism to cause disease)|the virulence of the plague|virulency¦n|extreme hostility|the virulence of the malicious old man|virulency	독기|독의 기운.
+virulent	a|extremely poisonous or injurious; producing venom|a virulent insect bite|deadly, venomous¦a|infectious; having the ability to cause disease||	몹쓸|몹시 나쁘고 못된.
+virus	n|(virology) ultramicroscopic infectious agent that replicates itself only within cells of living hosts; many are pathogenic; a piece of nucleic acid (DNA or RNA) wrapped in a thin coat of protein||¦n|a harmful or corrupting agency|bigotry is a virus that must not be allowed to spread|	바이러스|유행성 감기, 소아마비 등의 감염성 병원체가 되는 아주 작은 미생물.¦균|사람들을 병에 걸리게 하거나 음식을 썩게 하는 아주 작은 생물.¦세균|사람들을 병에 걸리게 하거나 음식을 썩게 하는 아주 작은 생물.
+visa	n|an endorsement made in a passport that allows the bearer to enter the country issuing it||¦v|provide (a passport) with a visa||¦v|approve officially|The list of speakers must be visaed|	비자|외국인의 출입국을 허가하는 증명.
+visage	n|the human face (`kisser' and `smiler' and `mug' are informal terms for `face' and `phiz' is British)||countenance, physiognomy, phiz¦n|the appearance conveyed by a person's face|a stern visage|countenance	마스크|얼굴 생김새.
+viscera	n|internal organs collectively (especially those in the abdominal cavity)|`viscera' is the plural form of `viscus'|entrails, innards	
+visceral	a|relating to or affecting the viscera|visceral bleeding|splanchnic¦a|obtained through intuition rather than from reasoning or observation||intuitive, nonrational	
+viscose	n|a cellulose ester obtained by treating cellulose with caustic soda||cellulose xanthate¦n|a rayon fabric made from viscose (cellulose xanthate) fibers||viscose rayon	
+viscosity	n|resistance of a liquid to shear forces (and hence to flow)||viscousness	끈기|끈끈한 성질.¦점성|물질의 차지고 끈적거리는 성질.
+viscount	n|(in various countries) a son or younger brother or a count||¦n|a British peer who ranks below an earl and above a baron||	
+viscountess	n|a wife or widow of a viscount||	
+viscous	a|having a relatively high resistance to flow||syrupy¦a|having the sticky properties of an adhesive||gluey, glutinous, gummy	
+vishnu	n|the sustainer; a Hindu divinity worshipped as the preserver of worlds||	
+visibility	n|quality or fact or degree of being visible; perceptible by the eye or obvious to the eye|low visibility caused by fog|visibleness¦n|degree of exposure to public notice|that candidate does not have sufficient visibility to win an election|profile	시야|눈으로 볼 수 있는 범위.¦시계|눈으로 볼 수 있는 범위.¦가시|눈으로 볼 수 있는 것.
+visible	a|capable of being seen; or open to easy view|a visible object|seeable¦a|obvious to the eye|a visible change of expression|	가시적|눈으로 볼 수 있거나 눈에 보이는.¦보이다|눈으로 대상의 존재나 겉모습을 알게 되다.
+visible area		가시권|눈으로 볼 수 있는 범위.
+visible light	n|(physics) electromagnetic radiation that can produce a visual sensation||light, visible radiation	가시광선|사람의 눈으로 볼 수 있는 빛.
+visible speech	n|a phonetic alphabet invented by Melville Bell in the 19th century||¦n|spectrogram of speech; speech displayed spectrographically||	
+visibly	r|in a visible manner|he was visibly upset|¦r|so as to be visible|the sign was visibly displayed|	
+vision	n|a vivid mental image|he had a vision of his own death|¦n|the ability to see; the visual faculty||sight, visual sense, visual modality	시력|물체를 볼 수 있는 눈의 능력.¦시각|물체의 모양이나 움직임, 빛깔 등을 보는 눈의 감각.¦비전|앞으로 내다보이는 전망이나 계획.
+visionary	n|a person given to fanciful speculations and enthusiasms with little regard for what is actually possible||¦n|a person with unusual powers of foresight||illusionist, seer¦a|not practical or realizable; speculative|visionary schemes for getting rich|airy, impractical, Laputan	선지자|남보다 먼저 깨달아 아는 사람.
+visit	v|go to see a place, as for entertainment||see¦v|go to certain places as for sightseeing|Did you ever visit Paris?|travel to¦n|the act of going to see some person or place or thing for a short time|he dropped by for a visit|¦n|a meeting arranged by the visitor to see someone (such as a doctor or lawyer) for treatment or advice|he scheduled a visit to the dentist|	방문|사람을 만나거나 무엇을 보기 위해 어떤 장소를 찾아감.¦걸음|어떤 곳을 방문하는 것.¦발걸음|오고 가는 행위.¦발길|사람들의 오고 감.¦방문하다|사람을 만나거나 무엇을 보기 위해 어떤 장소를 찾아가다.¦찾아보다|어떤 사람이 있는 곳에 가서 그 사람을 만나다.¦찾다|어떤 사람을 만나거나 어떤 곳을 보러 관련된 장소로 가다.¦오다|어떤 목적이나 일을 위하여 다른 곳에서 이곳으로 위치를 옮기다.
+visit to korea		방한|한국을 방문함.¦내한|외국인이 한국에 옴.
+visitation	n|an annoying or frustrating or catastrophic event|a visitation of the plague|trial, tribulation¦n|any disaster or catastrophe|a visitation of the plague|	
+visiting	n|the activity of making visits|the purpose was to promote homes, clubs, visiting, and other services|	
+visiting professor	n|a professor visiting another college or university to teach for a limited time||	
+visiting room		면회소|일반인의 출입이 제한되는 곳에 찾아가서 그곳에 있는 사람을 만나는 장소나 건물.
+visiting team		원정대|먼 곳으로 운동 경기나 연구, 탐험, 조사 등을 하러 가는 무리.¦원정군|먼 곳으로 운동 경기 등을 하러 나가는 선수나 팀.
+visitor	n|someone who visits||visitant	손님|(높임말로) 다른 곳에서 찾아온 사람.¦관람객|유물, 그림, 조각과 같은 전시된 물건이나 공연, 영화, 운동 경기 등을 구경하러 온 사람.¦방문자|사람을 만나거나 무엇을 보기 위해 어떤 장소에 찾아오는 사람.¦문병객|병에 걸리거나 다친 사람을 위로하러 찾아온 사람.
+visitors' book		방명록|어떤 행사에 참석하거나 방문한 사람들의 이름을 적어 놓은 책.
+visor	n|a piece of armor plate (with eye slits) fixed or hinged to a medieval helmet to protect the face||vizor¦n|a brim that projects to the front to shade the eyes||bill, peak, eyeshade	차양|햇볕을 가리기 위해 모자의 끝에 댄 부분.
+vista	n|the visual percept of a region||view, aspect, prospect	
+visual	a|relating to or using sight|visual powers|ocular, optic, optical¦a|visible|a visual presentation|ocular	시각적|눈으로 보는.
+visual acuity	n|sharpness of vision; the visual ability to resolve fine detail (usually measured by a Snellen chart)||acuity, sharp-sightedness	
+visual beauty		영상미|영화나 텔레비전 등의 화면을 통해 드러나는 아름다움.
+visual field	n|all of the points of the physical environment that can be perceived by a stable eye at a given moment||field of vision, field of regard	
+visual purple	n|a red photopigment in the retinal rods of vertebrates; dissociates into retinene by light||rhodopsin, retinal purple	
+visualization	n|a mental image that is similar to a visual perception||visual image, visualisation	시각화|보이지 않는 것이 일정한 형태로 나타나 보임. 또는 그렇게 되게 함.
+visualize	v|imagine; conceive of; see in one's mind||visualise, envision, project¦v|view the outline of by means of an X-ray|The radiologist can visualize the cancerous liver|visualise	시각화하다|보이지 않는 것이 일정한 형태로 나타나 보이다. 또는 그렇게 되게 하다.
+visually	r|with respect to vision|visually distorted|	
+vital	a|urgently needed; absolutely necessary|vital for a healthy society|critical¦a|performing an essential function in the living body|vital organs|life-sustaining	요긴하다|꼭 필요하고 중요하다.
+vital capacity	n|the maximum amount of air that can be exhaled after a maximum inhalation (usually tested with a spirometer); used to determine the condition of lung tissue||	
+vital force	n|(biology) a hypothetical force (not physical or chemical) once thought by Henri Bergson to cause the evolution and development of organisms||life force, vitality, elan vital	
+vital point		급소|조금만 다쳐도 매우 위험해질 수 있는 몸의 중요한 부분.
+vital statistics	n|data relating to births and deaths and health and diseases and marriages||	
+vitalism	n|(philosophy) a doctrine that life is a vital principle distinct from physics and chemistry||	
+vitality	n|an energetic style||verve¦n|a healthy capacity for vigorous activity||energy, vim	활기|활발한 기운.¦활력|살아 움직이는 힘.¦원기|어떤 일을 이루기 위하여 마음과 몸을 움직이는 힘.¦탄력|(비유적으로) 반응이 빠르고 힘이 넘침.
+vitally	r|to a vital degree|this is vitally important|	
+vitamin	n|any of a group of organic substances essential in small quantities to normal metabolism||	비타민|몸 안에서 만들어지지는 않지만 동물의 성장에 꼭 필요한 영양소.¦비타민제|부족한 비타민을 보충하거나 비타민이 부족해지는 것을 예방하기 위하여 먹는 약.
+vitamin supplement		비타민제|부족한 비타민을 보충하거나 비타민이 부족해지는 것을 예방하기 위하여 먹는 약.
+vitiate	v|corrupt morally or by intemperance or sensuality||corrupt, pervert, subvert	
+vitiated	a|impaired by diminution||diminished, lessened, weakened	
+viticulture	n|the cultivation of grapes and grape vines; grape growing||viniculture	
+vitiligo	n|an acquired skin disease characterized by patches of unpigmented skin (often surrounded by a heavily pigmented border)||	
+vitreous	a|of or relating to or constituting the vitreous humor of the eye|the vitreous chamber|¦a|relating to or resembling or derived from or containing glass|vitreous rocks|	
+vitrification	n|a vitrified substance; the glassy result of being vitrified||	
+vitriol	n|(H2SO4) a highly corrosive acid made from sulfur dioxide; widely used in the chemical industry||oil of vitriol, sulfuric acid, sulphuric acid¦n|abusive or venomous language used to express blame or censure or bitter deep-seated ill will||vituperation, invective¦v|expose to the effects of vitriol or injure with vitriol||¦v|subject to bitter verbal abuse||	
+vitriolic	a|harsh or corrosive in tone|a vitriolic critique|acerb, acerbic, acid¦a|of a substance, especially a strong acid; capable of destroying or eating away by chemical action||caustic, corrosive, erosive	
+vituperative	a|marked by harshly abusive criticism||scathing	
+viva voce	n|an examination conducted by spoken communication||oral, oral exam, oral examination¦r|orally|I heard it viva voce|by word of mouth	
+vivacious	a|vigorous and animated|a charming and vivacious hostess|vibrant	
+vivacity	n|characterized by high spirits and animation||	
+vivarium	n|an indoor enclosure for keeping and raising living animals and plants and observing them under natural conditions||	
+vivid	a|evoking lifelike images within the mind|a vivid description|graphic, lifelike, pictorial¦a|having the clarity and freshness of immediate experience|a vivid recollection|	생생하다|기억이나 생각이 눈앞에 보는 것처럼 분명하다.¦선하다|눈앞에 생생하게 보이는 듯하다.¦원색적|강렬한 색의.¦싱싱하다|빛깔 등이 맑고 산뜻하다.
+vividly	r|in a vivid manner|he described his adventures vividly|	여실히|사실과 꼭 같이.¦선연히|선명하고 뚜렷하게.¦생생히|빛깔 등이 맑고 산뜻하게.
+vividness	n|interest and variety and intensity||color, colour	채도|색의 산뜻하고 뚜렷한 정도.¦현장감|어떤 일이 벌어지고 있는 현장에서 느낄 수 있는 느낌.
+vixen	n|a malicious woman with a fierce temper||harpy, hellcat¦n|a female fox||	불여우|(비유적으로) 몹시 변덕스럽고 못된, 꾀가 많은 여자.
+vladivostok	n|a seaport in the Asian part of Russia||	
+vocabulary	n|a listing of the words used in some enterprise||¦n|a language user's knowledge of words||lexicon, mental lexicon	어휘|일정한 범위에서 쓰이는 낱말의 수. 또는 그런 낱말 전체.¦어휘력|다양한 낱말을 적절하게 잘 쓸 수 있는 능력.¦어휘집|어휘를 모아 놓은 책.
+vocal	a|relating to or designed for or using the singing voice|vocal technique|¦a|having or using the power to produce speech or sound|vocal organs|¦n|music intended to be performed by one or more singers, usually with instrumental accompaniment||vocal music¦n|a short musical composition with words||song	
+vocal cords		성대|목구멍의 가운데에 있는, 내쉬는 숨에 의해 떨려서 소리를 내는 주름 모양의 기관.
+vocal language		구어|음성으로 나타내는 언어.¦입말|음성으로 나타내는 언어.
+vocal music	n|music intended to be performed by one or more singers, usually with instrumental accompaniment||vocal¦n|music that is vocalized (as contrasted with instrumental music)||	성악|가곡이나 오페라 등과 같이 사람의 목소리로 하는 음악.
+vocal recital		독창회|한 사람이 노래하는 음악회.
+vocalise	v|sing (each note a scale or in a melody) with the same vowel||vocalize	
+vocalist	n|a person who sings||singer, vocalizer, vocaliser	성악가|가곡이나 오페라 같은 음악을 전문적으로 부르는 사람.
+vocalization	n|the sound made by the vibration of vocal folds modified by the resonance of the vocal tract|the giraffe cannot make any vocalizations|voice, vocalisation, vocalism¦n|the use of uttered sounds for auditory communication||utterance	발성|목으로 소리를 냄. 또는 그렇게 해서 내는 소리.
+vocalize	v|utter with vibrating vocal chords||voice, sound, vocalise	발성하다|목으로 소리를 내다.
+vocally	r|in a vocal manner|she defended herself vocally|	
+vocation	n|the particular occupation for which you are trained||career, calling¦n|a body of people doing the same kind of work||occupational group	천직|타고난 직업.
+vocational high school		공고|‘공업 고등학교’를 줄여 이르는 말.
+vocative	n|the case (in some inflected languages) used when the referent of the noun is being addressed||vocative case	호격|문장에서 체언이 독립적으로 쓰여 부르는 말의 역할을 하게 하는 격.
+vociferous	a|conspicuously and offensively loud; given to vehement outcry|a vociferous mob|blatant, clamant, clamorous	
+vociferously	r|in a vociferous manner|he complained vociferously|	따따부따|무슨 일에 괜히 참견하여 시끄럽게 떠들며 무뚝뚝한 말씨로 따지는 소리. 또는 그 모양.
+vodka	n|unaged colorless liquor originating in Russia||	보드카|알코올이 많이 들어 있는 러시아의 대표적인 술.
+vogue	n|the popular taste at a given time|leather is the latest vogue|trend, style¦n|a current state of general acceptance and use||	
+voice	n|the distinctive quality or pitch or condition of a person's speech|A shrill voice sounded behind us|¦n|the sound made by the vibration of vocal folds modified by the resonance of the vocal tract|a singer takes good care of his voice|vocalization, vocalisation, vocalism¦v|give voice to|He voiced his concern|¦v|utter with vibrating vocal chords||sound, vocalize, vocalise	목소리|사람의 목구멍에서 나는 소리.¦음성|사람의 목소리나 말소리.¦소리|사람의 목에서 나는 목소리.¦목|목을 통해 나오는 소리.
+voice box	n|a cartilaginous structure at the top of the trachea; contains elastic vocal cords that are the source of the vocal tone in speech||larynx	후두|소리를 내고 공기를 통하게 하는 목구멍의 한 부분.
+voice color		음색|소리의 특색.
+voice volume		성량|목소리의 크기.
+voiced sound	n|a speech sound accompanied by sound from the vocal cords||sonant	유성음|발음할 때 목청을 울려서 내는 소리.
+voiceless	a|produced without vibration of the vocal cords||unvoiced, surd, hard¦a|deprived of the rights of citizenship especially the right to vote|labor was voiceless|disenfranchised, disfranchised, voteless	
+void	a|lacking any legal or binding force|null and void|null¦n|the state of nonexistence||nothingness, nullity, nihility¦n|an empty area or space|the huge desert voids|vacancy, emptiness, vacuum¦v|declare invalid|void a plea|invalidate, annul, quash	
+voidable	a|capable of being rescinded or voided||rescindable	
+voile	n|a light semitransparent fabric||	
+volant	a|with wings extended in a flying position||	
+volar	a|relating to the palm of the hand or the sole of the foot||palmar	
+volatile	a|evaporating readily at normal temperatures and pressures|volatile oils|¦n|a volatile substance; a substance that changes readily from solid or liquid to a vapor|it was heated to evaporate the volatiles|¦a|liable to lead to sudden change or violence|a volatile situation with troops and rioters eager for a confrontation|explosive	
+volatility	n|the property of changing readily from a solid or liquid to a vapor||¦n|the trait of being unpredictably irresolute|the volatility of the market drove many investors away|unpredictability	휘발성|보통의 온도에서 액체가 기체로 변하여 흩어지는 성질.
+volcanic	a|relating to or produced by or consisting of volcanoes|volcanic steam|¦a|explosively unstable|a volcanic temper|	
+volcanic glass	n|a kind of natural glass produced when molten lava cools very rapidly||	
+volcanism	n|the phenomena associated with volcanic activity||	
+volcano	n|a fissure in the earth's crust (or in the surface of some other planet) through which molten lava and gases erupt||vent¦n|a mountain formed by volcanic material||	화산|땅속에 있는 가스나 용암이 땅을 뚫고 터져 나오는 것. 또는 그로 인해 생긴 산.
+volcanology	n|the branch of geology that studies volcanoes||vulcanology	
+vole	n|any of various small mouselike rodents of the family Cricetidae (especially of genus Microtus) having a stout short-tailed body and inconspicuous ears and inhabiting fields or meadows||field mouse	
+volgograd	n|a city in the European part of Russia on the Volga; site of German defeat in World War II in the winter of 1942-43||Stalingrad, Tsaritsyn	
+volition	n|the capability of conscious choice and decision and intention|the exercise of their volition we construe as revolt"- George Meredith|will¦n|the act of making a choice|followed my father of my own volition|willing	의지|어떤 일을 이루고자 하는 마음.¦의욕|무엇을 하고자 하는 적극적인 마음이나 의지.
+volley	n|rapid simultaneous discharge of firearms||fusillade, salvo, burst¦n|a tennis return made by hitting the ball before it bounces||¦v|be dispersed in a volley|gun shots volleyed at the attackers|¦v|hit before it touches the ground|volley the tennis ball|	
+volleyball	n|a game in which two teams hit an inflated ball over a high net using their hands||volleyball game¦n|an inflated ball used in playing volleyball||	배구|직사각형의 코트 가운데에 그물을 두고 공을 땅에 떨어뜨리지 않으면서 손으로 쳐서 상대편에게 넘겨 보내는 경기
+volt	n|a unit of potential equal to the potential difference between two points on a conductor carrying a current of 1 ampere when the power dissipated between the two points is 1 watt; equivalent to the potential difference across a resistance of 1 ohm when 1 ampere of current flows through it||V	볼트|전압의 단위.
+volta	n|Italian physicist after whom the volt is named; studied electric currents and invented the voltaic pile (1745-1827)||Count Alessandro Volta, Conte Alessandro Volta, Conte Alessandro Giuseppe Antonio Anastasio Volta¦n|a river in Ghana that flows south to the Bight of Benin||	
+voltage	n|the rate at which energy is drawn from a source that produces a flow of electricity in a circuit; expressed in volts||electromotive force, emf¦n|the difference in electrical charge between two points in a circuit expressed in volts||electric potential, potential, potential difference	전압|전기장이나 도체 내에 있는 두 점 사이의 전기 에너지의 차.
+voltaic	a|pertaining to or producing electric current by chemical action|a voltaic (or galvanic) couple|galvanic¦n|a group of Niger-Congo languages spoken primarily in southeastern Mali and northern Ghana||Gur	
+voltaic battery	n|battery consisting of a number of voltaic cells arranged in series or parallel||galvanic battery	
+voltaic cell	n|an electric cell that generates an electromotive force by an irreversible conversion of chemical to electrical energy; cannot be recharged||galvanic cell, primary cell	
+voltmeter	n|meter that measures the potential difference between two points||	
+voluble	a|marked by a ready flow of speech||	
+volume	n|the amount of 3-dimensional space occupied by an object|the gas expanded to twice its original volume|¦n|the property of something that is great in magnitude|the volume of exports|bulk, mass	권|책이나 공책을 세는 단위.¦책|옛 서적이나 여러 장의 종이를 하나로 묶은 것을 세는 단위.¦용적|물건을 담을 수 있는 부피. 또는 어떤 공간을 차지하는 분량.¦음량|소리의 크기의 정도.
+volume number		통권|잡지나 책 등의 전체 권수.
+volumetric	a|of or relating to measurement by volume|volumetric analysis|volumetrical	
+voluminous	a|large in volume or bulk|a voluminous skirt|¦a|marked by repeated turns and bends||tortuous, twisting, twisty	
+voluntarily	r|out of your own free will|he voluntarily submitted to the fingerprinting|	
+voluntarism		자발성|남의 가르침이나 영향에 의하지 않고, 자기 스스로의 생각과 판단에 의해 행동하는 성질.
+voluntary	a|of your own free will or design; done by choice; not forced or compelled|man is a voluntary agent|¦n|(military) a person who freely enlists for service||volunteer, military volunteer¦n|composition (often improvised) for a solo instrument (especially solo organ) and not a regular part of a religious service or musical performance||¦a|controlled by individual volition|voluntary motions|	자발적|남이 시키거나 부탁하지 않았는데도 자기 스스로 하는.
+voluntary resignation		명예퇴직|정년이 되기 전에 스스로 직장을 그만둠. 또는 그런 일.¦명퇴|정년이 되기 전에 스스로 직장을 그만둠. 또는 그런 일.¦용퇴|후배에게 기회를 주기 위하여 스스로 관직 등에서 물러남.
+volunteer	v|tell voluntarily|He volunteered the information|¦n|(military) a person who freely enlists for service||military volunteer, voluntary¦v|agree freely|She volunteered to drive the old lady home|offer¦n|a person who performs voluntary work||unpaid worker	자원하다|어떤 일을 자기 스스로 하고자 하여 나서다.¦자진하다|스스로 나서다.¦봉사하다|자기의 이익을 생각하지 않고 남을 위하여 애써 일하다.¦자청하다|스스로 어떤 일을 하겠다고 나서다.¦봉사자|자신의 이익을 생각하지 않고 남을 위하여 애써 일하는 사람.¦자원봉사자|자기 스스로 하고자 하여 대가 없이 어떤 일이나 사람을 돕는 사람.
+volunteer army		의용군|국가나 사회가 갑자기 위험에 빠졌을 때, 이를 구하기 위해 민간인으로 조직된 군대. 또는 그런 군대의 군인.
+volunteer work		자원봉사|자기 스스로 하고자 하여 대가 없이 어떤 일이나 사람을 도움. 또는 그런 활동.
+voluptuous	a|having strong sexual appeal|a voluptuous woman|juicy, luscious, red-hot¦a|(of a woman's body) having a large bosom and pleasing curves||bosomy, busty, buxom	풍만하다|몸에 살이 탐스럽게 많다.¦관능적|성적인 자극이나 욕망을 일으키는 것.
+vomit	v|eject the contents of the stomach through the mouth|After drinking too much, the students vomited|vomit up, purge, cast¦n|the matter ejected in vomiting||vomitus, puke, barf¦n|a medicine that induces nausea and vomiting||emetic, vomitive, nauseant	토하다|먹은 것을 도로 입 밖으로 쏟아 내다.¦게우다|삼킨 것을 입 밖으로 도로 내놓다.¦구토하다|먹은 음식을 토하다.
+vomiting	n|the reflex act of ejecting the contents of the stomach through the mouth||vomit, emesis, regurgitation	
+vomiting bile		똥물|심하게 토할 때 음식물이 다 나온 뒤 나중에 나오는 누르스름한 물.
+voodoo	n|a charm superstitiously believed to embody magical powers||juju, hoodoo, fetish¦n|(Haiti) followers of a religion that involves witchcraft and animistic deities||¦v|bewitch by or as if by a voodoo||	
+voracious	a|excessively greedy and grasping|paying taxes to voracious governments|rapacious, ravening¦a|devouring or craving food in great quantities|voracious sharks|edacious, esurient, rapacious	게걸스럽다|음식을 보고 마구 먹어 치우는 모습이 지저분하다.¦주접스럽다|음식 등에 지나치게 욕심을 부리는 태도가 있다.
+voracity	n|excessive desire to eat||edacity, esurience, ravenousness	걸신|배가 고파 남에게 음식을 거저 얻어먹는 귀신.¦탐식|음식을 탐냄. 또는 탐내어 많이 먹음.
+vortex	n|the shape of something rotating rapidly||whirl, swirl, convolution¦n|a powerful circular current of water (usually the result of conflicting tides)||whirlpool, maelstrom	도가니|(비유적으로) 여러 사람의 감정이 매우 흥분되고 긴장된 상태.
+vote	v|express one's preference for a candidate or for a measure or resolution; cast a vote|He voted for the motion|¦n|a choice that is made by counting the number of people in favor of each alternative|there were only 17 votes in favor of the motion|ballot, voting, balloting¦v|express one's choice or preference by vote|vote the Democratic ticket|¦n|the opinion of a group as determined by voting|they put the question to a vote|	투표|선거를 하거나 어떤 일을 결정할 때 정해진 용지에 의견을 표시하여 내는 일.¦표|선거를 할 때에, 유권자가 투표한 쪽지를 세는 단위.¦결의|회의에서 여러 사람의 의견을 모아 결정함.¦투표하다|선거를 하거나 어떤 일을 결정할 때 정해진 용지에 의견을 표시하여 내다.¦찍다|투표하기로 정한 대상에게 표를 던지다.¦던지다|선거 등에서 표를 내다.¦표결하다|투표를 해서 결정하다.
+vote down	v|thwart the passage of||kill, shoot down, defeat¦v|vote against||turn thumbs down	부결하다|회의에서 의논한 안건을 반대하여 받아들이지 않기로 결정하다.
+vote winner		득표자|선거에서 찬성표를 얻은 사람.
+vote-buying		매표|투표할 사람에게 돈을 주고 표를 얻음.
+voter	n|a citizen who has a legal right to vote||elector	유권자|선거할 권리를 가진 사람.¦투표자|투표하는 사람.
+voter turnout	n|the total number of voters who participated||vote	투표율|투표할 수 있는 사람 전체에 대한 실제 투표한 사람의 비율.
+voting	n|a choice that is made by counting the number of people in favor of each alternative||vote, ballot, balloting	득표|투표에서 찬성표를 얻음. 또는 얻은 찬성표.¦표결|투표를 해서 결정함.
+voting day		투표일|투표하는 날.
+votive	a|dedicated in fulfillment of a vow|votive prayers|	
+voucher	n|someone who vouches for another or for the correctness of a statement||verifier¦n|a document that serves as evidence of some expenditure||	쿠폰|한 장씩 떼어 돈처럼 사용하는 표.
+vouchsafe	v|grant in a condescending manner||	
+vow	v|make a vow; promise|He vowed never to drink alcohol again|¦n|a solemn pledge (to oneself or to another or to a deity) to do something or to behave in a certain manner|they took vows of poverty|¦v|dedicate to a deity by a vow||consecrate	맹세하다|굳게 다짐하거나 약속하다.¦서약하다|맹세하고 약속하다.¦서약|맹세하고 약속함.¦맹세|굳게 다짐하거나 약속함.¦맹서|굳게 다짐하거나 약속함.
+vowel	n|a speech sound made with the vocal tract open||vowel sound¦n|a letter of the alphabet standing for a spoken vowel||	모음|사람이 목청을 울려 내는 소리로, 공기의 흐름이 방해를 받지 않고 나는 소리.¦홀소리|사람이 목청을 울려 내는 소리로, 공기의 흐름이 방해를 받지 않고 나는 소리.
+voyage	n|an act of traveling by water||ocean trip¦n|a journey to some distant place||¦v|travel on water propelled by wind or by other means||sail, navigate	항해|배를 타고 바다 위를 다님.¦대장정|아주 먼 길을 가는 과정.¦항해하다|배를 타고 바다 위를 다니다.
+voyager	n|a traveler to a distant land (especially one who travels by sea)||	
+voyeur	n|a viewer who enjoys seeing the sex acts or sex organs of others||Peeping Tom, peeper	
+voyeuristic	a|of or relating to voyeurs or voyeurism|his voyeuristic pleasures|voyeuristical	
+vroom	n|the roaring sound made by a motor that is running at high speed||¦v|make a loud, roaring sound, as of a car engine, while moving||	
+vroom-vroom		붕붕하다|막혀 있던 공기나 가스가 빠져나가는 소리가 잇따라 나다. 또는 그런 소리를 잇따라 내다.
+vulcanized	a|(used of rubber) treated by a chemical or physical process to improve its properties (hardness and strength and odor and elasticity)||cured, vulcanised	
+vulgar	a|lacking refinement or cultivation or taste|appealing to the vulgar taste for violence|coarse, common, rough-cut¦a|of or associated with the great masses of people|a vulgar and objectionable person|common, plebeian, unwashed	속되다|고상하지 못하고 천하다.¦천하다|하는 짓 또는 생긴 모양새나 됨됨이가 고상한 맛이 없이 상스럽다.¦저속하다|고상하지 못하고 천하다.¦저급하다|품질이나 수준 등이 낮다.
+vulgar person		속인|품위가 없는 사람.
+vulgar words		속어|천하고 교양이 없는 말.¦상말|천하고 교양이 없는 말.¦상소리|듣기에 천하고 교양이 없는 소리나 말.
+vulgarism	n|an offensive or indecent word or phrase||obscenity, smut, filth	비속어|고상하지 않고 품위가 없는 천한 말.¦속어|일반 사람들이 널리 쓰는, 품위 없는 말.
+vulgarity	n|the quality of lacking taste and refinement||coarseness, commonness, grossness	저속|고상하지 못하고 천함.¦야심|야비한 마음.¦범속|평범하고 속됨.
+vulgate	n|the Latin edition of the Bible translated from Hebrew and Greek mainly by St. Jerome at the end of the 4th century; as revised in 1592 it was adopted as the official text for the Roman Catholic Church||	
+vulnerability	n|the state of being vulnerable or exposed|his vulnerability to litigation|exposure¦n|susceptibility to injury or attack||	취약성|일을 진행하는 상황이나 환경이 탄탄하지 못하고 약한 성질이나 특성.
+vulnerable	a|susceptible to attack|a vulnerable bridge|¦a|susceptible to criticism or persuasion or temptation|vulnerable to bribery|	취약하다|일을 진행하는 상황이나 환경이 탄탄하지 못하고 약하다.
+vulnerable point		취약점|일을 진행하는 상황이나 환경이 탄탄하지 못하고 약한 점.
+vulture	n|any of various large diurnal birds of prey having naked heads and weak claws and feeding chiefly on carrion||¦n|someone who attacks in search of booty||marauder, predator, piranha	
+vulva	n|external parts of the female genitalia||	

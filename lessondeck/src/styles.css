@@ -16311,3 +16311,977 @@ body:has(.tm-panel) .toast {
 .tag-dialog .tag-gather {
   margin-right: auto;
 }
+
+/* ── 영어사전 (v1.12, SPEC 6장): 검색창 안에 바로 그린다 ── */
+.dict-pane {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 14px 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  user-select: text;
+}
+
+.dp-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 34px 10px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.dp-note p {
+  margin: 0;
+}
+
+.dp-note b {
+  color: var(--text);
+}
+
+.dp-note .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dict-card {
+  padding: 12px 0 14px;
+}
+
+.dict-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.dict-card h3 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dc-ipa {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+
+.dc-speak {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.dc-speak.small {
+  width: 36px;
+  height: 36px;
+  background: none;
+  color: var(--icon);
+}
+
+.dc-speak:active {
+  background: var(--hover);
+}
+
+.dc-from {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dc-from button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dc-meanings {
+  margin: 10px 0 12px;
+}
+
+.dc-meanings p {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 16.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.dc-meanings i {
+  flex: none;
+  align-self: flex-start;
+  min-width: 34px;
+  margin-top: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dc-meanings p.more {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.dc-keep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dc-keep.on {
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-text);
+}
+
+.dc-keep:disabled {
+  cursor: default;
+}
+
+.dict-card h4,
+.dp-list h4 {
+  margin: 18px 0 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dc-senses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-senses li {
+  padding: 7px 0;
+  border-top: 1px solid var(--panel-border);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.dc-senses li > i {
+  margin-right: 7px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.dc-senses q {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+  quotes: none;
+}
+
+.dc-similar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.dc-similar em {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.dc-similar button {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dc-korean {
+  margin: 0;
+}
+
+.dc-korean div {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--panel-border);
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.dc-korean dt {
+  flex: none;
+  width: 74px;
+  font-weight: 600;
+}
+
+.dc-korean dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.dc-wait {
+  margin: 10px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dp-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dp-list li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--panel-border);
+}
+
+.dp-list li > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dp-list li b {
+  flex: none;
+  max-width: 55%;
+  font-size: 15.5px;
+}
+
+.dp-list li span {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-sources {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.dc-sources p {
+  margin: 0;
+}
+
+.dc-sources p button {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dc-sources pre {
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  overflow: auto;
+  font-size: 10.5px;
+  white-space: pre-wrap;
+}
+
+.dc-book {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── 영어 단어장 (v1.12, SPEC 6장) ── */
+.wordbook {
+  width: min(860px, 100%);
+}
+
+.wb-gap {
+  margin-right: auto;
+}
+
+.wb-add {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(130px, 1fr) minmax(160px, 1.7fr) auto;
+  gap: 8px;
+}
+
+.wb-add input,
+.wb-edit input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.wb-add input:focus,
+.wb-edit input:focus,
+.wb-many textarea:focus {
+  border-color: var(--accent);
+}
+
+.wb-add input:first-child {
+  font-weight: 700;
+}
+
+.wb-add .btn,
+.wb-go,
+.wb-many-out .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.wb-picks {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wb-picks button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.wb-picks b {
+  color: var(--text);
+}
+
+.wb-more {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 4px 0 8px;
+}
+
+.wb-more button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.wb-more button:disabled {
+  opacity: 0.5;
+}
+
+.wb-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.wb-tabs {
+  margin-right: 0;
+}
+
+.wb-tabs button {
+  height: 36px;
+}
+
+.wb-tabs b {
+  margin-left: 3px;
+  color: var(--accent-text);
+}
+
+.wb-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--icon);
+}
+
+.wb-pick select {
+  height: 40px;
+  padding: 0 30px 0 13px;
+  border: 1px solid var(--panel-border);
+  border-radius: 13px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  appearance: none;
+}
+
+.wb-pick svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
+.wb-go {
+  margin-left: auto;
+}
+
+.wb-body .cl-empty {
+  height: auto;
+  min-height: 200px;
+}
+
+.wb-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-list > li {
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.wb-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 54px;
+}
+
+.wb-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 8px 6px 8px 2px;
+  padding: 0;
+  border: 2px solid var(--icon-muted);
+  border-radius: 50%;
+  background: none;
+  color: transparent;
+}
+
+.wb-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.wb-word,
+.wb-mean {
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.wb-word {
+  display: flex;
+  flex: 0 1 38%;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.wb-word b {
+  font-size: 17.5px;
+  overflow-wrap: anywhere;
+}
+
+.wb-word small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.wb-mean {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.wb-mean i {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.wb-hidden {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  border: 1.5px dashed var(--panel-border);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+}
+
+.wb-hidden.word {
+  flex: 0 1 38%;
+}
+
+.wb-open {
+  padding: 0 2px 12px 42px;
+}
+
+.wb-open .dict-card {
+  padding: 0;
+}
+
+.wb-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wb-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.wb-edit {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr auto auto;
+  gap: 8px;
+}
+
+.wb-next {
+  display: block;
+  margin: 14px auto 0;
+}
+
+.wb-many {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  min-height: 0;
+}
+
+.wb-many-in,
+.wb-many-out {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wb-many p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.wb-many-in p,
+.wb-many-out p {
+  min-height: 40px;
+}
+
+.wb-many p b {
+  color: var(--text);
+}
+
+.wb-many textarea {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 120px;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 15.5px;
+  line-height: 1.6;
+  resize: none;
+}
+
+.wb-many-out ul {
+  flex: 1;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.wb-many-out li {
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.wb-many-out li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+
+.wb-many-out li i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.wb-many-out li [aria-checked="false"] i {
+  border-color: var(--icon-muted);
+  background: none;
+  color: transparent;
+}
+
+.wb-many-out li [aria-checked="false"] :is(b, span) {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.wb-many-out li span {
+  flex: 1;
+  color: var(--text-muted);
+  word-break: keep-all;
+}
+
+.wb-many-out li.bare span {
+  font-size: 12.5px;
+}
+
+.wb-many-out li em {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.wb-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.wb-track {
+  flex: none;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.wb-track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.25s;
+}
+
+.wb-cardbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.wb-cardbar > span {
+  margin-right: auto;
+}
+
+.wb-cardbar b {
+  color: var(--text);
+  font-size: 17px;
+}
+
+.wb-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--panel-border);
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.wb-say.on {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-text);
+}
+
+.wb-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 160px;
+  padding: 24px;
+  border: 1px solid var(--panel-border);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  animation: wb-in 0.22s ease-out;
+}
+
+@keyframes wb-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+.wb-card b {
+  font-size: clamp(34px, 7vw, 60px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.wb-card span {
+  font-size: clamp(24px, 4.4vw, 36px);
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.wb-card small {
+  color: var(--text-muted);
+  font-size: 19px;
+}
+
+.wb-card em {
+  color: var(--accent-text);
+  font-size: clamp(19px, 3vw, 26px);
+  font-style: normal;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.wb-card i {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: normal;
+}
+
+.wb-answers {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.wb-answers button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 58px;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.wb-answers .yes {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.wb-end {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.wb-end strong {
+  font-size: 24px;
+}
+
+.wb-end p {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+}
+
+.wb-end div {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .wb-add {
+    grid-template-columns: 1fr auto;
+  }
+
+  .wb-add input:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .wb-many {
+    grid-template-rows: 1fr 1.2fr;
+    grid-template-columns: 1fr;
+  }
+
+  .wb-edit {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .wb-edit input {
+    grid-column: 1 / -1;
+  }
+
+  .wb-go {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-card {
+    animation: none;
+  }
+}

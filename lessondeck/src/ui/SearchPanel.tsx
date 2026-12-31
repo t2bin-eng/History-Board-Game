@@ -5,20 +5,29 @@ import { frameErrorMessage, openExternal } from "../lib/webFrames";
 import { embedsResults, ENGINES, loadPrefs, MIN_H, MIN_W, openPopup, savePrefs, searchUrl, SearchView, setSearch, takeAsk, useSearch, type EngineId, type ViewState } from "../lib/webSearch";
 import { showToast } from "../lib/platform";
 import { useFloatingDrag } from "../view/useFloatingDrag";
+import type { Word } from "../doc/words";
+import { DictPane } from "./DictPane";
 
 // 팝업 검색창 (v1.0, SPEC 6장): 페이지 위에 떠 있는 창에서 궁금한 말을 바로 찾는다.
-// 안드로이드 앱은 결과 자리에 따로 된 웹뷰를 겹쳐 놓고, 브라우저(웹 버전)는 작은 새 창에 연다
+// 안드로이드 앱은 결과 자리에 따로 된 웹뷰를 겹쳐 놓고, 브라우저(웹 버전)는 작은 새 창에 연다.
+// "영어사전"(v1.12)은 앱에 든 자료라 웹뷰 없이 창 안에 바로 그린다
 
-export function SearchPanel() {
+interface Props {
+  /** 지금 보는 자리 (단어장에 담을 때 함께 적는다) */
+  from?: Word["from"];
+  onBook?: () => void;
+}
+
+export function SearchPanel(props: Props) {
   const { open } = useSearch();
-  return open ? <Panel /> : null;
+  return open ? <Panel {...props} /> : null;
 }
 
 /** 결과 자리를 다른 것(메뉴·대화창)이 덮었는지 보는 틈 (ms). 네이티브 웹뷰는 늘 맨 위라 덮이면 숨겨야 한다 */
 const WATCH_MS = 140;
 
-function Panel() {
-  const { query, ask } = useSearch();
+function Panel({ from, onBook }: Props) {
+  const { query, ask, engine: asked } = useSearch();
   const [prefs, setPrefsState] = useState(loadPrefs);
   const [text, setText] = useState(query);
   const [wide, setWide] = useState(false);
@@ -37,7 +46,22 @@ function Panel() {
     if (save) savePrefs(next);
   };
 
+  const inApp = prefs.engine === "en";
+  /** 사전에서 다른 낱말로 건너온 길 (뒤로) */
+  const [trail, setTrail] = useState<string[]>([]);
+  const toWord = (w: string) => {
+    setTrail((t) => [...t.slice(-30), text]);
+    setText(w);
+  };
   const go = (q: string, engine: EngineId) => {
+    if (engine === "en") {
+      // 결과 자리를 사전이 쓴다: 겹쳐 둔 웹뷰는 없앤다
+      setSearch({ query: q.trim() });
+      if (url && embedsResults) void SearchView.close().catch(() => undefined);
+      setUrl(null);
+      setView(null);
+      return;
+    }
     const target = searchUrl(engine, q);
     if (!target) return;
     setSearch({ query: q.trim() });
@@ -61,7 +85,10 @@ function Panel() {
   useEffect(() => {
     if (takeAsk()) {
       setText(query);
-      goRef.current(query, loadPrefs().engine);
+      const engine = asked ?? loadPrefs().engine;
+      if (asked) setPrefs({ engine }, false);
+      setTrail([]);
+      goRef.current(query, engine);
     } else if (first.current) {
       // 찾을 말 없이 열었으면 칸에 커서를 (말을 받아 열었으면 자판이 결과를 가리지 않게 둔다)
       inputRef.current?.focus();
@@ -72,6 +99,17 @@ function Panel() {
   }, [ask]);
 
   const close = () => setSearch({ open: false });
+  // 고른 곳이 줄 밖에 있으면 보이게 (영어사전은 맨 끝)
+  const enginesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = enginesRef.current;
+    const chip = row?.querySelector<HTMLElement>("[aria-checked=true]");
+    if (!row || !chip) return;
+    const a = row.getBoundingClientRect();
+    const b = chip.getBoundingClientRect();
+    if (b.left < a.left) row.scrollLeft += b.left - a.left - 8;
+    else if (b.right > a.right) row.scrollLeft += b.right - a.right + 8;
+  }, [prefs.engine]);
   const shown = !!url && embedsResults;
 
   // 웹뷰 상태(제목·뒤로·불러오는 중) 받기, 닫으면 없애기
@@ -122,10 +160,15 @@ function Panel() {
     () =>
       onBackPress(() => {
         if (back) void SearchView.back().catch(() => undefined);
+        else if (inApp && trail.length) wordBack();
         else close();
       }),
-    [back],
+    [back, inApp, trail],
   );
+  const wordBack = () => {
+    setText(trail.at(-1)!);
+    setTrail((t) => t.slice(0, -1));
+  };
 
   /** 오른쪽 아래 모서리로 크기 */
   const grip = useRef<{ id: number; x: number; y: number; w: number; h: number; left: number; top: number } | null>(null);
@@ -155,12 +198,12 @@ function Panel() {
 
   // 크기를 바꾸는 동안은 왼쪽 위를 붙들어 둔다 (평소 자리는 남는 공간의 비율이라 크기가 바뀌면 밀린다)
   const at = sizing && grip.current ? { left: grip.current.left, top: grip.current.top, right: "auto", bottom: "auto" } : float.style;
-  const place = wide ? undefined : { ...at, width: prefs.w, height: embedsResults ? prefs.h : undefined };
+  const place = wide ? undefined : { ...at, width: prefs.w, height: embedsResults || inApp ? prefs.h : undefined };
 
   return (
     <section
       ref={float.ref}
-      className={`search-window${wide ? " wide" : ""}${embedsResults ? "" : " web"}${float.dragging ? " dragging" : ""}`}
+      className={`search-window${wide ? " wide" : ""}${embedsResults || inApp ? "" : " web"}${float.dragging ? " dragging" : ""}`}
       style={place}
       role="dialog"
       aria-label="검색"
@@ -174,7 +217,12 @@ function Panel() {
     >
       <header className="sw-head">
         <Search size={17} />
-        <strong>{view?.title || "검색"}</strong>
+        <strong>{inApp ? "영어사전" : view?.title || "검색"}</strong>
+        {inApp && trail.length > 0 && (
+          <button aria-label="앞 낱말로" title="앞 낱말로" onClick={wordBack}>
+            <ArrowLeft size={19} />
+          </button>
+        )}
         {shown && (
           <>
             <button aria-label="뒤로" title="뒤로" disabled={!back} onClick={() => void SearchView.back()}>
@@ -188,7 +236,7 @@ function Panel() {
             </button>
           </>
         )}
-        {embedsResults && (
+        {(embedsResults || inApp) && (
           <button aria-label={wide ? "원래 크기로" : "넓게"} title={wide ? "원래 크기로" : "넓게"} onClick={() => setWide((v) => !v)}>
             {wide ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
           </button>
@@ -205,12 +253,14 @@ function Panel() {
           go(text, prefs.engine);
         }}
       >
-        <input ref={inputRef} type="search" enterKeyHint="search" value={text} placeholder="궁금한 말 찾기" aria-label="찾을 말" onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="btn primary" disabled={!text.trim()}>
-          검색
-        </button>
+        <input ref={inputRef} type="search" enterKeyHint="search" value={text} placeholder={inApp ? "영어 낱말 · 우리말 뜻" : "궁금한 말 찾기"} aria-label="찾을 말" autoCapitalize="off" autoComplete="off" spellCheck={false} onChange={(e) => setText(e.target.value)} />
+        {!inApp && (
+          <button type="submit" className="btn primary" disabled={!text.trim()}>
+            검색
+          </button>
+        )}
       </form>
-      <div className="sw-engines" role="radiogroup" aria-label="찾을 곳">
+      <div ref={enginesRef} className="sw-engines" role="radiogroup" aria-label="찾을 곳">
         {ENGINES.map((e) => (
           <button
             key={e.id}
@@ -218,14 +268,25 @@ function Panel() {
             aria-checked={prefs.engine === e.id}
             onClick={() => {
               setPrefs({ engine: e.id });
-              if (text.trim()) go(text, e.id);
+              if (text.trim() || e.id === "en") go(text, e.id);
             }}
           >
             {e.label}
           </button>
         ))}
       </div>
-      {embedsResults ? (
+      {inApp ? (
+        <DictPane
+          text={text}
+          onWord={toWord}
+          from={from}
+          onBook={onBook}
+          onWeb={() => {
+            setPrefs({ engine: "google" });
+            go(text, "google");
+          }}
+        />
+      ) : embedsResults ? (
         <div className="sw-area">
           {view?.loading && <i className="sw-loading" aria-label="불러오는 중" />}
           <div ref={areaRef} className="sw-view">
@@ -235,7 +296,7 @@ function Panel() {
       ) : (
         <p className="sw-note">결과는 작은 새 창에 열립니다. 태블릿 앱에서는 이 창 안에 바로 보입니다.</p>
       )}
-      {embedsResults && !wide && <span className="sw-grip" aria-label="크기 바꾸기" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp} />}
+      {(embedsResults || inApp) && !wide && <span className="sw-grip" aria-label="크기 바꾸기" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp} />}
     </section>
   );
 }

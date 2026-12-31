@@ -124,6 +124,12 @@ describe("덮은 글자", () => {
       ),
     ).toBe("아자차 다음 줄");
   });
+  it("영어는 낱말째로: 절반 넘게 칠했으면 온 낱말, 아니면 뺀다", () => {
+    const run = [{ x0: 0, x1: 260, y0: 0, y1: 20, text: "granted extraterritorial" }];
+    // 한 글자 약 10.6: granted 0~75, extraterritorial 80~260
+    expect(textUnder([{ x0: 20, x1: 130, y0: 0, y1: 20 }], run)).toBe("granted");
+    expect(textUnder([{ x0: 100, x1: 240, y0: 0, y1: 20 }], run)).toBe("extraterritorial");
+  });
 });
 
 describe("저장값", () => {

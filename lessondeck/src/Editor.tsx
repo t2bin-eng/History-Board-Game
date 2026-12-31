@@ -72,6 +72,8 @@ import {
   Layers,
   Zap,
   Settings2,
+  Languages,
+  BookA,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -145,7 +147,9 @@ import {
 } from "./doc/types";
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
-import { hueOf, labelOf } from "./doc/book";
+import { hueOf, labelOf, wordUnder } from "./doc/book";
+import { englishWords, isEnglishTerm, isPlainWord } from "./lib/dict";
+import { pdfRuns } from "./lib/markText";
 import { bookFor } from "./store/bookStore";
 import { infoOf, knownClasses } from "./store/docInfo";
 import { docThumbPage, setDocThumbPage, useLibraryView } from "./store/library";
@@ -290,7 +294,7 @@ import { hinge, pxPerCm } from "./math/instruments";
 import { FORMULA_EM } from "./math/formula";
 import { setClassTools, useClassTools } from "./lib/classTools";
 import { openSearch, setSearch, useSearch } from "./lib/webSearch";
-import { ContextMenu, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
+import { ContextMenu, type MenuItem, type MenuGroups, type MenuRow } from "./ui/ContextMenu";
 import { LinkDialog } from "./ui/LinkDialog";
 import { ImportProgress, showImport } from "./ui/ImportProgress";
 import { ScanDialog } from "./ui/ScanDialog";
@@ -326,6 +330,7 @@ const VeilQuiz = lazy(() => import("./ui/VeilQuiz"));
 const TimeMachine = lazy(() => import("./ui/TimeMachine"));
 const CollectDialog = lazy(() => import("./ui/CollectDialog"));
 const BookDialog = lazy(() => import("./ui/BookDialog"));
+const WordBookDialog = lazy(() => import("./ui/WordBookDialog"));
 const MindMapDialog = lazy(() => import("./ui/MindMapDialog"));
 
 type Popover =
@@ -555,7 +560,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     | { kind: "box"; x: number; y: number; boxId: string }
     | { kind: "sticker"; x: number; y: number; stickerId: string }
     | { kind: "shape"; x: number; y: number; strokeId: string }
-    | { kind: "page"; x: number; y: number; at?: { x: number; y: number } }
+    | { kind: "page"; x: number; y: number; at?: { x: number; y: number }; /** 누른 자리의 PDF 영어 낱말 (v1.12) */ word?: string }
     | { kind: "pageItem"; x: number; y: number; pageId: string }
     | { kind: "more"; x: number; y: number }
     | null
@@ -2657,7 +2662,24 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const collectItem = { label: "모아 보기", note: "태그를 붙인 자료와 중요·질문·시험·오답·복습", icon: <Layers size={18} />, onSelect: () => setCollect({}) };
   const bookItem = { label: "단권화 노트", note: "여러 문서에서 형광펜으로 칠한 곳을 색별로 한데", icon: <BookMarked size={18} />, onSelect: () => setBookOpen(true) };
   const mapItem = { label: "개념 관계도", note: "선으로 이은 필기를 한 그림으로", icon: <Network size={18} />, onSelect: () => setMapOpen(true) };
-  const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem]] };
+  /** 영어 단어장 (v1.12). draft: 한꺼번에 담을 글 */
+  const [wordBook, setWordBook] = useState<{ draft?: string } | null>(null);
+  const openWordBook = useCallback(() => setWordBook({}), []);
+  const wordItem = { label: "영어 단어장", note: "외우고 싶은 낱말을 담아 외우기", icon: <Languages size={18} />, onSelect: openWordBook };
+  const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem, wordItem]] };
+  /** 글상자의 영어 낱말들: 하나면 바로 사전, 여럿이면 고르기 (v1.12) */
+  const dictItem = (text: string): MenuItem | false => {
+    const list = isEnglishTerm(text) ? [text.replace(/\s+/g, " ").trim()] : englishWords(text, 60).filter((w) => !isPlainWord(w));
+    if (!list.length) return false;
+    const look = (w: string): MenuItem => ({ label: list.length > 1 ? w : `영어사전: ${w}`, icon: <BookA size={18} />, onSelect: () => openSearch(w, "en") });
+    if (list.length === 1) return look(list[0]);
+    return {
+      label: "영어 낱말",
+      note: `사전에서 찾기 · 단어장에 담기`,
+      icon: <BookA size={18} />,
+      children: [list.slice(0, 7).map(look), [{ label: "한꺼번에 단어장에", icon: <Languages size={18} />, onSelect: () => setWordBook({ draft: text }) }]],
+    };
+  };
   // ── 자료 태그 (v1.11, SPEC 6장 "태그로 모아 보기") ──
   const [tagging, setTagging] = useState<{ id: string; what: string; known: string[] } | null>(null);
   const openTags = async (id: string, what: string) => {
@@ -3287,6 +3309,16 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       ...menuAt,
       at: inside ? { x: (p.clientX - r.left) / r.width, y: (p.clientY - r.top) / r.height } : undefined,
     });
+    if (inside) void wordAt((p.clientX - r.left) / r.width, (p.clientY - r.top) / r.height).then((word) => word && setMenu((m) => (m?.kind === "page" && m.x === menuAt.x && m.y === menuAt.y ? { ...m, word } : m)));
+  };
+  /** 쪽의 이 자리에 있는 PDF 영어 낱말 (v1.12 사전). 쪽의 글자는 그때 읽고 남기지 않는다 */
+  const wordAt = async (x: number, y: number): Promise<string> => {
+    const asset = !aiMode && currentPage?.kind === "pdf" ? doc.assets[currentPage.asset] : undefined;
+    if (currentPage?.kind !== "pdf" || asset?.kind !== "pdf") return "";
+    const f = cutFrameOf(currentPage);
+    const runs = await pdfRuns(asset.doc, currentPage.pageIndex).catch(() => []);
+    const word = wordUnder(runs, f.x + x * f.w, f.y + y * f.h);
+    return isPlainWord(word) ? "" : word;
   };
 
   /** 팝업 검색창 (v1.0): 상단 바·강의 바·글상자 메뉴·Ctrl+K. 문서를 나가면 닫는다 */
@@ -3397,6 +3429,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             },
             !aiMode && !!box.veil && quizItem,
             !aiMode && !box.veil && !!box.text.trim() && { label: "검색", icon: <Search size={18} />, onSelect: () => openSearch(box.text) },
+            !aiMode && !box.veil && dictItem(box.text),
             !box.veil && {
               label: "링크",
               icon: <Link2 size={18} />,
@@ -3583,6 +3616,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           (tool === "pen" || tool === "highlighter") && { label: "펜 메뉴", icon: <PenTool size={18} />, hint: "펜 두 번 톡", onSelect: () => openWheel(menu.x, menu.y) },
         ],
         groups: [
+          !!menu.word && [dictItem(menu.word)],
           [
             {
               label: "넣기",
@@ -4731,7 +4765,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           )}
           {!aiMode && <ClassTools />}
           {!aiMode && <ScratchPad render={renderPadInk} onInsert={reading || !currentPage ? undefined : insertPad} pageWidth={() => pageGeometry()?.rect.width ?? 0} />}
-          {!aiMode && <SearchPanel />}
+          {!aiMode && <SearchPanel from={currentPage && { doc: doc.id, page: currentPage.id }} onBook={openWordBook} />}
           {timeOpen && currentPage && !aiMode && (
             <Suspense fallback={null}>
               <TimeMachine
@@ -5598,6 +5632,26 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               goToPlace(to);
             }}
             onClose={() => setBookOpen(false)}
+          />
+        </Suspense>
+      )}
+      {wordBook && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <WordBookDialog
+            live={{ doc, inkOf: (id) => inkRef.current[id]?.present ?? NO_STROKES }}
+            pageId={currentPage?.id}
+            draft={wordBook.draft}
+            onGo={(to) => {
+              setWordBook(null);
+              goToPlace(to);
+            }}
+            onClose={() => setWordBook(null)}
           />
         </Suspense>
       )}

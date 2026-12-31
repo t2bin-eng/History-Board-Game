@@ -294,7 +294,37 @@ export interface TextRun extends MarkLine {
 
 const charWidth = (ch: string) => (ch === " " ? 0.3 : ch.charCodeAt(0) < 0x2000 ? 0.55 : 1);
 
-/** 칠한 줄들이 덮은 글자. 글자 가운데가 칠한 곳 안에 드는 것만 */
+/** 이 점에 있는 영어 낱말 (v1.12 사전). 점과 토막은 같은 단위면 된다. 없으면 "" */
+export function wordUnder(runs: readonly TextRun[], x: number, y: number): string {
+  for (const r of runs) {
+    if (y < r.y0 || y > r.y1 || x < r.x0 || x > r.x1) continue;
+    const chars = [...r.text];
+    const total = chars.reduce((n, c) => n + charWidth(c), 0) || 1;
+    const unit = (r.x1 - r.x0) / total;
+    // 글자마다 폭이 달라(i·m) 어림한 자리가 조금 어긋난다 — 빈칸·부호를 짚었으면 가장 가까운 낱말
+    let at = r.x0;
+    const mids = chars.map((c) => {
+      const w = charWidth(c) * unit;
+      at += w;
+      return at - w / 2;
+    });
+    const isLetter = (c: string | undefined) => !!c && /[A-Za-z'’-]/.test(c);
+    let best = -1;
+    mids.forEach((m, i) => {
+      if (/[A-Za-z]/.test(chars[i]) && (best < 0 || Math.abs(m - x) < Math.abs(mids[best] - x))) best = i;
+    });
+    if (best < 0 || Math.abs(mids[best] - x) > 1.6 * unit) continue;
+    let a = best;
+    let b = best;
+    while (isLetter(chars[a - 1])) a--;
+    while (isLetter(chars[b + 1])) b++;
+    const word = chars.slice(a, b + 1).join("").replace(/^['’-]+|['’-]+$/g, "");
+    if (word.length > 1) return word;
+  }
+  return "";
+}
+
+/** 칠한 줄들이 덮은 글자. 글자 가운데가 칠한 곳 안에 드는 것만 (영어는 낱말째로: 절반 넘게 칠했으면 온 낱말, 아니면 뺀다 — v1.12) */
 export function textUnder(lines: readonly MarkLine[], runs: readonly TextRun[]): string {
   const parts: string[] = [];
   for (const l of lines) {
@@ -306,13 +336,19 @@ export function textUnder(lines: readonly MarkLine[], runs: readonly TextRun[]):
       const total = chars.reduce((n, c) => n + charWidth(c), 0) || 1;
       const unit = (r.x1 - r.x0) / total;
       let x = r.x0;
-      let text = "";
-      for (const c of chars) {
+      const hit = chars.map((c) => {
         const w = charWidth(c) * unit;
         const cx = x + w / 2;
-        if (cx >= l.x0 && cx <= l.x1) text += c;
         x += w;
+        return cx >= l.x0 && cx <= l.x1;
+      });
+      for (let i = 0; i < chars.length; ) {
+        let j = i;
+        while (j < chars.length && /[A-Za-z'’-]/.test(chars[j])) j++;
+        if (j > i) hit.fill(hit.slice(i, j).filter(Boolean).length * 2 >= j - i, i, j);
+        i = Math.max(j, i + 1);
       }
+      const text = chars.filter((_, i) => hit[i]).join("");
       if (text.trim()) here.push({ x: Math.max(r.x0, l.x0), text });
     }
     const line = here
