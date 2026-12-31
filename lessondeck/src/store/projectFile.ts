@@ -123,7 +123,16 @@ export async function importProject(file: Blob): Promise<string> {
   const id = newId("doc");
   await writeDoc({
     id,
-    manifest: { version: 1, title: m.title ?? "가져온 문서", assets: m.assets, pages: m.pages, hidden: m.hidden ?? [] },
+    manifest: {
+      version: 1,
+      title: m.title ?? "가져온 문서",
+      assets: m.assets,
+      pages: m.pages,
+      hidden: m.hidden ?? [],
+      // 녹음 목록(v0.63)이 빠져 소리 파일만 남던 것도 함께 (v1.6)
+      ...(m.recordings?.length ? { recordings: m.recordings } : {}),
+      ...(m.classLayers ? { classLayers: m.classLayers } : {}),
+    },
     assets,
     ink,
     createdAt: m.createdAt,

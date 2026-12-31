@@ -2,6 +2,7 @@ import { AudioLines, CopyPlus, Ellipsis, FastForward, History, Pause, Play, Skip
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Frame } from "../doc/pageCut";
 import { buildHistory, drawTime, erasedAt, makeAxis, partOf, posAt, realAt, stepAt, strokesAt, whenLabel, withMarks, type InkEvent, type InkVersion } from "../ink/inkLog";
+import { isHiddenIn, visibleStrokes, type LayerMask } from "../doc/layers";
 import type { Stroke } from "../ink/types";
 import { onBackPress } from "../lib/nativeShell";
 import { offsetOf, recordingAt } from "../lib/recordings";
@@ -17,6 +18,8 @@ interface Props {
   pageId: string;
   /** 지금 필기 */
   present: Stroke[];
+  /** 감춘 레이어 (v1.6): 보여 줄 때만 뺀다 — 기록·되돌리기는 온 필기로 */
+  hidden: LayerMask;
   frame: Frame;
   /** 페이지의 가로÷세로 */
   aspect: number;
@@ -45,7 +48,7 @@ function loadSettings(): { speed: number; skip: boolean; sound: boolean } {
 }
 
 export default function TimeMachine(props: Props) {
-  const { docId, pageId, present, frame, aspect, remap, recordings, notify, onClose } = props;
+  const { docId, pageId, present, hidden, frame, aspect, remap, recordings, notify, onClose } = props;
   const [log, setLog] = useState<InkEvent[] | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [playing, setPlaying] = useState(false);
@@ -140,14 +143,15 @@ export default function TimeMachine(props: Props) {
         if (dur > 0) live = partOf(next.s, 1 - (axis.pos[k + 1] - at) / dur);
       }
       drawing.current = !!live;
-      setReplayFrame({ pageId, strokes: strokesAt(history, k), live, ghosts: ghostOn ? erasedAt(history, k) : [] });
+      const seen = !live || !isHiddenIn(hidden, live);
+      setReplayFrame({ pageId, strokes: visibleStrokes(strokesAt(history, k), hidden), live: seen ? live : null, ghosts: ghostOn ? visibleStrokes(erasedAt(history, k), hidden) : [] });
       if (range.current) range.current.value = String(at);
       const now = performance.now();
       if (!force && now - lastView.current < 90) return;
       lastView.current = now;
       setView({ k, real: realAt(axis, at), end: at >= axis.length - 1e-6 });
     },
-    [history, axis, single, aspect, pageId, ghostOn],
+    [history, axis, single, aspect, pageId, ghostOn, hidden],
   );
 
   // 막대의 눈금이 바뀌면(공백 건너뛰기 등) 보고 있던 시각 그대로

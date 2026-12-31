@@ -120,6 +120,8 @@ export interface TextBox {
   backOf?: string;
   /** 잠금 (v0.57): 옮기기·크기·고치기·지우기를 하지 않는다 (링크·화살표·강의 모드 동작은 그대로) */
   locked?: true;
+  /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서. 베일에는 붙이지 않는다 */
+  layer?: number;
 }
 
 /** 글자 일부 색 구간 (v0.48): text의 start번째부터 end번째 앞까지 (UTF-16 위치) */
@@ -212,6 +214,8 @@ export interface Sticker {
   pack?: PackRef;
   /** 스티커의 기능 (v1.4) */
   fn?: StickerFn;
+  /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서 */
+  layer?: number;
 }
 
 export type FnKind = "star" | "question" | "exam" | "done" | "review" | "wrong" | "idea" | "clock" | "link" | "voice" | "hide" | "pin";
@@ -296,6 +300,8 @@ export interface DocState {
   hidden: string[];
   /** 필기와 함께 녹음 (v0.63) */
   recordings?: Recording[];
+  /** 교실 화면에 보일 레이어 (v1.6). 없으면 기본 판서만 */
+  classLayers?: number[];
 }
 
 export const A4_PORTRAIT = 210 / 297;

@@ -23,6 +23,8 @@ export interface Manifest {
   hidden: string[];
   /** 필기와 함께 녹음 (v0.63, SPEC 5장 "녹음") */
   recordings?: Recording[];
+  /** 교실 화면에 보일 레이어 (v1.6, SPEC 5장 "필기 레이어"). 없으면 기본 판서만 */
+  classLayers?: number[];
 }
 
 export interface DocRecord {

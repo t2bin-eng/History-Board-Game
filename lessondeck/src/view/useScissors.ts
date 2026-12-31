@@ -44,6 +44,10 @@ interface Deps {
   putClip: (clip: AppClip) => void;
   /** 붙인 스티커를 고른다 (지금 페이지일 때) */
   onPasted: (stickerId: string) => void;
+  /** 지금 화면에 보이는 것 (감춘 레이어를 뺀 페이지·필기, v1.6): 자른 그림에 가려 둔 답이 찍히지 않게 */
+  seen: (page: Page) => { page: Page; strokes: Stroke[] };
+  /** 새 스티커를 지금 레이어에 */
+  onLayer: (s: Sticker) => Sticker;
   /** 페이지가 바뀌기 전에 고른 것들을 놓는다 */
   onBeforeCut: () => void;
 }
@@ -93,7 +97,7 @@ export function useScissors(deps: Deps) {
   /** 가위로 둘렀다 (poly는 페이지 px) */
   const start = (poly: Pt[], g: { rect: DOMRect; size: PageSize }) => {
     drop();
-    const { docRef, inkRef, currentIdRef } = d.current;
+    const { docRef, currentIdRef } = d.current;
     const page = docRef.current.pages.find((p) => p.id === currentIdRef.current);
     if (!page) return;
     if (!canCut(page)) {
@@ -122,7 +126,8 @@ export function useScissors(deps: Deps) {
       url: null,
     };
     const made = { id, made: null as PieceAsset | null, used: false } as NonNullable<typeof image.current>;
-    made.ready = pieceImage(page, docRef.current, inkRef.current[page.id]?.present ?? NONE, ring)
+    const seen = d.current.seen(page);
+    made.ready = pieceImage(seen.page, docRef.current, seen.strokes, ring)
       .then((im): PieceAsset | null => {
         if (!im) return null;
         const asset = { kind: "image" as const, id, name: "자른 그림", mime: im.blob.type || "image/png", width: im.width, height: im.height, url: URL.createObjectURL(im.blob) };
@@ -188,6 +193,7 @@ export function useScissors(deps: Deps) {
     const y = clamp((at.top + at.height / 2 - r.top) / r.height, 0, 1) - at.height / r.height / 2;
     let sticker: Sticker = { id: newId("s"), asset: asset.id, x, y, w };
     if (popup) sticker = togglePopup(sticker, true, asset.width, asset.height, pageAspect(page, docRef.current.assets));
+    sticker = d.current.onLayer(sticker);
     setDoc((doc) => ({ ...doc, assets: { ...doc.assets, [asset.id]: asset }, pages: addStickers(doc.pages, pageId, [sticker]) }));
     if (select && pageId === currentIdRef.current) onPasted(sticker.id);
     showToast(popup ? "팝업 그림으로 붙였습니다. 작은 아이콘을 누르면 크게 보입니다" : "자른 그림을 붙였습니다. 끌어서 옮기고, 모서리로 크기");

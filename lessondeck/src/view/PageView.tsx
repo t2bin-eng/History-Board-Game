@@ -21,6 +21,7 @@ import { useWebScroll, type WebScroll } from "./webScroll";
 import { NATIVE_PAGE, onFramePinch, setNativePinchZone } from "./frameInput";
 import { fingerOperatesWeb, isNativeApp } from "../lib/platform";
 import type { EraserMode, EraserTarget } from "../ink/eraser";
+import type { LayerId } from "../doc/layers";
 import type { PenButtonAction } from "../ink/penButton";
 import { CutCover, cutClass } from "./CutCover";
 import { WebStage } from "./WebStage";
@@ -38,6 +39,9 @@ interface Props {
   /** 지우개가 지울 것 (v0.32) */
   eraserTarget?: EraserTarget;
   eraserMode?: EraserMode;
+  /** 지금 레이어·그 레이어만 지우기 (v1.6, InkCanvas) */
+  layer?: LayerId;
+  eraserLayer?: LayerId;
   /** 펜 바 펜 설정 (v0.33): 형광펜 곧게 긋기 · 펜 고른 굵기 */
   straightLine?: boolean;
   fixedWidth?: boolean;
@@ -299,6 +303,8 @@ export function PageView(props: Props) {
             eraserSize={props.eraserSize}
             eraserTarget={props.eraserTarget}
             eraserMode={props.eraserMode}
+            layer={props.layer}
+            eraserLayer={props.eraserLayer}
             straightLine={props.straightLine}
             fixedWidth={props.fixedWidth}
             nib={props.nib}

@@ -67,6 +67,9 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
       const strokes = src.ink[p.id];
       if (strokes?.length) ink[page.id] = strokes;
     }
+    // 교실 화면에 보일 레이어 (v1.6): 모든 문서가 보이기로 한 것만 (가려 둔 답이 합치면서 드러나지 않게)
+    const shown = src.manifest.classLayers ?? [1];
+    manifest.classLayers = manifest.classLayers ? manifest.classLayers.filter((n) => shown.includes(n)) : [...shown];
     // 녹음 (v0.63): 원본 id만 바꿔 그대로 (획의 시각 t는 그대로라 합친 문서에서도 맞는다)
     for (const r of src.manifest.recordings ?? []) {
       const asset = assetIds.get(r.asset);
@@ -74,6 +77,7 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
       (manifest.recordings ??= []).push({ ...r, asset });
     }
   }
+  if (manifest.classLayers?.length === 1 && manifest.classLayers[0] === 1) delete manifest.classLayers;
   return { manifest, ink, assets, pages };
 }
 

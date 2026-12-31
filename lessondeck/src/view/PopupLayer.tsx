@@ -34,6 +34,10 @@ interface Props {
   frameUrls?: string[];
   /** 이 팝업을 열어 달라는 부탁 (새 객체일 때마다 한 번, v0.82) */
   openReq?: { id: string } | null;
+  /** 크게 연 것이 바뀌면 (v1.6 교실 화면에 같이 띄우려고) */
+  onOpen?: (id: string | null) => void;
+  /** 교실 화면 (v1.6): 교사가 연 것을 그대로 연다. 재생기는 띄우지 않고 장면 그림만 */
+  follow?: { id: string | null };
 }
 
 const NO_URLS: string[] = [];
@@ -75,7 +79,7 @@ const CLOSE_MS = 240;
 /** 열린 직후 이 시간 안의 바깥 누름은 닫기로 치지 않는다 (손가락 톡 뒤에 따라오는 클릭이 새로 깔린 배경에 떨어짐, v0.28.1) */
 const CLOSE_GUARD_MS = 450;
 
-export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom, ink, frameUrls = NO_URLS, openReq = null }: Props) {
+export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, connectFrom, ink, frameUrls = NO_URLS, openReq = null, onOpen, follow }: Props) {
   const list = stickersOf(page).filter(opensBig);
   const [open, setOpen] = useState<string | null>(null);
   const press = useRef<{ id: string; pointer: number; x: number; y: number; long: boolean; sx: number; sy: number; moved: boolean } | null>(null);
@@ -91,6 +95,13 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
     if (openReq && openReq !== handled.current) setOpen(openReq.id);
     handled.current = openReq;
   }, [openReq]);
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  useEffect(() => onOpenRef.current?.(open), [open]);
+  const followId = follow?.id;
+  useEffect(() => {
+    if (followId !== undefined) setOpen(followId);
+  }, [followId, page.id]);
   // 길게 누르면 메뉴가 열리므로 그 누름으로는 열지 않는다
   useEffect(() => {
     const onLong = () => {
@@ -205,6 +216,7 @@ export function PopupLayer({ page, assets, size, live, interactive, onMoveIcon, 
             ink={ink}
             assets={assets}
             frameUrls={frameUrls}
+            still={!!follow}
           />,
           layerRef.current.closest<HTMLElement>(".page-area") ?? document.body,
         )}
@@ -240,6 +252,7 @@ function PopupView({
   ink,
   assets,
   frameUrls,
+  still = false,
 }: {
   sticker: Sticker;
   asset: MediaAsset;
@@ -248,6 +261,7 @@ function PopupView({
   ink?: PopupInk;
   assets: Record<string, Asset>;
   frameUrls: string[];
+  still?: boolean;
 }) {
   // 동영상은 자르기·뒤집기 없이 장면 전체로 (v0.82)
   const sticker = useMemo(() => bigSticker(own), [own]);
@@ -258,7 +272,7 @@ function PopupView({
   const [drawing, setDrawing] = useState(false);
   const toPlayer = !!video && !drawing;
   useEffect(() => {
-    if (!video) return;
+    if (!video || still) return;
     const t = setTimeout(() => setPlaying(true), OPEN_MS);
     return () => clearTimeout(t);
   }, [video]);

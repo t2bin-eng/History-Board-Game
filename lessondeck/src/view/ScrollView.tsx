@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { stepVisible, visiblePosition } from "../doc/pages";
 import { isInteractivePage, pageAspect, type DocState, type Page } from "../doc/types";
 import type { EraserMode, EraserTarget } from "../ink/eraser";
+import type { LayerId } from "../doc/layers";
 import type { PageSize } from "../ink/geometry";
 import { InkCanvas } from "../ink/InkCanvas";
 import type { PenButtonAction } from "../ink/penButton";
@@ -52,6 +53,9 @@ interface Props {
   eraserSize: number;
   eraserTarget?: EraserTarget;
   eraserMode?: EraserMode;
+  /** 지금 레이어·그 레이어만 지우기 (v1.6, InkCanvas) */
+  layer?: LayerId;
+  eraserLayer?: LayerId;
   straightLine?: boolean;
   fixedWidth?: boolean;
   nib?: PenNib;
@@ -840,6 +844,8 @@ function ScrollSlot(p: SlotProps) {
         eraserSize={p.eraserSize}
         eraserTarget={p.eraserTarget}
         eraserMode={p.eraserMode}
+        layer={p.layer}
+        eraserLayer={p.eraserLayer}
         straightLine={p.straightLine}
         fixedWidth={p.fixedWidth}
         nib={p.nib}

@@ -31,6 +31,8 @@ interface Deps {
   setDoc: Dispatch<SetStateAction<DocState>>;
   setCurrentId: (id: string) => void;
   packAsset: (ref: PackRef) => Promise<Asset & { kind: "image" }>;
+  /** 새 스티커를 지금 레이어에 (v1.6) */
+  onLayer: (s: Sticker) => Sticker;
   /** 올가미로 고른 필기의 자리 (지금 쪽). 쓰고 나면 놓는다 */
   takeSelection: () => Area | null;
   /** 고른 상자·스티커·도구 창을 놓는다 */
@@ -104,7 +106,7 @@ export function useStickerFns(deps: Deps) {
     if (!page) return;
     const now = Date.now();
     const fn: StickerFn = { kind, at: now, ...(area ? { area } : {}), ...(kind === "review" ? { review: { start: now, n: 0 } } : {}) };
-    const sticker: Sticker = { id: newId("s"), asset: asset.id, x: spot.x, y: spot.y, w: spot.w, pack: ref, fn };
+    const sticker = d.current.onLayer({ id: newId("s"), asset: asset.id, x: spot.x, y: spot.y, w: spot.w, pack: ref, fn });
     const veil = kind === "hide" ? veilOver(page, area) : null;
     setDoc((doc) => {
       let pages = addStickers(doc.pages, pageId, [sticker]);

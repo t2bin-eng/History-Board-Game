@@ -43,7 +43,8 @@ import { onBackPress } from "../lib/nativeShell";
 import { josa } from "../lib/josa";
 import { showToast } from "../lib/platform";
 import type { DocRecord, SyncRecord } from "../store/db";
-import { getDoc, listDocs, listSyncRecords, onDocChange, renameDoc } from "../store/docStore";
+import { usesLayers } from "../doc/layers";
+import { getDoc, listDocs, listSyncRecords, loadInk, onDocChange, renameDoc } from "../store/docStore";
 import { createBlankDoc, createDocFromFiles, createSampleDoc, duplicateDoc, mergeDocs } from "../store/create";
 import { buildStoredPdf, hasVeils } from "../view/pdfExport";
 import { classifyFile } from "../doc/importKinds";
@@ -1180,6 +1181,10 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
           pageCount={dialog.doc.manifest.pages.length}
           hiddenCount={dialog.doc.manifest.pages.filter((p) => dialog.doc.manifest.hidden?.includes(p.id)).length}
           hasVeil={hasVeils(dialog.doc.manifest.pages)}
+          layers={async () => {
+            const book = await loadInk(dialog.doc.id);
+            return usesLayers(dialog.doc.manifest.pages, (id) => book[id] ?? []);
+          }}
           onClose={() => setDialog(null)}
           onExport={async (choice, progress) => {
             const { bytes, title, pages } = await buildStoredPdf(dialog.doc.id, choice, progress);

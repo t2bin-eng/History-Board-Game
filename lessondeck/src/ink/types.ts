@@ -37,6 +37,8 @@ export interface Stroke {
   t?: number;
   /** 픽셀 지우개로 깎인 획 (v1.2): 남은 잉크의 고리들 [x0, y0, x1, y1, …] — 있으면 points·width 대신 이 모양을 채운다 (SPEC 5장) */
   rings?: number[][];
+  /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서 */
+  layer?: number;
 }
 
 /** 펜 종류 (v0.41, SPEC 5장 "펜 종류·불투명도") */

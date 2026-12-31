@@ -227,6 +227,7 @@ export function toManifest(doc: DocState): Manifest {
     pages: doc.pages,
     hidden: doc.hidden,
     ...(doc.recordings?.length ? { recordings: doc.recordings } : {}),
+    ...(doc.classLayers ? { classLayers: doc.classLayers } : {}),
   };
 }
 
@@ -268,6 +269,7 @@ export async function openDoc(docId: string): Promise<OpenedDoc | null> {
       pages: rec.manifest.pages,
       hidden: rec.manifest.hidden ?? [],
       ...(rec.manifest.recordings?.length ? { recordings: rec.manifest.recordings } : {}),
+      ...(rec.manifest.classLayers ? { classLayers: rec.manifest.classLayers } : {}),
     },
     ink,
     missingAssets,

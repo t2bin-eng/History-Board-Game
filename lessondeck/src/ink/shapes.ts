@@ -451,7 +451,7 @@ export function shapePoints(spec: ShapeSpec, page: Size, widthUnits: number): In
 export function makeShapeStroke(
   id: string,
   spec: ShapeSpec,
-  style: { tool: InkTool; color: string; width: number; opacity?: number; t?: number },
+  style: { tool: InkTool; color: string; width: number; opacity?: number; t?: number; layer?: number },
   page: Size,
 ): Stroke {
   const shape: ShapeSpec = { ...spec, cx: round(spec.cx), cy: round(spec.cy), w: round(spec.w), h: round(spec.h), rot: round(spec.rot, 100) };
@@ -462,6 +462,8 @@ export function makeShapeStroke(
   if (style.tool === "pen" && typeof style.opacity === "number" && style.opacity < 1) stroke.opacity = style.opacity;
   // 녹음 중에 쓴 획의 시각 (v0.63): 도형으로 바뀌어도 그대로
   if (typeof style.t === "number") stroke.t = style.t;
+  // 필기 레이어 (v1.6)
+  if (style.layer) stroke.layer = style.layer;
   return stroke;
 }
 

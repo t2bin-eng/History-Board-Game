@@ -1,6 +1,7 @@
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { arrowsOf } from "../doc/arrows";
 import { boxesOf } from "../doc/boxes";
+import { classHidden, readClassLayers, shownPage, visibleStrokes } from "../doc/layers";
 import { baseRect, frameOf, isGrown, voidPaths } from "../doc/pageCut";
 import { parseHex } from "../doc/colors";
 import { stickersOf } from "../doc/stickers";
@@ -312,14 +313,16 @@ export function hasVeils(pages: Page[]): boolean {
 /** 저장된 문서(홈)를 열어 PDF로 만든다. 다 쓰면 원본을 정리한다 */
 export async function buildStoredPdf(
   docId: string,
-  choice: { includeHidden: boolean; veil: "cover" | "lift" },
+  choice: { includeHidden: boolean; veil: "cover" | "lift"; layers: "student" | "all" },
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ bytes: Uint8Array; title: string; pages: number }> {
   const opened = await openDoc(docId);
   if (!opened) throw new Error("문서를 열 수 없습니다");
   try {
-    const pages = pdfPages(opened.doc, choice.includeHidden);
-    const bytes = await buildPdf(opened.doc, (id) => opened.ink[id]?.present ?? [], { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress });
+    // 학생용 (v1.6): 교실 화면에 보이기로 한 레이어만
+    const hidden = choice.layers === "student" ? classHidden(readClassLayers(opened.doc.classLayers), false) : 0;
+    const pages = pdfPages(opened.doc, choice.includeHidden).map((p) => shownPage(p, hidden));
+    const bytes = await buildPdf(opened.doc, (id) => visibleStrokes(opened.ink[id]?.present ?? [], hidden), { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress });
     return { bytes, title: opened.doc.title, pages: pages.length };
   } finally {
     releaseDoc(opened.doc);

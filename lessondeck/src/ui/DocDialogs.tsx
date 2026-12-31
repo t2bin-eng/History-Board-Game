@@ -10,6 +10,8 @@ import { Dialog, FolderTreePicker } from "./FolderDialogs";
 export interface PdfChoice {
   includeHidden: boolean;
   veil: "cover" | "lift";
+  /** 학생용: 교실 화면에 보이는 레이어만 (v1.6). 레이어를 쓰지 않은 문서는 늘 all */
+  layers: "student" | "all";
 }
 
 interface PdfDialogProps {
@@ -17,6 +19,8 @@ interface PdfDialogProps {
   pageCount: number;
   hiddenCount: number;
   hasVeil: boolean;
+  /** 레이어를 쓴 문서인가 (v1.6): 학생용·모두 고르기를 보일지. 필기를 읽어야 아는 홈에서는 찾아보는 일 */
+  layers: boolean | (() => Promise<boolean>);
   onClose: () => void;
   /** 만들고 내보내기까지 (진행은 progress로) */
   onExport: (choice: PdfChoice, progress: (done: number, total: number) => void) => Promise<void>;
@@ -38,9 +42,29 @@ function Choice<T extends string>({ label, value, options, onChange, disabled }:
 }
 
 /** PDF로 내보내기: 숨긴 페이지·베일 고르기 → 만들기 (몇 쪽째인지) */
-export function PdfExportDialog({ title, pageCount, hiddenCount, hasVeil, onClose, onExport }: PdfDialogProps) {
+export function PdfExportDialog({ title, pageCount, hiddenCount, hasVeil, layers, onClose, onExport }: PdfDialogProps) {
   const [includeHidden, setIncludeHidden] = useState<"skip" | "all">("skip");
   const [veil, setVeil] = useState<PdfChoice["veil"]>("cover");
+  // 레이어 (v1.6): 답이 든 레이어를 모르고 나눠 주지 않게 처음은 학생용
+  const [who, setWho] = useState<PdfChoice["layers"]>("student");
+  const [layered, setLayered] = useState(layers === true);
+  const [checking, setChecking] = useState(typeof layers === "function");
+  const layersRef = useRef(layers);
+  useEffect(() => {
+    const look = layersRef.current;
+    if (typeof look !== "function") return;
+    let off = false;
+    look()
+      .catch(() => false)
+      .then((v) => {
+        if (off) return;
+        setLayered(v);
+        setChecking(false);
+      });
+    return () => {
+      off = true;
+    };
+  }, []);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = progress !== null;
@@ -50,7 +74,7 @@ export function PdfExportDialog({ title, pageCount, hiddenCount, hasVeil, onClos
     setError(null);
     setProgress({ done: 0, total: count });
     try {
-      await onExport({ includeHidden: includeHidden === "all", veil }, (done, total) => setProgress({ done, total }));
+      await onExport({ includeHidden: includeHidden === "all", veil, layers: layered ? who : "all" }, (done, total) => setProgress({ done, total }));
       onClose();
     } catch (err) {
       console.error(err);
@@ -90,6 +114,19 @@ export function PdfExportDialog({ title, pageCount, hiddenCount, hasVeil, onClos
           ]}
         />
       )}
+      {layered && (
+        <Choice
+          label="필기 레이어"
+          value={who}
+          disabled={busy}
+          onChange={setWho}
+          options={[
+            { id: "student", label: "학생용" },
+            { id: "all", label: "모두" },
+          ]}
+        />
+      )}
+      {layered && <p className="dialog-text"><small>{who === "student" ? "학생용: 교실 화면에 보이기로 한 레이어만. 정답·메모는 빠집니다." : "모두: 정답·해설과 교사 메모까지 들어갑니다."}</small></p>}
       {error && (
         <p className="dialog-error" role="alert">
           {error}
@@ -105,7 +142,7 @@ export function PdfExportDialog({ title, pageCount, hiddenCount, hasVeil, onClos
             <button type="button" className="btn" onClick={onClose}>
               취소
             </button>
-            <button type="button" className="btn primary" disabled={count < 1} onClick={() => void start()}>
+            <button type="button" className="btn primary" disabled={count < 1 || checking} onClick={() => void start()}>
               <FileDown size={18} /> 만들기
             </button>
           </>

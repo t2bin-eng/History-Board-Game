@@ -24,6 +24,8 @@ import type { PenButtonAction } from "./penButton";
 import { LASSO_TAP_PX } from "./selection";
 import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL, writingSmall } from "./doubleTap";
 import type { InkPoint, PenNib, Stroke, Tool } from "./types";
+import { liveTap } from "./liveTap";
+import { layerOf, type LayerId } from "../doc/layers";
 
 /** 픽셀 지우개 (v1.2): 다각형 계산은 이 지우개를 쓸 때만 불러온다 */
 let pixel: typeof import("./pixelErase") | null = null;
@@ -53,6 +55,10 @@ interface Props {
   eraserTarget?: EraserTarget;
   /** 지우는 방법 (v0.40): 획 통째로(기본) · 문지른 부분만 · 픽셀 단위(v1.2) */
   eraserMode?: EraserMode;
+  /** 새로 쓰는 획의 레이어 (v1.6, doc/layers). 없으면 기본 판서 */
+  layer?: LayerId;
+  /** 이 레이어의 획만 지운다 (v1.6). 없으면 보이는 것 모두 */
+  eraserLayer?: LayerId;
   /** 지금 펜 바 펜의 설정 (v0.33): 형광펜 곧게 긋기 · 펜 고른 굵기 */
   straightLine?: boolean;
   fixedWidth?: boolean;
@@ -170,7 +176,11 @@ interface Gesture {
 interface Laser {
   pts: [number, number][];
   end: number;
+  /** 교실 화면에 보낸 점의 수 (v1.6), 끝도 알렸으면 -1 */
+  sent?: number;
+  n?: number;
 }
+let laserCount = 0;
 
 /** 이보다 작은 펜 획(가로·세로 중 긴 쪽, 화면 px)은 필기 보정으로 펴지 않는다 — 작은 글씨 (v0.37, 약 4~5mm) */
 const SMALL_WRITING_PX = 24;
@@ -190,8 +200,8 @@ const HOLD_TRAVEL = { travel: 7.5, step: 2.5 };
 /** 작은 직선이 된 뒤 끝을 붙잡아 두는 거리 (화면 px, 보통 HOLD_KEEP) */
 const SMALL_KEEP = 5;
 /** 레이저 펜: 뗀 뒤 이만큼 그대로 있다가 이만큼 동안 사라진다 */
-const LASER_HOLD_MS = 700;
-const LASER_FADE_MS = 500;
+export const LASER_HOLD_MS = 700;
+export const LASER_FADE_MS = 500;
 
 interface Box {
   x0: number;
@@ -384,6 +394,23 @@ export function InkCanvas(props: Props) {
     let laserDot: { x: number; y: number } | null = null;
     let laserRaf = 0;
     const buttonAction = () => propsRef.current.penButton ?? "eraser";
+    let dotSent = false;
+    const tapLasers = () => {
+      const to = liveOut();
+      if (!to) return;
+      const p = page();
+      const at = ([x, y]: [number, number]): [number, number] => [x / p.width, y / p.height];
+      const dot = laserDot ? at([laserDot.x, laserDot.y]) : null;
+      for (const l of lasers) {
+        if (l.sent === -1) continue;
+        const from = l.sent ?? 0;
+        l.n ??= ++laserCount;
+        if (l.pts.length > from || l.end) to.laser(l.n, l.pts.slice(from).map(at), !!l.end, null);
+        l.sent = l.end ? -1 : l.pts.length;
+      }
+      if (dot || dotSent) to.laser(0, [], false, dot);
+      dotSent = !!dot;
+    };
     const paintLasers = () => {
       laserRaf = 0;
       const c = laserRef.current;
@@ -393,6 +420,7 @@ export function InkCanvas(props: Props) {
       ctx.clearRect(0, 0, c.width, c.height);
       const z = viewScale();
       const now = performance.now();
+      tapLasers();
       setT(ctx, c);
       for (let i = lasers.length - 1; i >= 0; i--) {
         const l = lasers[i];
@@ -563,9 +591,12 @@ export function InkCanvas(props: Props) {
 
     /** 저지연 층에 한 번에 바꿔 그릴 때 쓰는 작은 그림판 (v0.61) */
     const scratch = document.createElement("canvas");
+    // 교실 화면으로도 (v1.6): 레이어가 있는 페이지 필기층만 (크게 본 그림 위 판서는 좌표가 달라 뗀 뒤에)
+    const liveOut = () => (propsRef.current.layer !== undefined ? liveTap.now : null);
     const renderLive = (stroke: Stroke, extra: InkPoint[]) => {
       const t0 = performance.now();
       const p = page();
+      liveOut()?.stroke(stroke, extra);
       // 형광펜은 형광펜 층(펜 필기 아래, 곱하기)에서 그려 지금 획도 놓였을 때와 같게 보인다. 확대 중이면 선명한 창에 (v0.50)
       const hl = isHighlighter(stroke);
       const target = liveTarget(hl);
@@ -631,6 +662,8 @@ export function InkCanvas(props: Props) {
       const r = unitsToPx(propsRef.current.eraserSize, p);
       let changed = false;
       const target = propsRef.current.eraserTarget ?? "all";
+      const only = propsRef.current.eraserLayer;
+      const takes = (st: Stroke) => eraserTakes(target, st) && (only === undefined || layerOf(st) === only);
       const mode = propsRef.current.eraserMode;
       const area = mode === "area";
       // 픽셀 단위 (v1.2): 지난 자리에서 여기까지 쓸고 간 모양을 획의 외곽선에서 뺀다.
@@ -644,7 +677,7 @@ export function InkCanvas(props: Props) {
         } else {
           const path = [...(g.lastErase ? [g.lastErase] : []), ...g.eraseWait, ...at];
           g.eraseWait = [];
-          const next = pixel.pixelErase(g.working, path, r, p, (st) => (mode === "pixel" || !!st.rings) && eraserTakes(target, st), newId);
+          const next = pixel.pixelErase(g.working, path, r, p, (st) => (mode === "pixel" || !!st.rings) && takes(st), newId);
           if (next) {
             g.working = next;
             changed = true;
@@ -658,7 +691,7 @@ export function InkCanvas(props: Props) {
           let cut = false;
           const next: Stroke[] = [];
           for (const st of g.working) {
-            const pieces = eraserTakes(target, st) ? eraseStrokeArea(st, x, y, r, p, newId) : null;
+            const pieces = takes(st) ? eraseStrokeArea(st, x, y, r, p, newId) : null;
             if (pieces) {
               next.push(...pieces);
               cut = true;
@@ -670,7 +703,7 @@ export function InkCanvas(props: Props) {
           }
           return;
         }
-        const next = g.working.filter((st) => !(eraserTakes(target, st) && strokeHitsCircle(st, x, y, r, p)));
+        const next = g.working.filter((st) => !(takes(st) && strokeHitsCircle(st, x, y, r, p)));
         if (next.length !== g.working.length) {
           g.working = next;
           changed = true;
@@ -833,6 +866,8 @@ export function InkCanvas(props: Props) {
         ...(style.opacity !== undefined ? { opacity: style.opacity } : {}),
         // v0.63: 녹음하는 동안 쓴 획은 펜을 댄 시각 (필기 눌러 듣기·재생할 때 흐리게)
         ...(recordingNow() ? { t: Date.now() } : {}),
+        // v1.6: 지금 레이어 (기본 판서면 붙이지 않음)
+        ...(props0.layer && props0.layer !== 1 ? { layer: props0.layer } : {}),
       };
       // 바로 앞 펜 획과 이어 쓴 것인지 (v0.53): 펜이 아주 잠깐 떨어졌다 다시 닿은 것이면 뗄 때 하나로 잇는다
       const prevLift = lastLift;
@@ -1182,8 +1217,10 @@ export function InkCanvas(props: Props) {
       clearTimeout(g.holdTimer);
       // 긋던 획은 확정 층에 그린 뒤에 지운다 (깜빡임, v0.50). 남기지 않는 획은 바로 지운다 (clearStale)
       const drawing = g.mode !== "erase" && g.mode !== "laser" && g.mode !== "lasso";
-      if (drawing) deferLiveClear();
-      else clearLive();
+      if (drawing) {
+        deferLiveClear();
+        liveOut()?.stroke(null, []);
+      } else clearLive();
       if (g.mode === "erase") {
         if (g.erased) propsRef.current.onCommit(g.working);
         return;
@@ -1383,6 +1420,7 @@ export function InkCanvas(props: Props) {
     const cancelGesture = () => {
       if (gesture) clearTimeout(gesture.holdTimer);
       if (gesture?.mode === "laser") endLaser(gesture);
+      else if (gesture?.mode === "draw") liveOut()?.stroke(null, []);
       gesture = null;
       clearLive();
       redraw(ls, renderedRef.current, page());
@@ -1519,7 +1557,7 @@ interface Layers {
  * 레이저 펜 자국 하나 (페이지 px, ctx 변환은 페이지 px → 캔버스 px). 확대해도 화면에서 같은 굵기로 보이게 zoom으로 나눈다.
  * 바깥 빨간 빛 → 빨간 선 → 가운데 밝은 심. 점 하나면 동그라미
  */
-function paintLaser(ctx: CanvasRenderingContext2D, pts: [number, number][], zoom: number, alpha: number) {
+export function paintLaser(ctx: CanvasRenderingContext2D, pts: [number, number][], zoom: number, alpha: number) {
   if (!pts.length) return;
   const trace = () => {
     ctx.beginPath();

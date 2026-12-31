@@ -66,6 +66,7 @@ import {
   Sigma,
   Film,
   Sticker as StickerIcon,
+  KeyRound,
   Layers,
   Zap,
   Settings2,
@@ -208,6 +209,32 @@ import { diffInk } from "./ink/inkLog";
 import { flushInkLog, inkLogOn, pruneInkLog, recordInk } from "./store/inkLogStore";
 import { canQuiz, type QuizItem } from "./doc/veilQuiz";
 import { canCut, visibleAt } from "./doc/pageCut";
+import {
+  ANSWER_LAYER,
+  boxToLayer,
+  classHidden,
+  fullAction,
+  hidesLayer,
+  LAYER_IDS,
+  layerCounts,
+  layerInfo,
+  layerOf,
+  LAYERS,
+  pastedLayer,
+  readClassLayers,
+  shownPage,
+  stickerToLayer,
+  toLayer,
+  usesLayers,
+  visibleStrokes,
+  withLayer,
+  writingLayer,
+  type LayerId,
+  type LayerMask,
+} from "./doc/layers";
+import { closeClassScreen, openClassScreen, stepAside, useClassScreen } from "./class/classLink";
+import { useClassFeed } from "./class/useClassFeed";
+import { LayerDot, LayerPanel } from "./ui/LayerPanel";
 import { SpaceEditor } from "./view/SpaceEditor";
 import { shiftDown, strokesBelow } from "./ink/spacing";
 import { ScrollView } from "./view/ScrollView";
@@ -590,7 +617,46 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   );
   const currentPage: Page | undefined = doc.pages[pageIndex];
   const pageInk = currentPage ? ink[currentPage.id] : undefined;
-  const strokes = pageInk?.present ?? NO_STROKES;
+  // ── 필기 레이어 (v1.6, SPEC 5장 "필기 레이어") ──
+  // 온 필기는 pageInk.present에 그대로 있고, 화면·지우개·올가미는 감춘 레이어를 뺀 strokes만 본다. 고친 것은 inkAction이 감춘 획과 다시 합친다
+  /** 쓰려고 고른 레이어 */
+  const [layerPick, setLayerPick] = useState<LayerId>(1);
+  /** 내 화면에서 감춘 레이어 (저장하지 않음: 다시 열면 모두 보임) */
+  const [myHidden, setMyHidden] = useState<LayerMask>(0);
+  /** 지우개·올가미는 지금 레이어만 */
+  const [layerOnly, setLayerOnly] = useState(false);
+  /** 정답을 공개한 쪽 (저장하지 않음) */
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
+  const answeredRef = useRef(answered);
+  answeredRef.current = answered;
+  const [layersOpen, setLayersOpen] = useState(false);
+  const closeLayers = useCallback(() => setLayersOpen(false), []);
+  const classLayers = useMemo(() => readClassLayers(doc.classLayers), [doc.classLayers]);
+  /** 이 화면이 곧 교실 화면인지: 강의 모드인데 교실 화면을 따로 띄우지 않았다 */
+  const cls = useClassScreen();
+  /** 웹앱·동영상 쪽에서는 안드로이드의 교실 화면이 비켜 이 태블릿을 그대로 비춘다 (SPEC 6장 "교실 화면") */
+  const aside = isNativeApp && cls.on && !aiMode && isInteractivePage(currentPage);
+  const mirrored = !aiMode && ((lecture && !cls.on) || aside);
+  const hiddenIn = (pageId: string): LayerMask => (mirrored ? classHidden(classLayers, answered.has(pageId)) : myHidden);
+  const hiddenInRef = useRef(hiddenIn);
+  hiddenInRef.current = hiddenIn;
+  const pageHidden = currentPage ? hiddenIn(currentPage.id) : 0;
+  const layer = writingLayer(layerPick, pageHidden);
+  const layerRef = useRef({ layer, only: layerOnly });
+  layerRef.current = { layer, only: layerOnly };
+  /** 지금 화면에 보이는 필기 (감춘 레이어를 뺀 것) */
+  const seenInk = (pageId: string): Stroke[] => visibleStrokes(inkRef.current[pageId]?.present ?? NO_STROKES, hiddenInRef.current(pageId));
+  const seenPage = (page: Page): Page => shownPage(page, hiddenInRef.current(page.id));
+  /** 새로 만든 글상자·스티커는 지금 레이어에 */
+  const onLayer = <T extends { layer?: number }>(x: T): T => toLayer(x, layerRef.current.layer);
+  const layerTag = (): { layer?: number } => onLayer({});
+  /** 붙여 넣는 것 (doc/layers pastedLayer) */
+  const pastedHere = <T extends { layer?: number }>(x: T): T => pastedLayer(x, layerRef.current.layer, hiddenInRef.current(currentIdRef.current));
+  const strokes = visibleStrokes(pageInk?.present ?? NO_STROKES, pageHidden);
+  const [classFollow, setClassFollow] = useState(() => localStorage.getItem("lessondeck.classFollow") !== "0");
+  const [classBlank, setClassBlank] = useState(false);
+  /** 크게 연 팝업 그림 (교실 화면에도 같이) */
+  const [popupOpen, setPopupOpen] = useState<{ pageId: string; id: string } | null>(null);
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
   // 도형을 끄는 동안은 원래 획을 빼고 그린다 (고치는 화면이 바뀐 모양을 보여 준다)
@@ -909,18 +975,30 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     await flushManifest();
     const d = docRef.current;
     const book = inkRef.current;
-    const pages = pdfPages(d, choice.includeHidden);
-    const bytes = await buildPdf(d, (id) => book[id]?.present ?? [], { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress: progress });
-    await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)}.pdf`);
-    showToast(`PDF를 만들었습니다 (${pages.length}쪽)`);
+    // 학생용 (v1.6): 교실에서 본 대로 — 교실에 보이는 레이어, 정답을 공개한 쪽은 정답까지
+    const hiddenOf = (id: string) => (choice.layers === "student" ? classHidden(readClassLayers(d.classLayers), answeredRef.current.has(id)) : 0);
+    const pages = pdfPages(d, choice.includeHidden).map((p) => shownPage(p, hiddenOf(p.id)));
+    const bytes = await buildPdf(d, (id) => visibleStrokes(book[id]?.present ?? NO_STROKES, hiddenOf(id)), { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress: progress });
+    await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)}${choice.layers === "student" ? " 학생용" : ""}.pdf`);
+    showToast(`${choice.layers === "student" ? "학생용 " : ""}PDF를 만들었습니다 (${pages.length}쪽)`);
   };
+  /** 바로 학생용 PDF (숨긴 쪽 빼고, 베일은 덮은 채) */
+  const studentPdf = () => {
+    showToast("학생용 PDF를 만드는 중…");
+    exportPdf({ includeHidden: false, veil: "cover", layers: "student" }, () => undefined).catch((err: unknown) => {
+      console.error(err);
+      showToast("학생용 PDF를 만들지 못했습니다");
+    });
+  };
+  const studentPdfRef = useRef(studentPdf);
+  studentPdfRef.current = studentPdf;
 
   // 베일 형성평가 시험지 (v1.1): 빈칸에 번호를 매긴 A4 + 정답지
   const exportQuizPaper = async (items: QuizItem[], progress: (done: number, total: number) => void) => {
     try {
       const d = docRef.current;
       const { buildQuizPaper } = await import("./view/quizPaper");
-      const { bytes, sheets } = await buildQuizPaper(d, items, (id) => inkRef.current[id]?.present ?? [], { title: d.title, onProgress: progress });
+      const { bytes, sheets } = await buildQuizPaper({ ...d, pages: d.pages.map(seenPage) }, items, seenInk, { title: d.title, onProgress: progress });
       await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)} 형성평가.pdf`);
       showToast(`시험지를 만들었습니다 (${items.length}문제 · 정답지까지 ${sheets}장)`);
     } catch (err) {
@@ -935,7 +1013,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (!page) return;
     try {
       await flushManifest();
-      const out = await pageExportImage(page, docRef.current, inkRef.current[page.id]?.present ?? []);
+      // 지금 보이는 대로 (감춘 레이어는 빼고, v1.6)
+      const out = await pageExportImage(seenPage(page), docRef.current, seenInk(page.id));
       if (!out) {
         showToast("이 페이지를 그림으로 만들지 못했습니다 (원본을 아직 받지 못했을 수 있습니다)");
         return;
@@ -1243,18 +1322,22 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   // ── 필기 ───────────────────────────────────────────────
   const inkAction = useCallback((action: InkAction) => {
     const id = currentIdRef.current;
-    if (id) setInk((b) => applyInk(b, id, action));
+    if (!id) return;
+    const hidden = hiddenInRef.current(id);
+    const only = layerRef.current.only ? layerRef.current.layer : undefined;
+    setInk((b) => applyInk(b, id, fullAction(b[id]?.present ?? NO_STROKES, action, hidden, only)));
   }, []);
   /** 이어 보기 (v0.44): 지금 페이지가 아닌 페이지에도 쓴다 */
   const onCommitPage = useCallback((pageId: string, next: Stroke[], how?: "retract") => {
     // 자른 페이지(v0.77): 종이가 없는 곳에만 쓴 획은 남기지 않는다 (보이지 않는 획이 쌓이지 않게, 실행 취소 기록도 없이)
     const cut = docRef.current.pages.find((p) => p.id === pageId)?.cut;
     const last = next[next.length - 1];
-    if (cut && !how && last && next.length === (inkRef.current[pageId]?.present.length ?? 0) + 1 && !last.points.some(([x, y]) => visibleAt(cut, x, y))) {
+    const hidden = hiddenInRef.current(pageId);
+    if (cut && !how && last && next.length === visibleStrokes(inkRef.current[pageId]?.present ?? NO_STROKES, hidden).length + 1 && !last.points.some(([x, y]) => visibleAt(cut, x, y))) {
       setInk((b) => (b[pageId] ? { ...b, [pageId]: { ...b[pageId], present: [...b[pageId].present] } } : { ...b, [pageId]: { past: [], present: [], future: [] } }));
       return;
     }
-    setInk((b) => applyInk(b, pageId, { type: how ?? "commit", strokes: next }));
+    setInk((b) => applyInk(b, pageId, fullAction(b[pageId]?.present ?? NO_STROKES, { type: how ?? "commit", strokes: next }, hidden)));
   }, []);
   const onCommit = useCallback((next: Stroke[], how?: "retract") => void (currentIdRef.current && onCommitPage(currentIdRef.current, next, how)), [onCommitPage]);
   const onScrollCurrent = useCallback((pageId: string) => setCurrentId(pageId), []);
@@ -1421,7 +1504,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (!tap) cutter.start(poly, g);
       return;
     }
-    const shown = shownStrokes(strokesRef.current);
+    const only = layerRef.current.only ? layerRef.current.layer : null;
+    const shown = shownStrokes(only ? strokesRef.current.filter((s) => layerOf(s) === only) : strokesRef.current);
     let ids: string[];
     if (tap) {
       // 톡: 그 자리의 획 하나 (화면 10px 안)
@@ -1480,7 +1564,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   const pasteInk = (c: InkClip, at?: { x: number; y: number }) => {
     const here = c.docId === docRef.current.id && c.pageId === currentIdRef.current;
-    const pasted = placeInk(c, at, !at && here);
+    const pasted = placeInk(c, at, !at && here)?.map(pastedHere);
     if (!pasted?.length) return;
     inkAction({ type: "commit", strokes: [...strokesRef.current, ...pasted] });
     selectStrokes(pasted);
@@ -1608,6 +1692,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   // ── 가위 (v0.77, SPEC 6장 "가위") ──────────────────────
   const cutter = useScissors({
+    seen: (page) => ({ page: seenPage(page), strokes: seenInk(page.id) }),
+    onLayer,
     docRef,
     inkRef,
     currentIdRef,
@@ -1655,6 +1741,108 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
+
+  // ── 레이어 창·교실 화면 (v1.6) ──
+  const usedLayers = useMemo(() => !aiMode && usesLayers(doc.pages, (id) => ink[id]?.present ?? NO_STROKES), [aiMode, doc.pages, ink]);
+  /** 이 쪽의 정답 공개: 정답이 있고 교실에 늘 보이는 것이 아닐 때만 */
+  const hasAnswer = useMemo(() => {
+    if (!currentPage || classLayers.includes(ANSWER_LAYER)) return false;
+    return layerCounts(currentPage, pageInk?.present ?? NO_STROKES)[ANSWER_LAYER] > 0;
+  }, [currentPage, pageInk?.present, classLayers]);
+  const answerOn = !!currentPage && answered.has(currentPage.id);
+  const toggleAnswer = () => {
+    const id = currentPage?.id;
+    if (!id) return;
+    setAnswered((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
+  const pickLayer = (id: LayerId) => {
+    setLayerPick(id);
+    if (mirrored) {
+      if (hidesLayer(pageHidden, id)) showToast(`이 화면이 교실 화면이라 ${layerInfo(id).name}는 감춰져 있습니다. 교실 표시를 켜거나 교실 화면을 따로 띄우세요`);
+    } else setMyHidden((h) => withLayer(h, id, false));
+  };
+  const setClassLayer = (id: LayerId, show: boolean) =>
+    setDoc((d) => {
+      const now = readClassLayers(d.classLayers);
+      const next = LAYER_IDS.filter((x) => (x === id ? show : now.includes(x)));
+      return { ...d, classLayers: next.length === 1 && next[0] === 1 ? undefined : next };
+    });
+  /** 고른 필기·글상자·스티커를 그 레이어로 */
+  const movePicked = (to: LayerId) => {
+    if (selection) {
+      const moved = selectedStrokes().map((s) => toLayer(s, to));
+      if (moved.length) commitSelection(moved);
+    } else if (selectedBox) editBoxes(selectedBox, (pages, pageId) => boxToLayer(pages, pageId, selectedBox, to));
+    else if (selectedSticker) editSticker(selectedSticker, (pages, pageId) => stickerToLayer(pages, pageId, selectedSticker, to));
+    else return;
+    const gone = hidesLayer(hiddenInRef.current(currentIdRef.current), to);
+    showToast(`${layerInfo(to).name}로 옮겼습니다${gone ? " (지금 감춘 레이어라 보이지 않습니다)" : ""}`);
+  };
+  const pickedForLayer = (): { what: string; layer: LayerId | null } | null => {
+    if (selection) {
+      const list = selectedStrokes();
+      if (!list.length) return null;
+      const first = layerOf(list[0]);
+      return { what: `필기 ${list.length}개`, layer: list.every((s) => layerOf(s) === first) ? first : null };
+    }
+    const box = selectedBox ? findBox(selectedBox) : undefined;
+    if (box && !box.veil) return { what: "글상자", layer: layerOf(box) };
+    const sticker = selectedSticker ? findSticker(selectedSticker)?.sticker : undefined;
+    return sticker ? { what: "스티커", layer: layerOf(sticker) } : null;
+  };
+  /** 길게 누르기 메뉴의 "레이어" */
+  const layerItem = (now: LayerId, move: (id: LayerId) => void): MenuRow[number] => ({
+    label: "레이어",
+    note: layerInfo(now).name,
+    icon: <Layers size={18} />,
+    children: [LAYERS.map((l) => ({ label: `${l.id} ${l.name}`, icon: <LayerDot id={l.id} size={18} />, checked: l.id === now, onSelect: () => move(l.id) }))],
+  });
+  const toggleClassScreen = () => {
+    if (cls.on) {
+      closeClassScreen();
+      return;
+    }
+    setClassBlank(false);
+    openClassScreen().then(
+      () => showToast(isNativeApp ? "교실 화면을 띄웠습니다. 교실 표시를 켠 레이어만 보입니다" : "교실 화면 창을 TV·프로젝터 쪽으로 옮긴 뒤 그 창을 누르면 전체 화면이 됩니다"),
+      (err: unknown) => showToast(err instanceof Error && err.message ? err.message : "교실 화면을 띄우지 못했습니다"),
+    );
+  };
+  // 감춘 레이어에 든 것을 고른 채로 두지 않는다 (보이지 않는 것이 옮겨지거나, 스티커를 고른 동안 필기가 막히지 않게)
+  useEffect(() => {
+    if (!pageHidden || !currentPage) return;
+    const page = shownPage(currentPage, pageHidden);
+    if (selectedBox && currentPage.boxes?.some((b) => b.id === selectedBox) && !page.boxes?.some((b) => b.id === selectedBox)) {
+      setSelectedBox(null);
+      setEditingBox(null);
+    }
+    if (selectedSticker && currentPage.stickers?.some((x) => x.id === selectedSticker) && !page.stickers?.some((x) => x.id === selectedSticker)) {
+      setSelectedSticker(null);
+      setCropping(false);
+    }
+    if (selectedShape && !strokes.some((x) => x.id === selectedShape)) setSelectedShape(null);
+  }, [pageHidden, currentPage, strokes, selectedBox, selectedSticker, selectedShape]);
+  useEffect(() => {
+    stepAside(aside);
+  }, [aside]);
+  const classMask = currentPage ? classHidden(classLayers, answered.has(currentPage.id)) : 0;
+  useClassFeed({
+    on: cls.on && !aiMode && !aside,
+    doc,
+    page: currentPage ? shownPage(currentPage, classMask) : null,
+    strokes: visibleStrokes(pageInk?.present ?? NO_STROKES, classMask),
+    hidden: classMask,
+    revealed,
+    popup: popupOpen && popupOpen.pageId === currentPage?.id ? popupOpen.id : null,
+    blank: classBlank,
+    follow: classFollow,
+    spot: lecture && spotOn ? SPOTLIGHT_SIZES[spotStep] : null,
+    at: currentPage ? (pageNumberLabel(doc.pages, doc.hidden, currentPage.id) ?? "") : "",
+  });
 
   /** 페이지 늘리기 (v1.1): 창을 연다. 페이지 바에서 부르면 그 페이지로 간 뒤 */
   const openGrow = (page: Page | undefined) => {
@@ -1724,9 +1912,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     }
   }, []);
 
+  const usedLayersRef = useRef(usedLayers);
+  usedLayersRef.current = usedLayers;
   const exitLecture = useCallback(() => {
     setLecture(false);
     setSpotOn(false);
+    // 수업 뒤 나눠 줄 것 (v1.6)
+    if (usedLayersRef.current) showToast("수업을 마쳤습니다", { label: "학생용 PDF", run: () => studentPdfRef.current() });
     if (lectureFs.current) {
       lectureFs.current = false;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1769,7 +1961,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     try {
       await flushManifest();
       let base: PageImage | null = null;
-      let shown = inkRef.current[page.id]?.present ?? [];
+      let shown = seenInk(page.id);
       // 웹·동영상 페이지: 앱에서는 보이는 그대로 찍는다 (웹 버전은 썸네일과 같은 대체 그림)
       if (isInteractivePage(page)) base = await captureShownPage();
       if (base) {
@@ -1979,7 +2171,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       ...(boxBorderStyle ? { border: boxBorderStyle } : {}),
       ...newBoxFormat(boxFormat),
     };
-    setDoc((d) => ({ ...d, pages: addBox(d.pages, currentPage.id, box) }));
+    setDoc((d) => ({ ...d, pages: addBox(d.pages, currentPage.id, onLayer(box)) }));
     setSelectedBox(box.id);
     setEditingBox(box.id);
   };
@@ -2072,8 +2264,9 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (copyBox(id, systemText)) deleteBox(id, "상자를 잘라냈습니다. 붙일 곳에서 붙여넣기");
   };
 
-  const pasteClip = (clip: BoxClip | null = boxClip, at?: { x: number; y: number }) => {
-    if (!clip || !currentPage) return;
+  const pasteClip = (from: BoxClip | null = boxClip, at?: { x: number; y: number }) => {
+    if (!from || !currentPage) return;
+    const clip: BoxClip = { ...from, boxes: from.boxes.map((b) => (b.veil ? b : pastedHere(b))) };
     const target = currentPage.id;
     const r = pasteBoxes(docRef.current.pages, target, clip, docRef.current.id, at);
     if (!r.ids.length) return;
@@ -2186,7 +2379,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         };
         const page = docRef.current.pages.find((p) => p.id === pageId);
         if (!page) return;
-        const sticker = newSticker(id, prep.width, prep.height, pageAspect(page, docRef.current.assets), at, i++);
+        const sticker = onLayer(newSticker(id, prep.width, prep.height, pageAspect(page, docRef.current.assets), at, i++));
         setDoc((d) => ({ ...d, assets: { ...d.assets, [id]: asset }, pages: addStickers(d.pages, pageId, [sticker]) }));
         last = sticker.id;
       } catch (err) {
@@ -2208,6 +2401,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const asset: Asset = { kind: "image", id: scene.id, name: scene.name, mime: scene.blob.type, width: scene.width, height: scene.height, url: URL.createObjectURL(scene.blob) };
     let sticker: Sticker = { ...newSticker(scene.id, scene.width, scene.height, aspect, at, index), video };
     if (popup) sticker = togglePopup(sticker, true, scene.width, scene.height, aspect);
+    sticker = onLayer(sticker);
     setDoc((d) => ({ ...d, assets: { ...d.assets, [scene.id]: asset, ...(extra ? { [extra.id]: extra } : {}) }, pages: addStickers(d.pages, page.id, [sticker]) }));
     setTextMode(false);
     selectSticker(sticker.id);
@@ -2304,7 +2498,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       if (!page) return;
       const aspect = pageAspect(page, docRef.current.assets);
       const n = (page.stickers ?? []).filter((x) => x.pack).length;
-      const sticker: Sticker = { ...newSticker(asset.id, asset.width, asset.height, aspect, at, at ? 0 : n % 6, packWidth(ref.id, asset.width, asset.height, aspect)), pack: ref };
+      const sticker: Sticker = { ...newSticker(asset.id, asset.width, asset.height, aspect, at, at ? 0 : n % 6, packWidth(ref.id, asset.width, asset.height, aspect)), pack: ref, ...layerTag() };
       setDoc((d) => ({ ...d, assets: { ...d.assets, [asset.id]: asset }, pages: addStickers(d.pages, pageId, [sticker]) }));
       try {
         localStorage.setItem(STICKER_RECENT_KEY, JSON.stringify(addRecent(parseRecent(readSetting(STICKER_RECENT_KEY)), ref)));
@@ -2322,6 +2516,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
   // ── 기능 스티커 (v1.4, SPEC 6장) ──
   const fns = useStickerFns({
+    onLayer,
     docRef,
     inkRef,
     currentIdRef,
@@ -2445,7 +2640,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         const a = mediaAsset(docRef.current.assets, s.asset);
         return { x: s.x, y: s.y, w: s.w, h: a ? stickerHeight(s, a.width, a.height, aspect) : 0 };
       });
-      const sticker: Sticker = { ...first, w, ...freeSpot({ x: inside(at?.x ?? 0.5, w), y: inside(at?.y ?? 0.5, h) }, w, h, taken), math };
+      const sticker: Sticker = { ...first, w, ...freeSpot({ x: inside(at?.x ?? 0.5, w), y: inside(at?.y ?? 0.5, h) }, w, h, taken), math, ...layerTag() };
       setDoc((d) => ({ ...d, assets: { ...d.assets, [id]: asset }, pages: addStickers(d.pages, pageId, [sticker]) }));
       selectSticker(sticker.id);
       showToast(`${math.kind === "graph" ? "그래프를" : "수식을"} 넣었습니다. 끌어서 옮기고, "고치기"로 다시 열기`);
@@ -2553,7 +2748,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       const imported = await importAssets(docRef.current, c.docId, c.assets, {}, !aiMode);
       const page = docRef.current.pages.find((p) => p.id === pageId);
       if (!page) return;
-      const placed = placePasted(stickersOf(page), c.stickers, imported.assetMap, at, c.heights);
+      const placed = placePasted(stickersOf(page), c.stickers, imported.assetMap, at, c.heights).map(pastedHere);
       setDoc((d) => ({ ...d, assets: { ...d.assets, ...imported.added }, pages: addStickers(d.pages, pageId, placed) }));
       const last = placed.at(-1);
       if (last) selectSticker(last.id);
@@ -2571,7 +2766,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 화면 좌표의 스티커 (위에 있는 것부터, 돌린 모양 그대로) */
   const stickerAt = (clientX: number, clientY: number): string | null => {
     const pageEl = document.querySelector<HTMLElement>(".page.current");
-    const page = docRef.current.pages.find((p) => p.id === currentIdRef.current);
+    const found = docRef.current.pages.find((p) => p.id === currentIdRef.current);
+    const page = found && seenPage(found);
     if (!pageEl || !page?.stickers?.length) return null;
     const r = pageEl.getBoundingClientRect();
     const size = { width: pageEl.offsetWidth, height: pageEl.offsetHeight };
@@ -2855,6 +3051,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   useEffect(() => () => setSearch({ open: false }), []);
   /** 수업 도구 (v0.79): 페이지 메뉴·⋮ 더보기·강의 모드 넘기기 바 */
   const openClassTools = () => setClassTools({ open: true, small: false });
+  /** 형성평가에 보일 문서: 감춘 레이어의 글상자·스티커는 뺀다 (v1.6) */
+  const quizDoc = useMemo(() => {
+    if (!quizOpen) return doc;
+    const hiddenOf = (id: string) => (mirrored ? classHidden(classLayers, answered.has(id)) : myHidden);
+    return { ...doc, pages: doc.pages.map((p) => shownPage(p, hiddenOf(p.id))) };
+  }, [quizOpen, doc, mirrored, classLayers, answered, myHidden]);
   const openQuiz = () => {
     setPopover(null);
     setQuizOpen(true);
@@ -2966,6 +3168,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 setSelectedBox(id);
               },
             },
+            !aiMode && !box.veil && layerItem(layerOf(box), (to) => editBoxes(id, (pages, pageId) => boxToLayer(pages, pageId, id, to))),
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setBoxLocked(id, true) },
           ],
           [{ label: "지우기", icon: <Trash2 size={18} />, danger: true, onSelect: () => deleteBox(id) }],
@@ -3059,6 +3262,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 ],
               ],
             },
+            !aiMode && layerItem(layerOf(found.sticker), (to) => editSticker(id, (pages, pageId) => stickerToLayer(pages, pageId, id, to))),
             { label: "잠그기", icon: <Lock size={18} />, onSelect: () => setStickerLocked(id, true) },
             // 팝업 그림에서 화살표 (v0.52)
             ...(findSticker(id)?.sticker.popup
@@ -3285,7 +3489,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const others = boxesOf(currentPage);
     while (y > 0.1 && others.some((b) => Math.abs(b.y - y) < 0.045 && Math.abs(b.x - 0.06) < 0.25)) y -= 0.06;
     const box: TextBox = { id: newId("b"), x: at?.x ?? 0.06, y: at?.y ?? y, text: "", size: DEFAULT_BOX_SIZE, color: LINK_COLOR };
-    setDoc((d) => ({ ...d, pages: addBox(d.pages, currentPage.id, box) }));
+    setDoc((d) => ({ ...d, pages: addBox(d.pages, currentPage.id, onLayer(box)) }));
     setSelectedBox(box.id);
     setEditingBox(null);
     setLinkDialog({ boxId: box.id, created: true, wasTextMode: textMode });
@@ -3459,7 +3663,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       setEyedrop(null);
       return;
     }
-    const res = await pickColorAt(x, y, { page, doc: docRef.current, strokes: inkRef.current[page.id]?.present ?? [], shift: inkShift() }).catch(
+    const res = await pickColorAt(x, y, { page: seenPage(page), doc: docRef.current, strokes: seenInk(page.id), shift: inkShift() }).catch(
       () => ({ error: "unavailable" as const }),
     );
     if ("error" in res) {
@@ -3764,13 +3968,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     showToast("새 페이지를 더했습니다");
   };
   // 페이지 위에 그릴 것 (v0.44: 이어 보기는 페이지마다 — 고치는 화면은 지금 페이지만)
-  const renderUnderlay = (size: PageSize, page: Page, current: boolean) => (
+  const renderUnderlay = (size: PageSize, full: Page, current: boolean) => {
+    const page = shownPage(full, hiddenIn(full.id));
+    return (
               <>
                 <StickerLayer page={page} assets={doc.assets} size={size} live={current ? liveSticker : null} hiddenId={current && cropping ? selectedSticker : null} />
                 {timeOpen && current && <ReplayInk page={size} pageId={page.id} shift={() => inkShiftRef.current[page.id] ?? { x: 0, y: 0 }} />}
               </>
-  );
-  const renderOverlay = (size: PageSize, page: Page, current: boolean) => (
+    );
+  };
+  const renderOverlay = (size: PageSize, full: Page, current: boolean) => {
+    // 감춘 레이어의 글상자·스티커는 그리지 않는다 (고치기는 id로 원래 페이지에)
+    const page = shownPage(full, hiddenIn(full.id));
+    return (
               <>
                 <BoxLayer
                   page={page}
@@ -3907,6 +4117,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   ink={current ? popupInk : undefined}
                   frameUrls={popupFrames}
                   openReq={current ? popupReq : null}
+                  onOpen={(id) => setPopupOpen((p) => (id ? { pageId: page.id, id } : p?.pageId === page.id ? null : p))}
                 />
                 <FnLayer
                   page={page}
@@ -3933,7 +4144,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     fingerDraw={fingerDraw}
                     onDraw={(added) => {
                       const sh = inkShiftRef.current[page.id] ?? { x: 0, y: 0 };
-                      onCommitPage(page.id, [...(inkRef.current[page.id]?.present ?? []), ...added.map((s) => shiftStroke(s, sh.x, sh.y))]);
+                      onCommitPage(page.id, [...(inkRef.current[page.id]?.present ?? []), ...added.map((s) => onLayer(shiftStroke(s, sh.x, sh.y)))]);
                     }}
                   />
                 )}
@@ -4044,7 +4255,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     );
                   })()}
               </>
-  );
+    );
+  };
   const lectureNav =
             lecture && (
               <>
@@ -4087,6 +4299,23 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 >
                   <Palette size={20} />
                 </button>
+                {!aiMode && (
+                  <button
+                    aria-label={`필기 레이어 (${layerInfo(layer).name})`}
+                    title={`필기 레이어: 지금 ${layerInfo(layer).name}에 씁니다`}
+                    className={`layer-btn${layersOpen ? " on" : ""}`}
+                    data-keeps-pick
+                    onClick={() => setLayersOpen((v) => !v)}
+                  >
+                    <Layers size={20} />
+                    <LayerDot id={layer} size={15} />
+                  </button>
+                )}
+                {hasAnswer && !aiMode && (
+                  <button aria-label={answerOn ? "정답 가리기" : "정답 공개"} title={answerOn ? "교실에서 정답 가리기" : "교실에 정답 공개"} aria-pressed={answerOn} className={`answer-btn${answerOn ? " on" : ""}`} onClick={toggleAnswer}>
+                    <KeyRound size={20} />
+                  </button>
+                )}
                 <button
                   aria-label="수업 도구"
                   title="수업 도구: 타이머 · 초시계 · 번호 뽑기"
@@ -4178,7 +4407,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
 
           {!aiMode && fns.pins.length > 0 && (
             <PinBoard
-              pins={fns.pinItems(doc, ink)}
+              pins={fns.pinItems(doc, ink).map((p) => ({ ...p, page: shownPage(p.page, hiddenIn(p.page.id)), strokes: visibleStrokes(p.strokes, hiddenIn(p.page.id)) }))}
               doc={doc}
               onGo={(p) => {
                 setCurrentId(p.page.id);
@@ -4205,6 +4434,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 docId={doc.id}
                 pageId={currentPage.id}
                 present={pageInk?.present ?? NO_STROKES}
+                hidden={pageHidden}
                 frame={cutFrameOf(currentPage)}
                 aspect={pageAspect(currentPage, doc.assets)}
                 remap={(list, from) => moveStrokes(list, from, cutFrameOf(currentPage), basePageAspect(currentPage, doc.assets))}
@@ -4215,6 +4445,36 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 notify={showToast}
               />
             </Suspense>
+          )}
+          {!aiMode && layersOpen && currentPage && (
+            <LayerPanel
+              layer={layer}
+              counts={layerCounts(currentPage, pageInk?.present ?? NO_STROKES)}
+              hidden={myHidden}
+              classLayers={classLayers}
+              mirrored={mirrored}
+              only={layerOnly}
+              picked={pickedForLayer()}
+              answer={hasAnswer ? answerOn : null}
+              cls={cls}
+              follow={classFollow}
+              blank={classBlank}
+              canPdf={usedLayers}
+              onLayer={pickLayer}
+              onHide={(id, hide) => setMyHidden((h) => withLayer(h, id, hide))}
+              onClass={setClassLayer}
+              onOnly={setLayerOnly}
+              onMove={movePicked}
+              onAnswer={toggleAnswer}
+              onClassScreen={toggleClassScreen}
+              onFollow={(on) => {
+                setClassFollow(on);
+                localStorage.setItem("lessondeck.classFollow", on ? "1" : "0");
+              }}
+              onBlank={setClassBlank}
+              onPdf={studentPdf}
+              onClose={closeLayers}
+            />
           )}
           {!aiMode && growOpen && canGrow(currentPage) && (
             <GrowPanel
@@ -4495,6 +4755,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           <ClipboardPaste size={22} />
         </IconButton>
         <span className="toolrow-sep" />
+        {!aiMode && (
+          <IconButton label={`필기 레이어 (${layerInfo(layer).name})`} keepsPick active={layersOpen} disabled={!currentPage} onClick={() => setLayersOpen((v) => !v)}>
+            <Layers size={22} />
+            <LayerDot id={layer} size={16} />
+          </IconButton>
+        )}
         <IconButton label="필기 지우기" disabled={strokes.length === 0} onClick={() => inkAction({ type: "clear" })}>
           <Icon name="trash" />
         </IconButton>
@@ -4592,7 +4858,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           <ScrollView
             doc={doc}
             currentId={currentId}
-            strokesFor={(id) => (id === currentId ? canvasStrokes : (ink[id]?.present ?? NO_STROKES))}
+            strokesFor={(id) => (id === currentId ? canvasStrokes : visibleStrokes(ink[id]?.present ?? NO_STROKES, hiddenIn(id)))}
             onShapeDrawn={setSelectedShape}
             onPenDoubleTap={reading || !penDoubleTap ? undefined : openWheel}
             shapeTool={shapeTool}
@@ -4603,6 +4869,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             eraserSize={eraserSize}
             eraserTarget={eraserTarget}
             eraserMode={eraserMode}
+            layer={layer}
+            eraserLayer={layerOnly ? layer : undefined}
             straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
             fixedWidth={evenPen}
             nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
@@ -4646,6 +4914,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             eraserSize={eraserSize}
             eraserTarget={eraserTarget}
             eraserMode={eraserMode}
+            layer={layer}
+            eraserLayer={layerOnly ? layer : undefined}
             straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
             fixedWidth={evenPen}
             nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
@@ -4946,8 +5216,8 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           }
         >
           <VeilQuiz
-            doc={doc}
-            inkOf={(id) => inkRef.current[id]?.present ?? NO_STROKES}
+            doc={quizDoc}
+            inkOf={seenInk}
             currentPageId={currentPage?.id}
             renderInk={renderQuizInk}
             onPaper={exportQuizPaper}
@@ -4977,7 +5247,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             // 지울 것을 골라 두었으면 그것만 (펜만·형광펜만)
             if (eraserTarget === "all") inkAction({ type: "clear" });
             else {
-              const rest = strokes.filter((s) => !eraserTakes(eraserTarget, s));
+              const rest = strokes.filter((s) => !eraserTakes(eraserTarget, s) || (layerOnly && layerOf(s) !== layer));
               if (rest.length !== strokes.length) inkAction({ type: "commit", strokes: rest });
             }
             setPopover(null);
@@ -5025,6 +5295,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           pageCount={doc.pages.length}
           hiddenCount={doc.pages.filter((p) => doc.hidden.includes(p.id)).length}
           hasVeil={hasVeils(doc.pages)}
+          layers={usedLayers}
           onClose={() => setPdfOpen(false)}
           onExport={exportPdf}
         />
