@@ -8,6 +8,7 @@ import { strokeToSvgPath, type PageSize } from "../ink/geometry";
 import { HIGHLIGHT_LAYER_STYLE, isHighlighter, strokeColor, strokeOpacity } from "../ink/inkPaint";
 import { frameAffine, resizeFrame, rotateFrame, type Pt, type SelFrame, type SelHandle } from "../ink/selection";
 import type { Stroke } from "../ink/types";
+import { FoldGlyph } from "./FoldLayer";
 
 type Gesture = { kind: "move"; p0: Pt; moved: boolean } | { kind: "resize"; handle: SelHandle } | { kind: "rotate" };
 
@@ -30,6 +31,8 @@ interface Props {
   /** 굵기 배율 (가늘게 0.8 · 굵게 1.25) */
   onRewidth: (k: number) => void;
   onOrder: (to: "front" | "back") => void;
+  /** 아이콘 하나로 접기 (v1.8). 없으면 단추를 두지 않는다 */
+  onFold?: () => void;
   onDone: () => void;
 }
 
@@ -223,6 +226,11 @@ export function SelectionEditor(props: Props) {
             >
               <Layers size={17} />
             </button>
+            {props.onFold && (
+              <button aria-label="고른 필기 접기" title="접기 (작은 아이콘으로)" onClick={props.onFold}>
+                <FoldGlyph open={false} px={18} />
+              </button>
+            )}
             <button className="primary" aria-label="고르기 끝" title="완료" onClick={props.onDone}>
               <Check size={17} />
             </button>

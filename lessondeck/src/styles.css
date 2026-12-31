@@ -444,9 +444,12 @@ button {
 /* 이전/다음 페이지 */
 .page-nav {
   position: absolute;
-  left: 50%;
+  /* 연습장(v1.8)이 열려 있으면 남은 폭의 가운데 */
+  right: calc(8px + var(--pad-w, 0px));
   bottom: 14px;
-  transform: translateX(-50%);
+  left: 8px;
+  width: max-content;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -454,7 +457,7 @@ button {
   background: var(--float-bg);
   border: 1px solid var(--panel-border);
   border-radius: 999px;
-  z-index: 4;
+  z-index: 5;
 }
 
 .page-nav button {
@@ -5362,7 +5365,7 @@ body:has(.select-bar) .toast {
 .lecture-skip {
   position: fixed;
   top: 8px;
-  left: 50%;
+  left: calc((100% - var(--pad-w, 0px)) / 2);
   z-index: 15;
   display: inline-flex;
   align-items: center;
@@ -13600,6 +13603,392 @@ body:has(.tm-panel) .toast {
   border: 2.5px dashed #5f3dc4;
   border-radius: 50%;
   content: "";
+}
+
+/* 임시 연습장 (v1.8): 펜 바·떠 있는 창보다 아래, 본문·페이지 넘기기보다 위 */
+.pad-host {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pad-host > * {
+  pointer-events: auto;
+}
+
+.pad-tab {
+  position: absolute;
+  top: 34%;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid var(--panel-border);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: var(--surface);
+  box-shadow: -2px 2px 8px rgba(40, 28, 16, 0.14);
+  color: var(--text-muted);
+  opacity: 0.8;
+  touch-action: none;
+}
+
+.pad-tab::after {
+  position: absolute;
+  inset: -8px 0 -8px -10px;
+  content: "";
+}
+
+.pad-tab svg {
+  width: 14px;
+}
+
+.pad-tab.used {
+  background: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+
+.scratch-pad {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-left: 1px solid var(--panel-border);
+  background: var(--surface);
+  box-shadow: -10px 0 28px rgba(40, 28, 16, 0.18);
+  animation: pad-in 0.2s ease-out;
+}
+
+.scratch-pad.pulling {
+  animation: none;
+}
+
+@keyframes pad-in {
+  from {
+    transform: translateX(60px);
+    opacity: 0.4;
+  }
+}
+
+.pad-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  z-index: 3;
+  width: 18px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.pad-grip::after {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 5px;
+  height: 54px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.7;
+  transform: translateY(-50%);
+  content: "";
+}
+
+.pad-head,
+.pad-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 6px 14px;
+}
+
+.pad-head {
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.pad-foot {
+  gap: 6px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.pad-head > i,
+.pad-foot > i {
+  flex: 1;
+}
+
+.pad-head strong {
+  margin: 0 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.pad-head button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+}
+
+.pad-head button:disabled,
+.pad-foot button:disabled {
+  opacity: 0.35;
+}
+
+.pad-turn {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pad-turn button {
+  width: 26px;
+}
+
+.pad-foot button,
+.pad-pickbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 11px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pad-foot button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pad-foot .danger {
+  color: var(--danger);
+}
+
+/* 종이는 어두운 화면에서도 희다 (펜 색이 흰 종이 기준) */
+.pad-sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fffefb;
+  touch-action: none;
+}
+
+.pad-sheet > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.pad-sheet.grid > div {
+  background: linear-gradient(#dfe7ee 1px, transparent 1px) 0 27px / 100% 28px, linear-gradient(90deg, #dfe7ee 1px, transparent 1px) 27px 0 / 28px 100%;
+}
+
+.pad-sheet.lined > div {
+  background: linear-gradient(#d5dfe8 1px, transparent 1px) 0 39px / 100% 40px;
+}
+
+.pad-ink {
+  position: absolute;
+  inset: 0;
+}
+
+.pad-pick {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.pad-pickbar {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+
+.pad-pickbar button {
+  background: var(--surface);
+  box-shadow: 0 4px 14px rgba(40, 28, 16, 0.2);
+}
+
+.pad-pickbar button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+}
+
+.pad-hint {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  width: 84%;
+  margin: 0;
+  color: #8b8378;
+  font-size: 14px;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pad-hint.top {
+  top: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* 접히는 필기 (v1.8) */
+.fold-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fold-icon {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  box-sizing: border-box;
+  max-width: 46%;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 10px 10px 10px 3px;
+  background: var(--fold);
+  box-shadow: 0 2px 7px rgba(40, 28, 16, 0.28);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fold-icon svg {
+  flex: none;
+}
+
+.fold-icon span {
+  overflow: hidden;
+  padding-right: 0.65em;
+  text-overflow: ellipsis;
+}
+
+.fold-icon:has(span) {
+  padding-left: 0.4em;
+}
+
+.fold-layer.interactive .fold-icon {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 손가락으로 누르기 쉽게 보이는 것보다 조금 넓게 */
+.fold-layer.interactive .fold-icon::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
+.fold-icon.open {
+  border-color: var(--fold);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--fold);
+}
+
+.fold-icon.moving {
+  z-index: 2;
+  cursor: grabbing;
+  box-shadow: 0 8px 18px rgba(40, 28, 16, 0.34);
+}
+
+.fold-icon:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fold-area {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--fold);
+  border-radius: 10px;
+  opacity: 0.75;
+  animation: fold-open 0.22s ease-out;
+}
+
+@keyframes fold-open {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.fold-badge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px 10px 10px 3px;
+  color: #fff;
+}
+
+.fold-card input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+}
+
+.fold-colors {
+  display: flex;
+  gap: 8px;
+}
+
+.fold-colors button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.fold-colors button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.fold-card .fn-actions .danger {
+  color: var(--danger);
 }
 
 /* 모을 자리 */

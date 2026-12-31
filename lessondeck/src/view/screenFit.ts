@@ -115,6 +115,9 @@ function fit(bar: HTMLElement, anchor: AnchorLike) {
   const z = parent.offsetWidth > 0 ? pr.width / parent.offsetWidth : 1;
   const ar = areaEl.getBoundingClientRect();
   const area: Rect = { left: ar.left + EDGE, top: ar.top + EDGE, right: ar.right - EDGE, bottom: ar.bottom - EDGE };
+  // 연습장(v1.8)이 덮은 폭은 뺀다 (좁게 남으면 그대로 겹친다)
+  const pad = areaEl.querySelector<HTMLElement>(".scratch-pad")?.getBoundingClientRect();
+  if (pad && pad.left - EDGE - area.left >= MIN_SIDE) area.right = Math.min(area.right, pad.left - EDGE);
   const pal = areaEl.querySelector<HTMLElement>(".pen-palette");
   const avoid = pal ? pal.getBoundingClientRect() : null;
   let a: Rect;

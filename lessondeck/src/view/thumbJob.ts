@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { DocRecord } from "../store/db";
+import { foldedInk } from "../doc/folds";
 import { openDoc, releaseDoc, setThumb } from "../store/docStore";
 import type { CoverChoice } from "../store/folders";
 import { snapshotPage, thumbTarget } from "./pageSnapshot";
@@ -29,7 +30,7 @@ async function rebuild(docId: string, need: string): Promise<void> {
     if (!target) return;
     // 원본을 아직 받지 못한 페이지는 나중에 (빈 그림을 남기지 않게)
     if ("asset" in target && opened.missingAssets.includes(target.asset)) return;
-    const url = await snapshotPage(target, opened.doc, opened.ink[target.id]?.present ?? []);
+    const url = await snapshotPage(target, opened.doc, foldedInk(target, opened.ink[target.id]?.present ?? []));
     if (url) await setThumb(docId, url, target.id);
   } finally {
     releaseDoc(opened.doc);

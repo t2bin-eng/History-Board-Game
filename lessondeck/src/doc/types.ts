@@ -250,6 +250,22 @@ export type StickerVideo = { asset: string } | { url: string };
 /** 수식·함수 그래프 (v0.80, SPEC 5장 stickers "수식·함수 그래프") */
 export type MathSpec = MathSpecFormula | ({ kind: "graph" } & GraphSpec);
 
+/**
+ * 접히는 필기 (v1.8, SPEC 5장): 획(Stroke.fold)의 묶음 하나와 그 아이콘. 획은 페이지 필기에 그대로 있고, 접혀 있으면 화면에서 빠진다.
+ * 이 id를 가진 획이 하나도 없으면 없는 것으로 본다 (접기를 실행 취소한 것)
+ */
+export interface Fold {
+  id: string;
+  /** 아이콘의 왼쪽 위 (페이지 0~1) */
+  x: number;
+  y: number;
+  /** 아이콘 옆 짧은 이름 */
+  name?: string;
+  color?: string;
+  /** 펼쳐 둠. 없으면 접힘 */
+  open?: true;
+}
+
 /** 자른 고리 (v0.77): 자르기 전 원래 페이지의 0~1 점들, 닫는 점은 적지 않는다 */
 export type CutRing = [number, number][];
 
@@ -283,6 +299,8 @@ export type Page = (
   stickers?: Sticker[];
   /** 가위로 자른 모양 (v0.77, pdf·image·blank만) */
   cut?: PageCut;
+  /** 접히는 필기 (v1.8, doc/folds) */
+  folds?: Fold[];
 };
 
 /** iframe으로 띄우는 페이지 (화면 비율을 고를 수 있음) */

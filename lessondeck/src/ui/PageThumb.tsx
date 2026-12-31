@@ -14,6 +14,7 @@ import { baseRect, FULL_FRAME, isGrown, union, within } from "../doc/pageCut";
 import { paintStickers } from "../view/stickerPaint";
 import { loadBoxFonts } from "../view/textMeasure";
 import { boxesOf } from "../doc/boxes";
+import { foldedInk } from "../doc/folds";
 import { templateUrl } from "../doc/templates";
 
 interface Props {
@@ -29,7 +30,9 @@ interface Props {
 /** 획이 바뀐 뒤 썸네일을 다시 그리기까지 (ms, v0.67.3) */
 const THUMB_INK_DELAY = 350;
 
-export const PageThumb = memo(function PageThumb({ page, doc, strokes, width, live = true }: Props) {
+export const PageThumb = memo(function PageThumb({ page, doc, strokes: allStrokes, width, live = true }: Props) {
+  // 접어 둔 필기(v1.8)는 축소 그림에서도 빠진다
+  const strokes = foldedInk(page, allStrokes);
   const height = Math.round(width / pageAspect(page, doc.assets));
   const hostRef = useRef<HTMLDivElement>(null);
   const inkRef = useRef<HTMLCanvasElement>(null);

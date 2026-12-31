@@ -1,6 +1,7 @@
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { arrowsOf } from "../doc/arrows";
 import { boxesOf } from "../doc/boxes";
+import { foldedMask } from "../doc/folds";
 import { classHidden, readClassLayers, shownPage, visibleStrokes } from "../doc/layers";
 import { baseRect, frameOf, isGrown, voidPaths } from "../doc/pageCut";
 import { parseHex } from "../doc/colors";
@@ -320,9 +321,11 @@ export async function buildStoredPdf(
   if (!opened) throw new Error("문서를 열 수 없습니다");
   try {
     // 학생용 (v1.6): 교실 화면에 보이기로 한 레이어만
-    const hidden = choice.layers === "student" ? classHidden(readClassLayers(opened.doc.classLayers), false) : 0;
-    const pages = pdfPages(opened.doc, choice.includeHidden).map((p) => shownPage(p, hidden));
-    const bytes = await buildPdf(opened.doc, (id) => visibleStrokes(opened.ink[id]?.present ?? [], hidden), { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress });
+    // 접어 둔 필기(v1.8)도 뺀다. 모두 넣을 때는 펼친 모습으로
+    const base = classHidden(readClassLayers(opened.doc.classLayers), false);
+    const hidden = new Map(choice.layers === "student" ? opened.doc.pages.map((p) => [p.id, foldedMask(base, p)]) : []);
+    const pages = pdfPages(opened.doc, choice.includeHidden).map((p) => shownPage(p, hidden.get(p.id) ?? 0));
+    const bytes = await buildPdf(opened.doc, (id) => visibleStrokes(opened.ink[id]?.present ?? [], hidden.get(id) ?? 0), { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress });
     return { bytes, title: opened.doc.title, pages: pages.length };
   } finally {
     releaseDoc(opened.doc);

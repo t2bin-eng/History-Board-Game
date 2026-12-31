@@ -1,10 +1,10 @@
 import { AlarmClock, BellOff, Check, CircleCheck, Crop, ExternalLink, Eye, EyeOff, Layers, Link2, ListChecks, Mic, Pin, PinOff, Play, RotateCcw, Square, Trash2, Undo2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { addDays, dayLabel, fnMeta, nextReview, pageRanges, REVIEW_DAYS, reviewDue, timeLabel } from "../doc/stickerFn";
 import type { StickerFn } from "../doc/types";
-import { onBackPress } from "../lib/nativeShell";
 import { fnIcon } from "../view/FnLayer";
+import { useCard } from "./useCard";
 
 // 기능 스티커의 작은 창 (v1.4, SPEC 6장 "기능 스티커"): 메모와, 그 기능에서 고를 것들
 
@@ -45,7 +45,6 @@ export function FnCard(p: Props) {
   const { id, fn } = p;
   const meta = fnMeta(fn.kind);
   const ref = useRef<HTMLElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [note, setNote] = useState(fn.note ?? "");
   const noteRef = useRef(note);
   noteRef.current = note;
@@ -57,53 +56,11 @@ export function FnCard(p: Props) {
     if (text !== (fn.note ?? "")) p.onPatch({ note: text || undefined });
   };
   useEffect(() => () => save.current(), []);
-  const close = useRef(p.onClose);
-  close.current = p.onClose;
-
-  // 스티커 옆에: 오른쪽 → 왼쪽 → 화면 안
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const at = document.querySelector<HTMLElement>(`.page.current [data-fn="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-    if (!el) return;
-    const place = () => {
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const a = at ?? new DOMRect(vw / 2, vh / 3, 0, 0);
-      const left = a.right + 12 + w <= vw - 8 ? a.right + 12 : a.left - 12 - w >= 8 ? a.left - 12 - w : Math.max(8, Math.min(vw - w - 8, a.left));
-      setPos({ left, top: Math.max(8, Math.min(vh - h - 8, a.top - 12)) });
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [id]);
-
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Element;
-      if (ref.current?.contains(t) || t.closest?.(".toast")) return;
-      close.current();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      close.current();
-    };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    const off = onBackPress(() => close.current());
-    return () => {
-      window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
-      off();
-    };
-  }, []);
+  const place = useCard(ref, `.page.current [data-fn="${CSS.escape(id)}"]`, p.onClose);
 
   const collects = ["star", "question", "exam", "wrong", "idea", "review", "done"].includes(fn.kind);
   return createPortal(
-    <section ref={ref} className="fn-card" role="dialog" aria-label={`${meta.name} 스티커`} style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }} data-no-gesture>
+    <section ref={ref} className="fn-card" role="dialog" aria-label={`${meta.name} 스티커`} style={place} data-no-gesture>
       <header>
         <img src={fnIcon(fn.kind)} alt="" />
         <div>

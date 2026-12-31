@@ -39,6 +39,8 @@ export interface Stroke {
   rings?: number[][];
   /** 필기 레이어 (v1.6, doc/layers): 2~5. 없으면 1 기본 판서 */
   layer?: number;
+  /** 접히는 필기 (v1.8, doc/folds): 이 획이 든 묶음 — 페이지 folds의 id */
+  fold?: string;
 }
 
 /** 펜 종류 (v0.41, SPEC 5장 "펜 종류·불투명도") */

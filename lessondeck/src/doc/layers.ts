@@ -49,7 +49,7 @@ export function toLayer<T extends Layered>(x: T, layer: LayerId): T {
 
 // ── 감출 레이어 ──
 
-/** 감출 레이어들: 레이어 n이면 1 << n */
+/** 감출 레이어들: 레이어 n이면 1 << n. 64부터의 자리는 접어 둔 필기(v1.8, withFolds) */
 export type LayerMask = number;
 export const ALL_LAYERS: LayerMask = LAYER_IDS.reduce((m, id) => m | (1 << id), 0);
 
@@ -58,9 +58,27 @@ export const maskOf = (ids: Iterable<LayerId>): LayerMask => {
   for (const id of ids) m |= 1 << id;
   return m;
 };
-export const isHiddenIn = (hidden: LayerMask, x: Layered): boolean => (hidden & (1 << layerOf(x))) !== 0;
+export const isHiddenIn = (hidden: LayerMask, x: Layered & { fold?: string }): boolean => (hidden & (1 << layerOf(x))) !== 0 || (x.fold !== undefined && hidden >= FOLD_BIT && foldSets[hidden >> FOLD_SHIFT].has(x.fold));
 export const hidesLayer = (hidden: LayerMask, id: LayerId): boolean => (hidden & (1 << id)) !== 0;
 export const withLayer = (hidden: LayerMask, id: LayerId, hide: boolean): LayerMask => (hide ? hidden | (1 << id) : hidden & ~(1 << id));
+
+// 접어 둔 필기 (v1.8, doc/folds): 접힌 묶음의 id들을 번호로 바꿔 감춤 값의 윗자리에 싣는다.
+// 감춘 레이어와 똑같이 다뤄진다 — 화면·지우개·올가미·교실 화면에서 빠지고, 어떤 고치기로도 사라지지 않는다
+const FOLD_SHIFT = 6;
+const FOLD_BIT = 1 << FOLD_SHIFT;
+const foldSets: ReadonlySet<string>[] = [new Set()];
+const foldNos = new Map<string, number>([["", 0]]);
+
+/** 접힌 묶음들도 감추는 값. 같은 묶음들이면 늘 같은 값 */
+export function withFolds(hidden: LayerMask, closed: readonly string[]): LayerMask {
+  const key = [...closed].sort().join("|");
+  let no = foldNos.get(key);
+  if (no === undefined) {
+    foldNos.set(key, (no = foldSets.length));
+    foldSets.push(new Set(closed));
+  }
+  return (hidden & (FOLD_BIT - 1)) | (no << FOLD_SHIFT);
+}
 
 /** 저장된 "교실 화면에 보일 레이어" → 목록 (없거나 틀리면 기본 판서만) */
 export function readClassLayers(v: unknown): LayerId[] {
@@ -188,10 +206,10 @@ export function layerCounts(page: Page | undefined, strokes: readonly Stroke[]):
   return n;
 }
 
-/** 문서가 기본 판서 말고 다른 레이어를 쓰는지 */
+/** 문서가 기본 판서 말고 다른 레이어나 접히는 필기(v1.8)를 쓰는지: 학생용 PDF가 모두 넣은 것과 다르다 */
 export function usesLayers(pages: readonly Page[], inkOf: (pageId: string) => readonly Stroke[]): boolean {
   const upper = (x: Layered) => layerOf(x) !== 1;
-  return pages.some((p) => p.boxes?.some((b) => !b.veil && upper(b)) || p.stickers?.some(upper) || inkOf(p.id).some(upper));
+  return pages.some((p) => p.boxes?.some((b) => !b.veil && upper(b)) || p.stickers?.some(upper) || inkOf(p.id).some((s) => upper(s) || (s.fold !== undefined && !!p.folds)));
 }
 
 /** 글상자 하나를 그 레이어로 (베일은 그대로) */

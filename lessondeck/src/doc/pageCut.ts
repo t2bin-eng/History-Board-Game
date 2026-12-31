@@ -2,7 +2,7 @@ import type { PageSize } from "../ink/geometry";
 import { hasRings } from "../ink/rings";
 import { pointInPolygon, strokesBounds, transformStrokes, type Affine, type Pt } from "../ink/selection";
 import type { Stroke } from "../ink/types";
-import { newId, newPageId, type BoxArrow, type CutRing, type Page, type PageCut, type Sticker, type TextBox } from "./types";
+import { newId, newPageId, type BoxArrow, type CutRing, type Fold, type Page, type PageCut, type Sticker, type TextBox } from "./types";
 
 // 가위 (v0.77, SPEC 5장 "자른 페이지" · 6장 "가위"): 올가미처럼 두른 고리로 페이지를 조각과 나머지로 나눈다.
 // 고리와 틀은 늘 자르기 전 원래 페이지의 0~1. 화면·저장소와 무관한 순수 함수만 둔다.
@@ -502,6 +502,8 @@ export function mover(F: Frame, G: Frame, baseAspect: number, ctx: CutContext) {
             ...(s.fn?.area ? { fn: { ...s.fn, area: { x: round5(x(s.fn.area.x)), y: round5(y(s.fn.area.y)), w: round5(s.fn.area.w * k), h: round5((s.fn.area.h * F.h) / G.h) } } } : {}),
           },
     arrow: (a: BoxArrow): BoxArrow => (same || !a.at ? a : { ...a, at: [round5(x(a.at[0])), round5(y(a.at[1]))] }),
+    // 접힌 필기 아이콘 (v1.8): 필기와 함께, 종이 밖으로 나가지 않게
+    fold: (f: Fold): Fold => (same ? f : { ...f, x: Math.min(0.95, Math.max(0, round5(x(f.x)))), y: Math.min(0.97, Math.max(0, round5(y(f.y)))) }),
   };
 }
 
@@ -570,6 +572,11 @@ export function cutPage(page: Page, strokes: Stroke[], ring: readonly Pt[], ctx:
       next.stickers = page.stickers
         .filter((s) => where.get(s.id) === side || where.get(s.id) === "both")
         .map((s) => move.sticker(side === "in" && where.get(s.id) === "both" ? { ...s, id: newId("s") } : s));
+    if (page.folds) {
+      const here = new Set(ink.map((s) => s.fold));
+      next.folds = page.folds.filter((f) => here.has(f.id)).map(move.fold);
+      if (!next.folds.length) delete next.folds;
+    }
     return { page: next, strokes: move.strokes(ink) };
   };
 
@@ -611,6 +618,7 @@ export function reframe(page: Page, strokes: Stroke[], cut: PageCut | undefined,
   if (page.boxes) next.boxes = page.boxes.map(move.box);
   if (page.arrows) next.arrows = page.arrows.map(move.arrow);
   if (page.stickers) next.stickers = page.stickers.map(move.sticker);
+  if (page.folds) next.folds = page.folds.map(move.fold);
   return { page: next, strokes: move.strokes(strokes) };
 }
 

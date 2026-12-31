@@ -199,6 +199,11 @@ import { canGrow, type GrowSide } from "./doc/pageGrow";
 import { GrowPanel } from "./ui/GrowPanel";
 import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
 import { FnCard } from "./ui/FnCard";
+import { FoldCard } from "./ui/FoldCard";
+import { ScratchPad, type PadInk } from "./ui/ScratchPad";
+import { clearSpot, openPad, setPadPrefs, usePadPrefs } from "./lib/scratchPad";
+import { FoldLayer } from "./view/FoldLayer";
+import { useFolds } from "./view/useFolds";
 import { AreaBanner, AreaPicker } from "./view/AreaPicker";
 import { fnIcon, FnLayer } from "./view/FnLayer";
 import { PinBoard } from "./view/PinBoard";
@@ -232,6 +237,7 @@ import {
   type LayerId,
   type LayerMask,
 } from "./doc/layers";
+import { foldedInk, foldedMask, foldInk, foldsOf, isOpen, plain, withoutFolds } from "./doc/folds";
 import { closeClassScreen, openClassScreen, stepAside, useClassScreen } from "./class/classLink";
 import { useClassFeed } from "./class/useClassFeed";
 import { LayerDot, LayerPanel } from "./ui/LayerPanel";
@@ -641,7 +647,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 웹앱·동영상 쪽에서는 안드로이드의 교실 화면이 비켜 이 태블릿을 그대로 비춘다 (SPEC 6장 "교실 화면") */
   const aside = isNativeApp && cls.on && !aiMode && isInteractivePage(currentPage);
   const mirrored = !aiMode && ((lecture && !cls.on) || aside);
-  const hiddenIn = (pageId: string): LayerMask => (mirrored ? classHidden(classLayers, answered.has(pageId)) : myHidden);
+  /** 접히는 필기 (v1.8): 접힌 것은 감춘 레이어처럼 다룬다 */
+  const folds = useFolds({ doc, docRef, inkRef, setDoc, setInk, passing: lecture || reading });
+  const joinFoldRef = useRef(folds.join);
+  joinFoldRef.current = folds.join;
+  const hiddenLayers = (pageId: string): LayerMask => (mirrored ? classHidden(classLayers, answered.has(pageId)) : myHidden);
+  const hiddenIn = (pageId: string): LayerMask => folds.mask(hiddenLayers(pageId), pageId);
   const hiddenInRef = useRef(hiddenIn);
   hiddenInRef.current = hiddenIn;
   const pageHidden = currentPage ? hiddenIn(currentPage.id) : 0;
@@ -980,7 +991,13 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const d = docRef.current;
     const book = inkRef.current;
     // 학생용 (v1.6): 교실에서 본 대로 — 교실에 보이는 레이어, 정답을 공개한 쪽은 정답까지
-    const hiddenOf = (id: string) => (choice.layers === "student" ? classHidden(readClassLayers(d.classLayers), answeredRef.current.has(id)) : 0);
+    const hiddenOf = (id: string) =>
+      choice.layers === "student"
+        ? foldedMask(
+            classHidden(readClassLayers(d.classLayers), answeredRef.current.has(id)),
+            d.pages.find((p) => p.id === id),
+          )
+        : 0;
     const pages = pdfPages(d, choice.includeHidden).map((p) => shownPage(p, hiddenOf(p.id)));
     const bytes = await buildPdf(d, (id) => visibleStrokes(book[id]?.present ?? NO_STROKES, hiddenOf(id)), { pages, veil: choice.veil, missingAssets: opened.missingAssets, onProgress: progress });
     await shareOrDownload(new Blob([bytes as BlobPart], { type: "application/pdf" }), `${safeFileName(d.title)}${choice.layers === "student" ? " 학생용" : ""}.pdf`);
@@ -1341,7 +1358,10 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       setInk((b) => (b[pageId] ? { ...b, [pageId]: { ...b[pageId], present: [...b[pageId].present] } } : { ...b, [pageId]: { past: [], present: [], future: [] } }));
       return;
     }
-    setInk((b) => applyInk(b, pageId, fullAction(b[pageId]?.present ?? NO_STROKES, { type: how ?? "commit", strokes: next }, hidden)));
+    setInk((b) => {
+      const all = b[pageId]?.present ?? NO_STROKES;
+      return applyInk(b, pageId, fullAction(all, { type: how ?? "commit", strokes: how ? next : joinFoldRef.current(pageId, visibleStrokes(all, hidden), next) }, hidden));
+    });
   }, []);
   const onCommit = useCallback((next: Stroke[], how?: "retract") => void (currentIdRef.current && onCommitPage(currentIdRef.current, next, how)), [onCommitPage]);
   const onScrollCurrent = useCallback((pageId: string) => setCurrentId(pageId), []);
@@ -1564,7 +1584,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     const sh = inkShift();
     const atPx: [number, number] | null = at ? [(at.x + sh.x) * to.width, (at.y + sh.y) * to.height] : null;
     const m = pasteAffine(c.strokes, from, to, atPx, nudge);
-    return transformStrokes(c.strokes, m, from, to).map((s) => ({ ...s, id: newId("s") }));
+    return transformStrokes(c.strokes, m, from, to).map((s) => ({ ...plain(s), id: newId("s") }));
   };
   const pasteInk = (c: InkClip, at?: { x: number; y: number }) => {
     const here = c.docId === docRef.current.id && c.pageId === currentIdRef.current;
@@ -1597,6 +1617,14 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (!selection) return;
     commitSelection(selectedStrokes(), undefined, reorderStrokes(strokesRef.current, selection.ids, to));
     showToast(to === "front" ? "고른 필기를 맨 앞으로 옮겼습니다" : "고른 필기를 맨 뒤로 옮겼습니다");
+  };
+  /** 접기 (v1.8): 고른 필기를 아이콘 하나로 */
+  const foldSelection = () => {
+    const g = pageGeometry();
+    if (!selection || !g || !folds.fold(selection.pageId, selection.ids, g.size)) return;
+    setSelection(null);
+    setSelDragging(false);
+    showToast("필기를 접었습니다. 아이콘을 누르면 펼쳐지고, 길게 누르면 이름을 붙일 수 있습니다");
   };
   // 다른 페이지로 가거나, 고른 획이 다른 데서 바뀌면(실행 취소·지우개·동기화) 놓는다
   useEffect(() => {
@@ -1833,11 +1861,11 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   useEffect(() => {
     stepAside(aside);
   }, [aside]);
-  const classMask = currentPage ? classHidden(classLayers, answered.has(currentPage.id)) : 0;
+  const classMask = currentPage ? folds.mask(classHidden(classLayers, answered.has(currentPage.id)), currentPage.id) : 0;
   useClassFeed({
     on: cls.on && !aiMode && !aside,
     doc,
-    page: currentPage ? shownPage(currentPage, classMask) : null,
+    page: currentPage ? withoutFolds(shownPage(currentPage, classMask)) : null,
     strokes: visibleStrokes(pageInk?.present ?? NO_STROKES, classMask),
     hidden: classMask,
     revealed,
@@ -2893,7 +2921,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
       // 올가미로 복사한 필기 (v0.43): 그 획을 담은 빈 페이지 (가로 기준 같은 크기·자리)
       const to = { width: 1000, height: 1000 / blank.aspect };
       const from = { width: 1000, height: 1000 * c.clip.aspect };
-      const strokes = transformStrokes(c.clip.strokes, pasteAffine(c.clip.strokes, from, to, null, false), from, to).map((s) => ({ ...s, id: newId("s") }));
+      const strokes = transformStrokes(c.clip.strokes, pasteAffine(c.clip.strokes, from, to, null, false), from, to).map((s) => ({ ...plain(s), id: newId("s") }));
       setDoc((d) => ({ ...d, pages: insertPages(d.pages, index, [blank]) }));
       setInk((b) => ({ ...b, [blank.id]: { past: [], present: strokes, future: [] } }));
     } else if (c.kind === "boxes") {
@@ -3009,6 +3037,77 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     );
   };
 
+  /** 임시 연습장의 필기층 (v1.8): 지금 펜·지우개 그대로, 본문에 쓸 때와 같은 굵기로. 가위로는 쓸 수 없으니 펜으로 */
+  const renderPadInk = ({ strokes, page: p, scale, picking, onCommit, onLasso }: PadInk) => (
+    <InkCanvas
+      key={lowLatency ? "ll" : "std"}
+      page={p}
+      zoom={1}
+      strokes={strokes}
+      tool={picking ? "lasso" : tool === "scissors" ? activePreset.tool : tool}
+      color={activePreset.color}
+      width={activePreset.width * scale}
+      eraserSize={eraserSize * scale}
+      eraserTarget={eraserTarget}
+      eraserMode={eraserMode}
+      straightLine={activePreset.tool === "highlighter" && !!activePreset.straight}
+      fixedWidth={evenPen}
+      nib={activePreset.tool === "pen" ? activePreset.nib : undefined}
+      opacity={activePreset.tool === "pen" ? activePreset.opacity : undefined}
+      stabilize={stabilize}
+      penButton={penButton}
+      buttonHighlighter={buttonHighlighter ? { ...buttonHighlighter, width: buttonHighlighter.width * scale } : undefined}
+      fingerDraw={fingerDraw}
+      lowLatency={lowLatency}
+      straighten={straighten}
+      shapeOnLift={shapeOnLift}
+      beautify={beautify}
+      active
+      onCommit={onCommit}
+      onLasso={onLasso}
+      shapeTool={shapeTool}
+    />
+  );
+  /** 연습장에서 본문으로 (v1.8): 화면에서 보이던 크기 그대로, 연습장에 가리지 않은 자리 가운데에 */
+  const insertPad = (list: Stroke[], from: PageSize, covered: number) => {
+    const g = pageGeometry();
+    const area = document.querySelector(".page-area")?.getBoundingClientRect();
+    const b = strokesBounds(list, from);
+    if (!g || !area || !b || !g.rect.width) return;
+    const fit = Math.min(1, (g.rect.width * 0.94) / (b.x1 - b.x0), (g.rect.height * 0.94) / (b.y1 - b.y0));
+    const w = (b.x1 - b.x0) * fit;
+    const h = (b.y1 - b.y0) * fit;
+    // 화면에 보이는 종이 (좁으면 종이 안에서 넘치는 만큼 넓힌다). 이미 있는 필기·글상자·스티커와 겹치지 않는 자리로
+    const span = (lo: number, hi: number, len: number, min: number, max: number): [number, number] =>
+      hi - lo >= len ? [lo, hi] : [Math.max(min, Math.min(lo, max - len)), Math.max(min, Math.min(lo, max - len)) + len];
+    const [x0, x1] = span(Math.max(area.left, g.rect.left) + 6, Math.min(area.right - covered, g.rect.right) - 6, w, g.rect.left, g.rect.right);
+    const [y0, y1] = span(Math.max(area.top, g.rect.top) + 6, Math.min(area.bottom, g.rect.bottom) - 6, h, g.rect.top, g.rect.bottom);
+    const z = g.rect.width / g.size.width;
+    const taken = [
+      ...shownStrokes(strokesRef.current).flatMap((s) => {
+        const t = strokesBounds([s], g.size, 0);
+        return t ? [{ x0: g.rect.left + t.x0 * z, y0: g.rect.top + t.y0 * z, x1: g.rect.left + t.x1 * z, y1: g.rect.top + t.y1 * z }] : [];
+      }),
+      ...[...document.querySelectorAll(".page.current :is([data-box-id], [data-sticker-id], .fold-icon)")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+      }),
+    ];
+    const at = clearSpot(w, h, { x0, y0, x1, y1 }, taken);
+    const sh = inkShift();
+    const k = fit / z;
+    const tx = (at.x - g.rect.left) / z + sh.x * g.size.width - k * b.x0;
+    const ty = (at.y - g.rect.top) / z + sh.y * g.size.height - k * b.y0;
+    const placed = transformStrokes(list, [k, 0, 0, k, tx, ty], from, g.size).map((s) => pastedHere({ ...plain(s), id: newId("s") }));
+    inkAction({ type: "commit", strokes: [...strokesRef.current, ...placed] });
+    if (lecture) showToast("본문에 넣었습니다", { label: "실행 취소", run: () => undoRef.current() });
+    else {
+      letGo();
+      selectStrokes(placed);
+      showToast("본문에 넣었습니다. 끌어서 자리를 옮기세요");
+    }
+  };
+
   const pasteHereLabel = (): string => (!aiMode && !preferSystem() && getClip()?.kind === "pages" ? "페이지 붙여넣기" : "붙여넣기");
 
   // 길게 누르기(펜·손가락)·오른쪽 클릭: 글상자 위면 상자 메뉴, 아니면 페이지 메뉴
@@ -3068,6 +3167,12 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   const quizItem = { label: "베일 형성평가", note: "베일로 가린 곳만 모아 문제로", icon: <ListChecks size={18} />, onSelect: openQuiz };
   const quizReady = useMemo(() => doc.pages.some((p) => !doc.hidden.includes(p.id) && canQuiz(p) && p.boxes?.some((b) => b.veil)), [doc.pages, doc.hidden]);
   const timeItem = (pageId?: string) => ({ label: "필기 타임머신", short: "타임머신", note: "필기한 과정을 돌려 보고 재생하기", icon: <History size={18} />, onSelect: () => openTimeMachine(pageId) });
+  const padTab = usePadPrefs().tab;
+  const openScratch = () => {
+    const area = document.querySelector(".page-area");
+    if (area) openPad({ width: area.clientWidth, height: area.clientHeight });
+  };
+  const padItem = { label: "연습장", note: "계산·낙서 뒤 버리거나 본문에", icon: <NotebookPen size={18} />, onSelect: openScratch };
   const toolsItem = { label: "수업 도구", note: "타이머 · 초시계 · 번호 뽑기", icon: <Timer size={18} />, onSelect: openClassTools };
   const menuGroups = (): { title?: string; quick?: MenuRow; groups: MenuGroups } => {
     if (!menu) return { groups: [] };
@@ -3414,6 +3519,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 ? { label: "강의 끝내기", icon: <Minimize2 size={18} />, hint: "Esc", onSelect: exitLecture }
                 : { label: "강의 모드", icon: <Presentation size={18} />, hint: "F5", onSelect: enterLecture }),
             !aiMode && toolsItem,
+            !aiMode && padItem,
             !paletteOpen && { label: "펜 바 보이기", icon: <Palette size={18} />, onSelect: () => setPaletteOpen(true) },
             !aiMode && onAi && { label: "AI로 보내기", icon: <AiIcon size={18} />, onSelect: () => void startAi() },
           ],
@@ -3441,6 +3547,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         ],
         [
           !aiMode && toolsItem,
+          !aiMode && padItem,
           !aiMode && quizItem,
           !aiMode && collectItem,
           !aiMode && bookItem,
@@ -3462,6 +3569,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   },
                 },
                 { label: "펜 바", icon: <PenTool size={18} />, checked: paletteOpen, onSelect: () => setPaletteOpen((v) => !v) },
+                !aiMode && { label: "연습장 손잡이", icon: <NotebookPen size={18} />, checked: padTab, onSelect: () => setPadPrefs({ tab: !padTab }) },
                 { label: "페이지 바", icon: <PanelLeft size={18} />, checked: pagePanelOpen, onSelect: () => setPagePanelOpen((v) => !v) },
               ],
               [{ label: "테마 · 화면 밝기", short: "테마", icon: <Palette size={18} />, onSelect: () => setThemeOpen(true) }],
@@ -4154,6 +4262,22 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   onTap={fns.tap}
                   onMove={(id, x, y) => editSticker(id, (pages, pageId) => patchSticker(pages, pageId, id, { x, y }))}
                 />
+                {!aiMode && page.folds && (
+                  <FoldLayer
+                    page={page}
+                    size={size}
+                    strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenLayers(page.id))}
+                    flips={folds.flips}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                    fixed={lecture || reading}
+                    onToggle={(id) => folds.toggle(page.id, id)}
+                    onMove={(id, x, y) => folds.patch(page.id, id, { x, y })}
+                    onCard={(id) => {
+                      setCurrentId(page.id);
+                      folds.openCard(page.id, id);
+                    }}
+                  />
+                )}
                 {fns.picking && <AreaPicker onPick={(r) => fns.picked(page.id, r.area, r.at)} />}
                 {!aiMode && (
                   <InstrumentLayer
@@ -4254,6 +4378,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                       onRecolor={recolorSelection}
                       onRewidth={rewidthSelection}
                       onOrder={reorderSelection}
+                      onFold={aiMode || isInteractivePage(page) ? undefined : foldSelection}
                       onDone={() => setSelection(null)}
                     />
                   );
@@ -4448,6 +4573,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             />
           )}
           {!aiMode && <ClassTools />}
+          {!aiMode && <ScratchPad render={renderPadInk} onInsert={reading || !currentPage ? undefined : insertPad} pageWidth={() => pageGeometry()?.rect.width ?? 0} />}
           {!aiMode && <SearchPanel />}
           {timeOpen && currentPage && !aiMode && (
             <Suspense fallback={null}>
@@ -5130,6 +5256,31 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
         </Suspense>
       )}
       {(() => {
+        const at = folds.card;
+        const fold = at && at.pageId === currentPage?.id ? foldsOf(currentPage).find((f) => f.id === at.id) : undefined;
+        const count = fold ? (foldInk(pageInk?.present ?? NO_STROKES).get(fold.id)?.length ?? 0) : 0;
+        if (!at || !fold || !count) return null;
+        return (
+          <FoldCard
+            key={fold.id}
+            fold={fold}
+            open={isOpen(fold, folds.flips)}
+            count={count}
+            onPatch={(p) => folds.patch(at.pageId, fold.id, p)}
+            onToggle={() => {
+              folds.toggle(at.pageId, fold.id);
+              folds.closeCard();
+            }}
+            onRelease={() => {
+              folds.release(at.pageId, fold.id);
+              showToast("묶음을 풀었습니다. 필기는 제자리에 그대로 있습니다", { label: "실행 취소", run: () => undoRef.current() });
+            }}
+            onDelete={() => showToast(`접힌 필기 ${folds.remove(at.pageId, fold.id)}획을 지웠습니다`, { label: "실행 취소", run: () => undoRef.current() })}
+            onClose={folds.closeCard}
+          />
+        );
+      })()}
+      {(() => {
         const found = fns.card && !fns.picking ? findSticker(fns.card) : null;
         const fn = fnOf(found?.sticker);
         if (!found || !fn || found.page.id !== currentPage?.id) return null;
@@ -5434,7 +5585,7 @@ async function updateThumb(doc: DocState, ink: InkBook) {
   try {
     const target = thumbTarget(doc, await docThumbPage(doc.id));
     if (!target) return;
-    const strokes = ink[target.id]?.present ?? [];
+    const strokes = foldedInk(target, ink[target.id]?.present ?? []);
     const last = thumbMade.get(doc.id);
     if (last && last.page === target && last.strokes === strokes && last.pages === doc.pages && last.assets === doc.assets && last.hidden === doc.hidden) return;
     const url = await snapshotPage(target, doc, strokes);
