@@ -25,6 +25,21 @@ import { LASSO_TAP_PX } from "./selection";
 import { doubleTapVerdict, inkSize, INK_SIZE_KEEP, INK_SIZE_MS, sameSpotRadius, tapWhileWriting, TAP_MS, TAP_PX, VERDICT_LABEL, writingSmall } from "./doubleTap";
 import type { InkPoint, PenNib, Stroke, Tool } from "./types";
 
+/** 픽셀 지우개 (v1.2): 다각형 계산은 이 지우개를 쓸 때만 불러온다 */
+let pixel: typeof import("./pixelErase") | null = null;
+let pixelLoading: Promise<void> | null = null;
+function loadPixelErase() {
+  pixelLoading ??= import("./pixelErase").then(
+    (m) => {
+      pixel = m;
+    },
+    (err) => {
+      pixelLoading = null;
+      console.error("픽셀 지우개를 불러오지 못했습니다", err);
+    },
+  );
+}
+
 interface Props {
   page: PageSize;
   /** 손가락으로 확대한 배율. 확대가 끝나면 이 배율에 맞춰 캔버스를 선명하게 다시 그린다. */
@@ -36,7 +51,7 @@ interface Props {
   eraserSize: number;
   /** 지우개가 지울 것 (v0.32): 전부 · 펜 필기만 · 형광펜만 */
   eraserTarget?: EraserTarget;
-  /** 지우는 방법 (v0.40): 획 통째로(기본) · 문지른 부분만 */
+  /** 지우는 방법 (v0.40): 획 통째로(기본) · 문지른 부분만 · 픽셀 단위(v1.2) */
   eraserMode?: EraserMode;
   /** 지금 펜 바 펜의 설정 (v0.33): 형광펜 곧게 긋기 · 펜 고른 굵기 */
   straightLine?: boolean;
@@ -100,6 +115,8 @@ interface Gesture {
   viaDown: boolean;
   /** 지우개가 마지막으로 지나간 자리 (페이지 px). 빠르게 쓸어도 사이를 빠뜨리지 않게 이어서 지운다 */
   lastErase: { x: number; y: number } | null;
+  /** 픽셀 지우개를 불러오는 동안 지나간 자리 (v1.2) */
+  eraseWait: { x: number; y: number }[];
   /** 도형 보정: 멈춘 자리(화면 px)와 타이머 */
   holdAt: { x: number; y: number };
   /** 멈춘 자리에서 지나간 길이 재기 (v0.79, 작은 획만) */
@@ -268,6 +285,10 @@ export function InkCanvas(props: Props) {
     if (!drawn && (resized || changed)) redraw(ls, strokes, page);
     showHighlights(ls);
   }, [props.page, props.strokes, props.zoom]);
+
+  useEffect(() => {
+    if (props.eraserMode === "pixel") loadPixelErase();
+  }, [props.eraserMode]);
 
   // 선명한 창 (v0.50, SPEC 6장 "확대한 필기"): 페이지 전체 캔버스는 픽셀 수 상한(MAX_INK_PIXELS) 때문에 크게 확대하면 흐려진다.
   // 확대 배율이 그 상한을 넘으면, 보이는 자리(+ 여유)만 실제 배율로 그리는 캔버스를 위에 두고 아래 전체 캔버스는 그 자리를 가린다.
@@ -610,7 +631,27 @@ export function InkCanvas(props: Props) {
       const r = unitsToPx(propsRef.current.eraserSize, p);
       let changed = false;
       const target = propsRef.current.eraserTarget ?? "all";
-      const area = propsRef.current.eraserMode === "area";
+      const mode = propsRef.current.eraserMode;
+      const area = mode === "area";
+      // 픽셀 단위 (v1.2): 지난 자리에서 여기까지 쓸고 간 모양을 획의 외곽선에서 뺀다.
+      // 이미 깎인 획은 "문지른 부분만"으로도 이렇게 (가운데 선이 없다)
+      if (mode === "pixel" || (area && g.working.some((st) => st.rings))) {
+        const at = events.map((ev) => toPagePx(ev, g.rect));
+        if (!pixel) {
+          loadPixelErase();
+          // 불러오는 짧은 동안 지나간 자리는 모아 두었다가 함께
+          g.eraseWait.push(...at);
+        } else {
+          const path = [...(g.lastErase ? [g.lastErase] : []), ...g.eraseWait, ...at];
+          g.eraseWait = [];
+          const next = pixel.pixelErase(g.working, path, r, p, (st) => (mode === "pixel" || !!st.rings) && eraserTakes(target, st), newId);
+          if (next) {
+            g.working = next;
+            changed = true;
+          }
+          if (mode === "pixel") g.lastErase = at[at.length - 1];
+        }
+      }
       const hitAt = (x: number, y: number) => {
         if (area) {
           // 부분 지우개 (v0.40): 닿은 획에서 지우개 원 안의 부분만 잘라 내고 남은 조각은 둔다
@@ -635,7 +676,7 @@ export function InkCanvas(props: Props) {
           changed = true;
         }
       };
-      for (const ev of events) {
+      for (const ev of mode === "pixel" ? [] : events) {
         const { x, y } = toPagePx(ev, g.rect);
         // 지난 자리에서 여기까지 지우개 반지름 간격으로 (이벤트 사이가 멀어도 가는 획을 빠뜨리지 않게)
         const from = g.lastErase;
@@ -736,6 +777,7 @@ export function InkCanvas(props: Props) {
         shaped: false,
         drag: null,
         lastErase: null,
+        eraseWait: [],
         jitterTol: tiny ? smallTol(stabilizeOf(props0.stabilize).tol) : stabilizeOf(props0.stabilize).tol,
         tiny,
         gamma: pressureGamma(),
@@ -795,7 +837,7 @@ export function InkCanvas(props: Props) {
       // 바로 앞 펜 획과 이어 쓴 것인지 (v0.53): 펜이 아주 잠깐 떨어졌다 다시 닿은 것이면 뗄 때 하나로 잇는다
       const prevLift = lastLift;
       const lastStroke = renderedRef.current[renderedRef.current.length - 1];
-      if (prevLift && gesture.pointerType === "pen" && !style.straight && lastStroke?.id === prevLift.id) {
+      if (prevLift && gesture.pointerType === "pen" && !style.straight && lastStroke?.id === prevLift.id && !lastStroke.rings) {
         const widthScreen = unitsToPx(style.width, page()) * gesture.scale;
         const kind = bounceRelation(prevLift, performance.now(), [e.clientX, e.clientY], penStyleKey(gesture.stroke), widthScreen, BOUNCE_WINDOWS[handBounce()], gesture.tiny);
         if (kind) gesture.bounce = { kind, prev: prevLift };
@@ -922,7 +964,7 @@ export function InkCanvas(props: Props) {
       if (!stroke || g.bounce) return null;
       const now = performance.now();
       const fits = (s: Stroke | undefined, rec: { id: string; at: number } | undefined): s is Stroke =>
-        !!s && !!rec && rec.id === s.id && now - rec.at <= PAIR_MS && s.tool === stroke.tool && s.color === stroke.color && s.width === stroke.width;
+        !!s && !s.rings && !!rec && rec.id === s.id && now - rec.at <= PAIR_MS && s.tool === stroke.tool && s.color === stroke.color && s.width === stroke.width;
       const p1 = list[list.length - 1];
       const p2 = list[list.length - 2];
       // 왜 화살표로 잇지 않았는지 입력 디버그 기록에 (v0.64.2 — 기기에서 안 될 때 알 수 있게)

@@ -1,5 +1,5 @@
-import { loadEraserMode, loadEraserTarget, readEraserTarget, type EraserMode, type EraserTarget } from "../ink/eraser";
-import { DEFAULT_PRESETS, ERASER_LEVELS } from "../ink/palette";
+import { loadEraserMode, loadEraserTarget, readEraserMode, readEraserTarget, type EraserMode, type EraserTarget } from "../ink/eraser";
+import { DEFAULT_PRESETS, ERASER_DEFAULT, ERASER_LEVELS } from "../ink/palette";
 import { loadPresets, parsePresets } from "../ink/presets";
 import type { InkTool, PenPreset } from "../ink/types";
 import { cleanToolFormat, type BoxFormat } from "./boxFonts";
@@ -92,9 +92,9 @@ export function readTools(raw: unknown): DocTools | undefined {
     active: penOf(presets, raw.active),
     last: { pen: penOf(presets, last.pen, "pen"), highlighter: penOf(presets, last.highlighter, "highlighter") },
     eraser: {
-      size: typeof e.size === "number" && ERASER_LEVELS.includes(e.size) ? e.size : ERASER_LEVELS[1],
+      size: typeof e.size === "number" && ERASER_LEVELS.includes(e.size) ? e.size : ERASER_DEFAULT,
       target: readEraserTarget(e.target),
-      mode: e.mode === "area" ? "area" : "stroke",
+      mode: readEraserMode(e.mode),
     },
     box: cleanBox(raw.box),
   };
@@ -115,7 +115,7 @@ export function defaultTools(): DocTools {
     presets,
     active: firstOf(presets, "pen"),
     last: { pen: firstOf(presets, "pen"), highlighter: firstOf(presets, "highlighter") },
-    eraser: { size: ERASER_LEVELS[1], target: loadEraserTarget(), mode: loadEraserMode() },
+    eraser: { size: ERASER_DEFAULT, target: loadEraserTarget(), mode: loadEraserMode() },
     box: { ...DEFAULT_BOX },
   };
 }

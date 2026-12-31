@@ -35,6 +35,8 @@ export interface Stroke {
   opacity?: number;
   /** 녹음 중에 쓴 획 (v0.63): 펜을 댄 시각 (에포크 ms) — 그 녹음 자리 찾기 (SPEC 5장 "녹음") */
   t?: number;
+  /** 픽셀 지우개로 깎인 획 (v1.2): 남은 잉크의 고리들 [x0, y0, x1, y1, …] — 있으면 points·width 대신 이 모양을 채운다 (SPEC 5장) */
+  rings?: number[][];
 }
 
 /** 펜 종류 (v0.41, SPEC 5장 "펜 종류·불투명도") */

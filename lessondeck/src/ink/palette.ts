@@ -28,8 +28,10 @@ export const WIDTH_LEVELS: Record<InkTool, number[]> = {
   highlighter: [12, 20, 30],
 };
 
-/** 지우개 반경 3단계 (페이지 가로 1000 기준) */
-export const ERASER_LEVELS = [6, 14, 28];
+/** 지우개 반경 4단계 (페이지 가로 1000 기준, 3은 v1.2) */
+export const ERASER_LEVELS = [3, 6, 14, 28];
+/** 처음 크기 */
+export const ERASER_DEFAULT = 14;
 
 export const DEFAULT_PRESETS: PenPreset[] = [
   { id: "preset-hl", tool: "highlighter", color: HIGHLIGHTER_COLORS[0], width: WIDTH_LEVELS.highlighter[1] },

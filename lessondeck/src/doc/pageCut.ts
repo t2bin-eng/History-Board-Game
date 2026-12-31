@@ -1,4 +1,5 @@
 import type { PageSize } from "../ink/geometry";
+import { hasRings } from "../ink/rings";
 import { pointInPolygon, strokesBounds, transformStrokes, type Affine, type Pt } from "../ink/selection";
 import type { Stroke } from "../ink/types";
 import { newId, newPageId, type BoxArrow, type CutRing, type Page, type PageCut, type Sticker, type TextBox } from "./types";
@@ -409,8 +410,10 @@ function distToRing(x: number, y: number, ring: readonly Pt[]): number {
 
 /** 획이 고리 안·밖 어디에 있는가 (굵기까지: 형광펜이 선에 걸치면 두 쪽 다) */
 export function strokeSide(s: Stroke, ring: readonly Pt[], size: PageSize): Side {
-  const r = (s.width * size.width) / 1000 / 2;
-  const pts = s.points.map(([x, y]): Pt => [x * size.width, y * size.height]);
+  const r = hasRings(s) ? 0 : (s.width * size.width) / 1000 / 2;
+  const pts = hasRings(s)
+    ? s.rings.flatMap((ring) => ring.flatMap((v, i): Pt[] => (i % 2 ? [] : [[v * size.width, ring[i + 1] * size.height]])))
+    : s.points.map(([x, y]): Pt => [x * size.width, y * size.height]);
   if (!pts.length) return "out";
   let inside = false;
   let outside = false;

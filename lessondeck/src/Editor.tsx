@@ -4172,7 +4172,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           {tool === "highlighter" && <span className="tool-color-dot" style={{ background: activePreset.color }} />}
         </IconButton>
         <IconButton
-          label={`${sideEraser ? "지우개 (사이드 버튼)" : "지우개"}${eraserTarget === "all" ? "" : ` · ${eraserTargetLabel}`}${eraserMode === "area" ? " · 부분" : ""}`}
+          label={`${sideEraser ? "지우개 (사이드 버튼)" : "지우개"}${eraserTarget === "all" ? "" : ` · ${eraserTargetLabel}`}${eraserMode === "area" ? " · 부분" : eraserMode === "pixel" ? " · 픽셀" : ""}`}
           active={erasing && !textMode}
           onClick={(e) => onToolButton("eraser", e)}
         >
@@ -4626,7 +4626,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           eraserMode={eraserMode}
           onEraserMode={(m) => {
             setEraserMode(m);
-            showToast(m === "area" ? "지우개: 문지른 부분만 지웁니다" : "지우개: 닿은 획을 통째로 지웁니다");
+            showToast(m === "pixel" ? "지우개: 닿은 만큼만 깎습니다" : m === "area" ? "지우개: 문지른 부분만 지웁니다" : "지우개: 닿은 획을 통째로 지웁니다");
           }}
           onClearPage={() => {
             // 지울 것을 골라 두었으면 그것만 (펜만·형광펜만)

@@ -1478,6 +1478,15 @@ button {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* 글자 길이대로 나누는 줄 (v1.2 지우는 방법 셋) */
+.ts-fit {
+  gap: 5px;
+}
+.ts-fit .ts-target {
+  flex: 1 1 auto;
+  padding-inline: 5px;
+  white-space: nowrap;
+}
 
 /* 지울 색 고르기 (v1.1): 이 페이지에 쓰인 색 */
 .ts-ink-colors {

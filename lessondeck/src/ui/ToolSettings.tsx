@@ -60,7 +60,7 @@ type Props =
       onEraserTarget: (target: EraserTarget) => void;
       /** 이 페이지의 필기에 쓰인 색 (v1.1 색 골라서 지우기) */
       pageColors: { color: `#${string}`; count: number }[];
-      /** 지우는 방법 (v0.40): 획 통째로 · 문지른 부분만 */
+      /** 지우는 방법 (v0.40): 획 통째로 · 문지른 부분만 · 픽셀 단위 (v1.2) */
       eraserMode: EraserMode;
       onEraserMode: (mode: EraserMode) => void;
       onClearPage: () => void;
@@ -68,6 +68,7 @@ type Props =
     };
 
 const LEVEL_NAMES = ["가늘게", "보통", "굵게"];
+const ERASER_NAMES = ["미세", "작게", "보통", "크게"];
 
 /** 펜 설정 창의 칸 (v0.79) */
 type PenTab = "look" | "write" | "spen";
@@ -460,8 +461,8 @@ export function ToolSettings(props: Props) {
         </>
       ) : (
         <>
-          <div className="ts-title">지우개 ({props.eraserMode === "area" ? "문지른 부분만" : "획 통째로"})</div>
-          <div className="ts-row ts-targets" role="radiogroup" aria-label="지우는 방법">
+          <div className="ts-title">지우개 ({ERASER_MODES.find((m) => m.id === props.eraserMode)?.label})</div>
+          <div className="ts-row ts-targets ts-fit" role="radiogroup" aria-label="지우는 방법">
             {ERASER_MODES.map((m) => (
               <button
                 key={m.id}
@@ -483,8 +484,8 @@ export function ToolSettings(props: Props) {
                 className={`ts-width${props.eraserSize === s ? " active" : ""}`}
                 onClick={() => props.onEraserSize(s)}
               >
-                <span className="ts-eraser-dot" style={{ width: 8 + i * 8, height: 8 + i * 8 }} />
-                <span className="ts-width-label">{LEVEL_NAMES[i]}</span>
+                <span className="ts-eraser-dot" style={{ width: 5 + i * 6.5, height: 5 + i * 6.5 }} />
+                <span className="ts-width-label">{ERASER_NAMES[i]}</span>
               </button>
             ))}
           </div>

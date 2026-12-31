@@ -1,3 +1,4 @@
+import { hasRings, mapRings } from "./rings";
 import type { InkPoint, Stroke } from "./types";
 
 // 획 옮기기 (v0.36, SPEC 5장 "HTML 페이지 필기는 웹앱 문서에 붙는다"):
@@ -9,6 +10,7 @@ const round = (n: number) => Math.round(n * 1e5) / 1e5;
 export function shiftStroke<T extends Stroke>(s: T, dx: number, dy: number): T {
   if (!dx && !dy) return s;
   const points = s.points.map(([x, y, p]) => [round(x + dx), round(y + dy), p] as InkPoint);
+  if (hasRings(s)) return { ...s, points, rings: mapRings(s.rings, (x, y) => [x + dx, y + dy]) };
   return s.shape ? { ...s, points, shape: { ...s.shape, cx: s.shape.cx + dx, cy: s.shape.cy + dy } } : { ...s, points };
 }
 

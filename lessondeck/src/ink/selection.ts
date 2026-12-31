@@ -1,4 +1,5 @@
 import { strokeHitsCircle, unitsToPx, type PageSize } from "./geometry";
+import { hasRings, mapRings } from "./rings";
 import { hasShape, isLineShape, lineEnds, lineSpec, withShape } from "./shapes";
 import type { InkPoint, InkTool, ShapeSpec, Stroke } from "./types";
 
@@ -41,6 +42,17 @@ export function pointInPolygon(x: number, y: number, poly: Pt[]): boolean {
 
 /** 획이 올가미 안에 든 비율 (획 길이 기준, 점 하나면 그 점) */
 export function insideRatio(stroke: Stroke, poly: Pt[], page: PageSize, step = 3): number {
+  if (hasRings(stroke)) {
+    // 깎인 획 (v1.2): 남은 모양의 점들로
+    let all = 0;
+    let hit = 0;
+    for (const r of stroke.rings)
+      for (let i = 0; i + 1 < r.length; i += 2) {
+        all++;
+        if (pointInPolygon(r[i] * page.width, r[i + 1] * page.height, poly)) hit++;
+      }
+    return all ? hit / all : 0;
+  }
   const pts = stroke.points.map(([x, y]): Pt => [x * page.width, y * page.height]);
   if (!pts.length) return 0;
   if (pts.length === 1) return pointInPolygon(pts[0][0], pts[0][1], poly) ? 1 : 0;
@@ -98,6 +110,18 @@ export function strokesBounds(strokes: Stroke[], page: PageSize, pad = SEL_PAD):
   let x1 = -Infinity;
   let y1 = -Infinity;
   for (const s of strokes) {
+    if (hasRings(s)) {
+      for (const ring of s.rings)
+        for (let i = 0; i + 1 < ring.length; i += 2) {
+          const px = ring[i] * page.width;
+          const py = ring[i + 1] * page.height;
+          x0 = Math.min(x0, px);
+          y0 = Math.min(y0, py);
+          x1 = Math.max(x1, px);
+          y1 = Math.max(y1, py);
+        }
+      continue;
+    }
     const r = unitsToPx(s.width, page) / 2;
     for (const [x, y] of s.points) {
       const px = x * page.width;
@@ -179,13 +203,18 @@ export function transformStrokes(strokes: Stroke[], m: Affine, from: PageSize, t
   return strokes.map((s) => {
     const width = round2(Math.min(maxWidth, Math.max(0.3, (s.width * k * from.width) / to.width)));
     if (hasShape(s)) return withShape({ ...s, width }, transformShape(s.shape, m, from, to), to);
-    const points = s.points.map(([x, y, p]): InkPoint => {
+    const move = (x: number, y: number): Pt => {
       const [nx, ny] = applyAffine(m, x * from.width, y * from.height);
-      return [round5(nx / to.width), round5(ny / to.height), p];
+      return [nx / to.width, ny / to.height];
+    };
+    const points = s.points.map(([x, y, p]): InkPoint => {
+      const [nx, ny] = move(x, y);
+      return [round5(nx), round5(ny), p];
     });
+    const rings = hasRings(s) ? { rings: mapRings(s.rings, move) } : {};
     // 획 길이로 다듬는 폭 (v0.64, 페이지 단위)도 굵기와 같은 비율로 — 키운 획이 같은 모양으로
     const sigma = typeof s.smoothSigma === "number" ? { smoothSigma: Math.round(((s.smoothSigma * k * from.width) / to.width) * 1000) / 1000 } : {};
-    return { ...s, width, points, ...sigma };
+    return { ...s, width, points, ...sigma, ...rings };
   });
 }
 
@@ -239,9 +268,10 @@ export function recolorStrokes(strokes: Stroke[], color: string, page: PageSize)
   return strokes.map((s) => (s.tool !== tool || s.color === color ? s : hasShape(s) ? withShape({ ...s, color }, s.shape, page) : { ...s, color }));
 }
 
-/** 굵기 바꾸기 (배율 k, 도구마다 범위 안) */
+/** 굵기 바꾸기 (배율 k, 도구마다 범위 안). 픽셀 지우개로 깎인 획은 모양이 굳어 그대로 (v1.2) */
 export function rewidthStrokes(strokes: Stroke[], k: number, page: PageSize): Stroke[] {
   return strokes.map((s) => {
+    if (hasRings(s)) return s;
     const [lo, hi] = s.tool === "pen" ? [0.5, 60] : [4, 80];
     const width = round2(Math.min(hi, Math.max(lo, s.width * k)));
     if (width === s.width) return s;

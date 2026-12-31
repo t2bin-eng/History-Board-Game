@@ -64,19 +64,25 @@ export function saveEraserTarget(target: EraserTarget) {
 
 // ── 지우는 방법 (v0.40, SPEC 5장 lessondeck.eraserMode · "부분 지우개로 잘린 획", 6장 "지우개 — 지우는 방법") ──
 
-/** stroke: 닿은 획을 통째로 · area: 문지른 부분만 */
-export type EraserMode = "stroke" | "area";
+/** stroke: 닿은 획을 통째로 · area: 문지른 부분만 · pixel: 닿은 만큼만 깎기 (v1.2, pixelErase) */
+export type EraserMode = "stroke" | "area" | "pixel";
 
 export const ERASER_MODE_KEY = "lessondeck.eraserMode";
 
 export const ERASER_MODES: { id: EraserMode; label: string }[] = [
   { id: "stroke", label: "획 통째로" },
   { id: "area", label: "문지른 부분만" },
+  { id: "pixel", label: "픽셀 단위" },
 ];
+
+/** 저장된 값 → 지우는 방법 (모르는 값은 획 통째로) */
+export function readEraserMode(v: unknown): EraserMode {
+  return v === "area" || v === "pixel" ? v : "stroke";
+}
 
 export function loadEraserMode(): EraserMode {
   try {
-    if (localStorage.getItem(ERASER_MODE_KEY) === "area") return "area";
+    return readEraserMode(localStorage.getItem(ERASER_MODE_KEY));
   } catch {
     // 기억을 못 읽으면 기본값
   }
@@ -98,12 +104,12 @@ const round = (n: number) => Math.round(n * 1e5) / 1e5;
  * 원은 획 굵기의 1/4만큼 넓혀 본다(굵은 형광펜의 잘린 끝 둥근 마개가 지운 자리로 많이 들어오지 않게).
  * 원에 닿지 않으면 null(그대로). 닿으면 남은 조각들(다 지워졌으면 빈 배열) — 첫 조각은 원래 id, 나머지는 newId().
  * 잘린 끝이 원 가장자리에 맞도록 점 사이를 촘촘히 채운다(필압도 사이값). 점 하나뿐인 조각은 버린다.
- * 도형 획은 shape를 떼고 그 선의 점으로 된 고른 굵기 획이 된다.
+ * 도형 획은 shape를 떼고 그 선의 점으로 된 고른 굵기 획이 된다. 픽셀 지우개로 깎인 획(rings)은 여기서 다루지 않는다(pixelErase).
  */
 export function eraseStrokeArea(stroke: Stroke, cx: number, cy: number, r: number, page: PageSize, newId: () => string): Stroke[] | null {
   const lineW = unitsToPx(stroke.width, page);
   const reach = r + lineW / 4;
-  if (!stroke.points.length) return null;
+  if (!stroke.points.length || stroke.rings) return null;
   // 도형은 선마다 따로 (v0.80): 떨어진 선(화살촉·입체의 모서리)이 한 줄로 이어지지 않게
   const lines: InkPoint[][] = stroke.shape
     ? shapePathsPx(stroke.shape, page, lineW).map((path) => path.map(([x, y]): InkPoint => [round(x / page.width), round(y / page.height), 0.5]))
