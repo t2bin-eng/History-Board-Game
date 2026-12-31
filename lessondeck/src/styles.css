@@ -14773,7 +14773,7 @@ body:has(.tm-panel) .toast {
   box-sizing: border-box;
   width: 292px;
   max-width: calc(100% - 16px);
-  max-height: calc(100% - 16px);
+  max-height: calc(100% - 100px);
   overflow-y: auto;
   padding: 8px 10px 12px;
   border: 1px solid var(--glass-border);
@@ -14788,6 +14788,14 @@ body:has(.tm-panel) .toast {
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
+}
+
+/* 가운데 막대와 겹치지 않는 너비면 바닥까지 (태블릿 가로에서 제목이 가려지지 않게) */
+@media (min-width: 1240px) {
+  .layer-panel {
+    bottom: 16px;
+    max-height: calc(100% - 32px);
+  }
 }
 
 .layer-panel.dragging {
@@ -14854,7 +14862,7 @@ body:has(.tm-panel) .toast {
   align-items: center;
   gap: 9px;
   min-width: 0;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 6px;
   border: 0;
   border-radius: 13px;
@@ -14887,7 +14895,7 @@ body:has(.tm-panel) .toast {
   flex: none;
   place-items: center;
   width: 42px;
-  height: 42px;
+  height: 40px;
   border: 0;
   border-radius: 13px;
   background: transparent;
@@ -14987,7 +14995,7 @@ body:has(.tm-panel) .toast {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 40px;
   border: 1px solid var(--divider);
   border-radius: 13px;
   background: var(--surface);
