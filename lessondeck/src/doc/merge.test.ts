@@ -113,6 +113,26 @@ describe("문서 복제", () => {
     expect(planMerge([source("C", "다")], "다", ids).manifest.map).toBeUndefined();
   });
 
+  it("연표에서 고친 것은 바뀐 쪽 id를 따라가고, 직접 넣은 사건은 서로 겹치지 않는다 (v1.13)", () => {
+    const own = (id: string, t: string) => ({ id, y: 1884, t, page: "p1", area: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 } });
+    const a = source("A", "가");
+    a.manifest.timeline = { out: ["1911:신해혁명"], own: [own("ev-1", "갑신정변")], links: [["own:ev-1", "1894:청일전쟁"]] };
+    const b = source("B", "나");
+    b.manifest.timeline = { out: ["1911:신해혁명"], fix: { "1876:강화도조약": { p: "인천" } }, own: [own("ev-1", "한성 조약")], links: [["1876:강화도조약", "own:ev-1"]] };
+    // 하나만(복제)이면 그대로
+    expect(planMerge([a], "가", ids).manifest.timeline).toMatchObject({ out: ["1911:신해혁명"], own: [{ t: "갑신정변", page: "p1" }] });
+    const plan = planMerge([a, b], "합본", ids);
+    const t = plan.manifest.timeline!;
+    expect(t.out).toEqual(["1911:신해혁명"]);
+    expect(t.fix).toEqual({ "1876:강화도조약": { p: "인천" } });
+    expect(t.own?.map((o) => o.t)).toEqual(["갑신정변", "한성 조약"]);
+    expect(t.own?.[0].id).not.toBe(t.own?.[1].id);
+    expect(t.own?.[0].page).toBe(plan.manifest.pages[0].id);
+    expect(t.own?.[1].page).toBe(plan.manifest.pages[3].id);
+    expect(t.links).toEqual([[`own:${t.own?.[0].id}`, "1894:청일전쟁"], ["1876:강화도조약", `own:${t.own?.[1].id}`]]);
+    expect(planMerge([source("C", "다")], "다", ids).manifest.timeline).toBeUndefined();
+  });
+
   it("사본 제목: (사본) → (사본 2) …, 사본의 사본은 겹치지 않게", () => {
     expect(copyTitle("수업", ["수업"])).toBe("수업 (사본)");
     expect(copyTitle("수업", ["수업", "수업 (사본)"])).toBe("수업 (사본 2)");

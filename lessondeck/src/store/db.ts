@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { DocTools } from "../doc/docTools";
+import type { TimelinePrefs } from "../doc/timelinePrefs";
 import type { MapPrefs, Page, Recording } from "../doc/types";
 import type { Stroke } from "../ink/types";
 
@@ -27,6 +28,8 @@ export interface Manifest {
   classLayers?: number[];
   /** 개념 관계도에서 옮긴 자리·뺀 선 (v1.9, SPEC 5장 "선 연결 마인드맵") */
   map?: MapPrefs;
+  /** 살아 있는 연표에서 손댄 것 (v1.13, SPEC 5장 "살아 있는 연표") */
+  timeline?: TimelinePrefs;
 }
 
 export interface DocRecord {

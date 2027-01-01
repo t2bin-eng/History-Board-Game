@@ -2,6 +2,7 @@ import type { Manifest } from "../store/db";
 import { regroupTwins } from "./twins";
 import type { Stroke } from "../ink/types";
 import { relinkFn, remapStickerAssets } from "./stickers";
+import { joinTimeline, moveTimeline, readTimeline } from "./timelinePrefs";
 import { newId, newPageId, type Page } from "./types";
 
 // 문서 합치기 (v0.58, SPEC 5장 "문서 합치기"): 여러 문서의 페이지를 순서대로 이어 붙인 새 문서.
@@ -77,6 +78,9 @@ export function planMerge(sources: MergeSource[], title: string, ids = { page: n
     const map = src.manifest.map;
     if (map?.cut?.length) (manifest.map ??= {}).cut = [...(manifest.map.cut ?? []), ...map.cut];
     if (map?.at && sources.length === 1) (manifest.map ??= {}).at = Object.fromEntries(Object.entries(map.at).map(([k, v]) => [twinGroups.get(k) ?? k, v]));
+    // 연표 (v1.13): 고친 것·뺀 것은 모으고, 직접 넣은 사건은 id를 새로 붙여 쪽을 따라간다
+    const timeline = joinTimeline(manifest.timeline, moveTimeline(readTimeline(src.manifest.timeline), (id) => pageIds.get(id), () => newId("ev")));
+    if (timeline) manifest.timeline = timeline;
     // 녹음 (v0.63): 원본 id만 바꿔 그대로 (획의 시각 t는 그대로라 합친 문서에서도 맞는다)
     for (const r of src.manifest.recordings ?? []) {
       const asset = assetIds.get(r.asset);

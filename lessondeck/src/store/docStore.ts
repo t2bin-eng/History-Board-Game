@@ -1,4 +1,5 @@
 import { readTools, type DocTools } from "../doc/docTools";
+import { timelineOf } from "../doc/timelinePrefs";
 import type { Asset, DocState } from "../doc/types";
 import { emptyHistory, type InkBook } from "../ink/history";
 import type { Stroke } from "../ink/types";
@@ -229,6 +230,7 @@ export function toManifest(doc: DocState): Manifest {
     ...(doc.recordings?.length ? { recordings: doc.recordings } : {}),
     ...(doc.classLayers ? { classLayers: doc.classLayers } : {}),
     ...(doc.map ? { map: doc.map } : {}),
+    ...(doc.timeline ? { timeline: doc.timeline } : {}),
   };
 }
 
@@ -272,6 +274,7 @@ export async function openDoc(docId: string): Promise<OpenedDoc | null> {
       ...(rec.manifest.recordings?.length ? { recordings: rec.manifest.recordings } : {}),
       ...(rec.manifest.classLayers ? { classLayers: rec.manifest.classLayers } : {}),
       ...(rec.manifest.map ? { map: rec.manifest.map } : {}),
+      ...timelineOf(rec.manifest),
     },
     ink,
     missingAssets,

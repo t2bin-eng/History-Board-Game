@@ -1,3 +1,4 @@
+import type { TimelinePrefs } from "./timelinePrefs";
 import type { MathSpecFormula } from "../math/formula";
 import type { GraphSpec } from "../math/graph";
 import type { ArrowHead, Stroke } from "../ink/types";
@@ -328,6 +329,8 @@ export interface DocState {
   classLayers?: number[];
   /** 선 연결 마인드맵 (v1.9, doc/mindmap) */
   map?: MapPrefs;
+  /** 살아 있는 연표에서 손댄 것 (v1.13, doc/timeline) */
+  timeline?: TimelinePrefs;
 }
 
 /** 개념 관계도에서 손댄 것 (v1.9, SPEC 5장 "선 연결 마인드맵"). 관계 자체는 저장하지 않고 필기에서 찾는다 */

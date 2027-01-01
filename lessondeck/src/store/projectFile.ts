@@ -3,6 +3,7 @@ import { boxPlainLabel } from "../doc/boxes";
 import type { PageClip } from "../doc/clipboard";
 import { readTools, type DocTools } from "../doc/docTools";
 import { pageAssetIds } from "../doc/pageClip";
+import { timelineOf } from "../doc/timelinePrefs";
 import { newId } from "../doc/types";
 import type { Stroke } from "../ink/types";
 import type { AssetMeta, Manifest } from "./db";
@@ -133,6 +134,7 @@ export async function importProject(file: Blob): Promise<string> {
       ...(m.recordings?.length ? { recordings: m.recordings } : {}),
       ...(m.classLayers ? { classLayers: m.classLayers } : {}),
       ...(m.map ? { map: m.map } : {}),
+      ...timelineOf(m),
     },
     assets,
     ink,

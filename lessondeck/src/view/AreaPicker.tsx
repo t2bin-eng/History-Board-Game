@@ -1,5 +1,5 @@
 import { Maximize, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Area } from "../doc/stickerFn";
 import type { FnKind } from "../doc/types";
 import { onBackPress } from "../lib/nativeShell";
@@ -63,7 +63,7 @@ export function AreaPicker({ onPick }: { onPick: (r: { area: Area | null; at: { 
 }
 
 /** 감싸는 동안 화면 위에 뜨는 안내 */
-export function AreaBanner({ kind, text, hint, onWhole, onCancel, cancelLabel = "취소" }: { kind: FnKind; text: string; hint?: string; onWhole?: () => void; onCancel: () => void; cancelLabel?: string }) {
+export function AreaBanner({ kind, icon, text, hint, onWhole, onCancel, cancelLabel = "취소" }: { kind?: FnKind; icon?: ReactNode; text: string; hint?: string; onWhole?: () => void; onCancel: () => void; cancelLabel?: string }) {
   const cancel = useRef(onCancel);
   cancel.current = onCancel;
   useEffect(() => {
@@ -81,7 +81,7 @@ export function AreaBanner({ kind, text, hint, onWhole, onCancel, cancelLabel = 
   }, []);
   return (
     <div className="fn-banner" role="status" data-no-gesture>
-      <img src={fnIcon(kind)} alt="" />
+      {kind ? <img src={fnIcon(kind)} alt="" /> : icon}
       <span>
         <strong>{text}</strong>
         {hint && <small>{hint}</small>}

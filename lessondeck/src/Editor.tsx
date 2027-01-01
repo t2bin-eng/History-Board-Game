@@ -74,6 +74,7 @@ import {
   Settings2,
   Languages,
   BookA,
+  GitCommitHorizontal,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
@@ -203,7 +204,7 @@ import { type Frame, frameOf as cutFrameOf, hasShape as hasCutShape, moveStrokes
 import { canGrow, type GrowSide } from "./doc/pageGrow";
 import { GrowPanel } from "./ui/GrowPanel";
 import { boxTaggable, collectTagged, knownTags, objectTagText, retag, stickerKind, stickerTaggable, tagCounts, TAGGED_KINDS, tagsIn, tagsToast, type TagItem } from "./doc/objectTags";
-import { FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder } from "./doc/stickerFn";
+import { areaAround, FN_KINDS, fnOf, fnSvg, progressOf, studiedVeils, veilsUnder, type Area } from "./doc/stickerFn";
 import { FnCard } from "./ui/FnCard";
 import { FoldCard } from "./ui/FoldCard";
 import { preparePenSound, quietPenSound, usePenSound } from "./ink/penSound";
@@ -274,6 +275,7 @@ import { RecordBar, RecordingsPanel } from "./ui/RecordingPanel";
 import { defaultTools, makeTools, saveLastTools, sameTools } from "./doc/docTools";
 import { buildPdf, hasVeils, pdfPages } from "./view/pdfExport";
 import type { CollectTab } from "./ui/CollectDialog";
+import type { TimeDraft } from "./ui/TimelineForm";
 import { PdfExportDialog, TagDialog, type PdfChoice } from "./ui/DocDialogs";
 import { readSystemClipboard, systemClipStamp, type SystemClip } from "./lib/systemClipboard";
 import { exportProject, PROJECT_EXT } from "./store/projectFile";
@@ -332,6 +334,7 @@ const CollectDialog = lazy(() => import("./ui/CollectDialog"));
 const BookDialog = lazy(() => import("./ui/BookDialog"));
 const WordBookDialog = lazy(() => import("./ui/WordBookDialog"));
 const MindMapDialog = lazy(() => import("./ui/MindMapDialog"));
+const TimelineDialog = lazy(() => import("./ui/TimelineDialog"));
 
 type Popover =
   | { kind: "preset"; id: string; left: number; top: number }
@@ -2665,8 +2668,18 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
   /** 영어 단어장 (v1.12). draft: 한꺼번에 담을 글 */
   const [wordBook, setWordBook] = useState<{ draft?: string } | null>(null);
   const openWordBook = useCallback(() => setWordBook({}), []);
+  // 살아 있는 연표 (v1.13): 창을 닫고 쪽에서 필기 자리를 고른 뒤 쓰던 것을 이어서
+  const [timeline, setTimeline] = useState<{ draft?: TimeDraft } | null>(null);
+  const [timePick, setTimePick] = useState<TimeDraft | null>(null);
+  const yearItem = { label: "연표", note: "노트에 적힌 연도와 사건이 저절로 모입니다", icon: <GitCommitHorizontal size={18} />, onSelect: () => setTimeline({}) };
+  const pickedTime = (page: Page, r: { area: Area | null; at: { x: number; y: number } } | null) => {
+    if (!timePick) return;
+    const area = r && (r.area ?? areaAround(r.at, seenInk(page.id), pageAspect(page, doc.assets)));
+    setTimeline({ draft: area ? { ...timePick, spot: { docId: doc.id, pageId: page.id, area } } : timePick });
+    setTimePick(null);
+  };
   const wordItem = { label: "영어 단어장", note: "외우고 싶은 낱말을 담아 외우기", icon: <Languages size={18} />, onSelect: openWordBook };
-  const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem, wordItem]] };
+  const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem, yearItem, wordItem]] };
   /** 글상자의 영어 낱말들: 하나면 바로 사전, 여럿이면 고르기 (v1.12) */
   const dictItem = (text: string): MenuItem | false => {
     const list = isEnglishTerm(text) ? [text.replace(/\s+/g, " ").trim()] : englishWords(text, 60).filter((w) => !isPlainWord(w));
@@ -4430,7 +4443,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   assets={doc.assets}
                   size={size}
                   live={current ? liveSticker : null}
-                  interactive={current && !aiMode && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                  interactive={current && !aiMode && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
                   openId={current ? fns.card : null}
                   pinned={fns.pins}
                   voice={fns.voice}
@@ -4445,7 +4458,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     size={size}
                     strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenLayers(page.id))}
                     flips={folds.flips}
-                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
                     fixed={lecture || reading}
                     onToggle={(id) => folds.toggle(page.id, id)}
                     onMove={(id, x, y) => folds.patch(page.id, id, { x, y })}
@@ -4461,7 +4474,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenIn(page.id))}
                     live={twins.live}
                     pulse={twins.pulse}
-                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
                     onCard={(at) => {
                       setCurrentId(page.id);
                       twins.openCard({ pageId: page.id, at });
@@ -4469,6 +4482,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   />
                 )}
                 {fns.picking && <AreaPicker onPick={(r) => fns.picked(page.id, r.area, r.at)} />}
+                {timePick && <AreaPicker onPick={(r) => pickedTime(page, r)} />}
                 {!aiMode && (
                   <InstrumentLayer
                     pageId={page.id}
@@ -4763,6 +4777,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               cancelLabel={fns.picking.for === "target" ? "쪽만 연결" : undefined}
             />
           )}
+          {timePick && currentPage && <AreaBanner icon={<GitCommitHorizontal size={22} />} text={`${timePick.t ? `‘${timePick.t}’ ` : "사건"}필기를 끌어서 감싸세요`} hint="톡 누르면 가까운 필기를 알아서 감쌉니다" onCancel={() => pickedTime(currentPage, null)} />}
           {!aiMode && <ClassTools />}
           {!aiMode && <ScratchPad render={renderPadInk} onInsert={reading || !currentPage ? undefined : insertPad} pageWidth={() => pageGeometry()?.rect.width ?? 0} />}
           {!aiMode && <SearchPanel from={currentPage && { doc: doc.id, page: currentPage.id }} onBook={openWordBook} />}
@@ -5688,6 +5703,37 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
               });
             }}
             onClose={() => setMapOpen(false)}
+          />
+        </Suspense>
+      )}
+      {timeline && (
+        <Suspense
+          fallback={
+            <div className="modal-backdrop">
+              <span className="spinner" role="status" aria-label="여는 중" />
+            </div>
+          }
+        >
+          <TimelineDialog
+            live={{ doc: { ...doc, pages: doc.pages.map(seenPage) }, inkOf: seenInk }}
+            pageId={currentPage?.id}
+            draft={timeline.draft}
+            onPatch={(f) =>
+              setDoc((d) => {
+                const { timeline: was, ...rest } = d;
+                const next = f(was ?? {});
+                return next ? { ...rest, timeline: next } : rest;
+              })
+            }
+            onPick={(draft) => {
+              setTimeline(null);
+              setTimePick(draft);
+            }}
+            onGo={(to) => {
+              setTimeline(null);
+              goToPlace(to);
+            }}
+            onClose={() => setTimeline(null)}
           />
         </Suspense>
       )}

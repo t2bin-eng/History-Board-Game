@@ -33,6 +33,7 @@ import {
   Tag,
   Trash2,
   X,
+  GitCommitHorizontal,
 } from "lucide-react";
 import { Icon } from "./Icon";
 import { art, subjectArt } from "./art";
@@ -78,6 +79,7 @@ import { itemKey, useCardDrag, type CardItem } from "./useCardDrag";
 import { openUpdateDialog } from "../lib/appUpdate";
 
 const CollectDialog = lazy(() => import("./CollectDialog"));
+const TimelineDialog = lazy(() => import("./TimelineDialog"));
 const BookDialog = lazy(() => import("./BookDialog"));
 const WordBookDialog = lazy(() => import("./WordBookDialog"));
 
@@ -158,6 +160,7 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
   const [collect, setCollect] = useState<{ start?: FnKind } | null>(null);
   const [bookOpen, setBookOpen] = useState(false);
   const [wordsOpen, setWordsOpen] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const trashedDocs = useMemo(() => (allDocs ?? []).filter((d) => isTrashed(view.lib, d.id)), [allDocs, view]);
 
   // 휴지통: 30일이 지난 문서를 영구 삭제 (홈을 열 때)
@@ -867,6 +870,9 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               <button className="tool-btn" title="여러 문서에서 형광펜으로 칠한 곳을 색별로 한데" onClick={() => setBookOpen(true)}>
                 <BookMarked size={18} /> 단권화
               </button>
+              <button className="tool-btn" title="노트에 적힌 연도와 사건이 저절로 모이는 연표" onClick={() => setTimeOpen(true)}>
+                <GitCommitHorizontal size={18} /> 연표
+              </button>
               <button className="tool-btn" title="외우고 싶은 영어 낱말을 담아 외우기" onClick={() => setWordsOpen(true)}>
                 <Languages size={18} /> 단어장
               </button>
@@ -1096,6 +1102,17 @@ export function HomeScreen({ onOpen, headerExtra }: Props) {
               goToPlace(to);
             }}
             onClose={() => setBookOpen(false)}
+          />
+        </Suspense>
+      )}
+      {timeOpen && (
+        <Suspense fallback={null}>
+          <TimelineDialog
+            onGo={(to) => {
+              setTimeOpen(false);
+              goToPlace(to);
+            }}
+            onClose={() => setTimeOpen(false)}
           />
         </Suspense>
       )}
