@@ -223,7 +223,9 @@ export function useViewportGestures(opts: Options) {
       }
     };
 
-    const onTap = (p: Pt) => {
+    const onTap = (p: Pt, target: EventTarget | null) => {
+      // 낱말을 톡톡 고르는 중에는 두 번 톡이 확대가 아니다 (v1.14)
+      if ((target as Element | null)?.closest?.("[data-tap-picks]")) return;
       const now = performance.now();
       if (lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(p.x - lastTap.p.x, p.y - lastTap.p.y) < 40) {
         lastTap = null;
@@ -270,10 +272,10 @@ export function useViewportGestures(opts: Options) {
         if (optsRef.current.swipe && Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < SWIPE_MAX_MS) {
           optsRef.current.onSwipe(dx < 0 ? 1 : -1);
         } else if (isTap) {
-          onTap(p);
+          onTap(p, e.target);
         }
       } else if (mode === "pan" && isTap) {
-        onTap(p);
+        onTap(p, e.target);
       }
       endGesture();
     };

@@ -74,6 +74,8 @@ import {
   Settings2,
   Languages,
   BookA,
+  BookPlus,
+  TextSelect,
   GitCommitHorizontal,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -149,7 +151,8 @@ import {
 import { parseYouTube } from "./doc/youtube";
 import { applyInk, type InkAction, type InkBook } from "./ink/history";
 import { hueOf, labelOf, wordUnder } from "./doc/book";
-import { englishWords, isEnglishTerm, isPlainWord } from "./lib/dict";
+import { englishWords, isEnglishTerm, isPlainWord, loadDict, readyDict } from "./lib/dict";
+import { termOf } from "./lib/wordPick";
 import { pdfRuns } from "./lib/markText";
 import { bookFor } from "./store/bookStore";
 import { infoOf, knownClasses } from "./store/docInfo";
@@ -220,6 +223,9 @@ import { clearSpot, openPad, setPadPrefs, usePadPrefs } from "./lib/scratchPad";
 import { FoldLayer } from "./view/FoldLayer";
 import { useFolds } from "./view/useFolds";
 import { AreaBanner, AreaPicker } from "./view/AreaPicker";
+import { WordPicker } from "./view/WordPicker";
+import { WordPickPanel } from "./ui/WordPickPanel";
+import { useWordPick } from "./ui/useWordPick";
 import { fnIcon, FnLayer } from "./view/FnLayer";
 import { PinBoard } from "./view/PinBoard";
 import { useStickerFns } from "./view/useStickerFns";
@@ -2678,20 +2684,60 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     setTimeline({ draft: area ? { ...timePick, spot: { docId: doc.id, pageId: page.id, area } } : timePick });
     setTimePick(null);
   };
+  // 본문에서 낱말 고르기 (v1.14): 쪽 위에서 골라 담는다. 다른 도구를 고르면 그만둔다
+  const wordPick = useWordPick({
+    docId: doc.id,
+    openBook: openWordBook,
+    onStart: () => {
+      setWordBook(null);
+      setTextMode(false);
+      setSelectedBox(null);
+      setEditingBox(null);
+      setSelectedSticker(null);
+      setSelectedShape(null);
+      setSelection(null);
+      setMenu(null);
+      if (tool === "lasso" || tool === "scissors") setTool(activePreset.tool);
+    },
+  });
+  const keptWords = useLibraryView()?.lib.words;
+  const pickOn = wordPick.on;
+  const cancelPick = wordPick.cancel;
+  const toolNow = `${tool}|${activePresetId}|${textMode}|${!!shapeTool}|${lecture}|${!!timeOpen}|${!!fns.picking}|${!!timePick}`;
+  const pickTool = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pickOn) pickTool.current = null;
+    else if (pickTool.current === null) pickTool.current = toolNow;
+    else if (pickTool.current !== toolNow) cancelPick();
+  }, [pickOn, toolNow, cancelPick]);
   const wordItem = { label: "영어 단어장", note: "외우고 싶은 낱말을 담아 외우기", icon: <Languages size={18} />, onSelect: openWordBook };
   const gatherItem = { label: "노트 정리", icon: <Layers size={18} />, children: [[collectItem, bookItem, mapItem, yearItem, wordItem]] };
-  /** 글상자의 영어 낱말들: 하나면 바로 사전, 여럿이면 고르기 (v1.12) */
-  const dictItem = (text: string): MenuItem | false => {
+  /** 글의 영어 낱말들: 하나면 바로 사전 · 담기, 여럿이면 고르기 (v1.12, 바로 담기 v1.14) */
+  /** keep: 낱말 하나면 "단어장에 담기"까지. 글상자 메뉴는 길어서 사전 줄만 (사전 창에 담기 단추가 있다) */
+  const dictItems = (text: string, keep = true): MenuRow => {
     const list = isEnglishTerm(text) ? [text.replace(/\s+/g, " ").trim()] : englishWords(text, 60).filter((w) => !isPlainWord(w));
-    if (!list.length) return false;
-    const look = (w: string): MenuItem => ({ label: list.length > 1 ? w : `영어사전: ${w}`, icon: <BookA size={18} />, onSelect: () => openSearch(w, "en") });
-    if (list.length === 1) return look(list[0]);
-    return {
-      label: "영어 낱말",
-      note: `사전에서 찾기 · 단어장에 담기`,
+    if (!list.length) return [];
+    const look = (w: string): MenuItem => ({
+      label: list.length > 1 ? w : `영어사전: ${w}`,
+      note: termOf(readyDict(), w).m || undefined,
       icon: <BookA size={18} />,
-      children: [list.slice(0, 7).map(look), [{ label: "한꺼번에 단어장에", icon: <Languages size={18} />, onSelect: () => setWordBook({ draft: text }) }]],
-    };
+      onSelect: () => openSearch(w, "en"),
+    });
+    if (list.length === 1) return [look(list[0]), keep && { label: "단어장에 담기", icon: <BookPlus size={18} />, onSelect: () => void wordPick.keepOne(list[0], currentPage?.id) }];
+    return [
+      {
+        label: "영어 낱말",
+        note: `사전에서 찾기 · 단어장에 담기`,
+        icon: <BookA size={18} />,
+        children: [
+          list.slice(0, 7).map(look),
+          [
+            { label: "한꺼번에 단어장에", icon: <Languages size={18} />, onSelect: () => setWordBook({ draft: text }) },
+            { label: "본문에서 고르기", icon: <TextSelect size={18} />, onSelect: () => wordPick.start() },
+          ],
+        ],
+      },
+    ];
   };
   // ── 자료 태그 (v1.11, SPEC 6장 "태그로 모아 보기") ──
   const [tagging, setTagging] = useState<{ id: string; what: string; known: string[] } | null>(null);
@@ -3325,13 +3371,20 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
     if (inside) void wordAt((p.clientX - r.left) / r.width, (p.clientY - r.top) / r.height).then((word) => word && setMenu((m) => (m?.kind === "page" && m.x === menuAt.x && m.y === menuAt.y ? { ...m, word } : m)));
   };
   /** 쪽의 이 자리에 있는 PDF 영어 낱말 (v1.12 사전). 쪽의 글자는 그때 읽고 남기지 않는다 */
+  const pdfOf = (page: Page) => {
+    const asset = page.kind === "pdf" ? doc.assets[page.asset] : undefined;
+    return page.kind === "pdf" && asset?.kind === "pdf" ? { doc: asset.doc, index: page.pageIndex } : undefined;
+  };
   const wordAt = async (x: number, y: number): Promise<string> => {
     const asset = !aiMode && currentPage?.kind === "pdf" ? doc.assets[currentPage.asset] : undefined;
     if (currentPage?.kind !== "pdf" || asset?.kind !== "pdf") return "";
     const f = cutFrameOf(currentPage);
     const runs = await pdfRuns(asset.doc, currentPage.pageIndex).catch(() => []);
     const word = wordUnder(runs, f.x + x * f.w, f.y + y * f.h);
-    return isPlainWord(word) ? "" : word;
+    if (isPlainWord(word)) return "";
+    // 메뉴에 뜻도 보이게 사전을 연다 (처음 한 번만 걸린다. 오래 걸리면 뜻 없이)
+    await Promise.race([loadDict().catch(() => null), new Promise((done) => setTimeout(done, 600))]);
+    return word;
   };
 
   /** 팝업 검색창 (v1.0): 상단 바·강의 바·글상자 메뉴·Ctrl+K. 문서를 나가면 닫는다 */
@@ -3442,7 +3495,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             },
             !aiMode && !!box.veil && quizItem,
             !aiMode && !box.veil && !!box.text.trim() && { label: "검색", icon: <Search size={18} />, onSelect: () => openSearch(box.text) },
-            !aiMode && !box.veil && dictItem(box.text),
+            ...(!aiMode && !box.veil ? dictItems(box.text, false) : []),
             !box.veil && {
               label: "링크",
               icon: <Link2 size={18} />,
@@ -3629,7 +3682,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
           (tool === "pen" || tool === "highlighter") && { label: "펜 메뉴", icon: <PenTool size={18} />, hint: "펜 두 번 톡", onSelect: () => openWheel(menu.x, menu.y) },
         ],
         groups: [
-          !!menu.word && [dictItem(menu.word)],
+          !!menu.word && dictItems(menu.word),
           [
             {
               label: "넣기",
@@ -4443,7 +4496,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                   assets={doc.assets}
                   size={size}
                   live={current ? liveSticker : null}
-                  interactive={current && !aiMode && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
+                  interactive={current && !aiMode && !textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick && !pickOn}
                   openId={current ? fns.card : null}
                   pinned={fns.pins}
                   voice={fns.voice}
@@ -4458,7 +4511,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     size={size}
                     strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenLayers(page.id))}
                     flips={folds.flips}
-                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick && !pickOn}
                     fixed={lecture || reading}
                     onToggle={(id) => folds.toggle(page.id, id)}
                     onMove={(id, x, y) => folds.patch(page.id, id, { x, y })}
@@ -4474,7 +4527,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                     strokes={visibleStrokes(ink[page.id]?.present ?? NO_STROKES, hiddenIn(page.id))}
                     live={twins.live}
                     pulse={twins.pulse}
-                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick}
+                    interactive={!textMode && !selectedSticker && !selectedShape && !selection && !connectFrom && !timeOpen && !fns.picking && !timePick && !pickOn}
                     onCard={(at) => {
                       setCurrentId(page.id);
                       twins.openCard({ pageId: page.id, at });
@@ -4483,6 +4536,19 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
                 )}
                 {fns.picking && <AreaPicker onPick={(r) => fns.picked(page.id, r.area, r.at)} />}
                 {timePick && <AreaPicker onPick={(r) => pickedTime(page, r)} />}
+                {pickOn && (
+                  <WordPicker
+                    pageId={page.id}
+                    pdf={pdfOf(page)}
+                    cut={page.cut}
+                    size={size}
+                    boxes={page.boxes}
+                    state={wordPick.state}
+                    kept={keptWords}
+                    fingerDraw={fingerDraw}
+                    onEdit={wordPick.edit}
+                  />
+                )}
                 {!aiMode && (
                   <InstrumentLayer
                     pageId={page.id}
@@ -4778,6 +4844,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             />
           )}
           {timePick && currentPage && <AreaBanner icon={<GitCommitHorizontal size={22} />} text={`${timePick.t ? `‘${timePick.t}’ ` : "사건"}필기를 끌어서 감싸세요`} hint="톡 누르면 가까운 필기를 알아서 감쌉니다" onCancel={() => pickedTime(currentPage, null)} />}
+          {pickOn && <WordPickPanel state={wordPick.state} kept={keptWords} fingerDraw={fingerDraw} onDrop={wordPick.drop} onSwap={wordPick.swap} onJoin={wordPick.join} onKeep={() => void wordPick.keep()} onCancel={wordPick.cancel} />}
           {!aiMode && <ClassTools />}
           {!aiMode && <ScratchPad render={renderPadInk} onInsert={reading || !currentPage ? undefined : insertPad} pageWidth={() => pageGeometry()?.rect.width ?? 0} />}
           {!aiMode && <SearchPanel from={currentPage && { doc: doc.id, page: currentPage.id }} onBook={openWordBook} />}
@@ -5662,6 +5729,7 @@ export function Editor({ opened, onHome, onDocChange, headerExtra, onAi, ai, res
             live={{ doc, inkOf: (id) => inkRef.current[id]?.present ?? NO_STROKES }}
             pageId={currentPage?.id}
             draft={wordBook.draft}
+            onPick={currentPage ? () => wordPick.start() : undefined}
             onGo={(to) => {
               setWordBook(null);
               goToPlace(to);

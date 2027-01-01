@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Copy, Eye, Highlighter, Languages, Pencil, Play, Plus, Shuffle, Trash2, Volume2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Copy, Eye, Highlighter, Languages, Pencil, Play, Plus, Shuffle, TextSelect, Trash2, Volume2, X } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { countWords, listWords, parsePaste, wordKey, wordsAsTable, type Word, type WordRow, type WordSort } from "../doc/words";
 import { gatherMarks } from "../doc/book";
@@ -57,6 +57,8 @@ interface Props {
   pageId?: string;
   /** 한꺼번에 담을 글 (글상자의 낱말들) */
   draft?: string;
+  /** 본문에서 고르기 (v1.14, 편집 화면) */
+  onPick?: () => void;
   onGo: (to: Place) => void;
   onClose: () => void;
 }
@@ -64,7 +66,7 @@ interface Props {
 /** 한 번에 그리는 줄 수 */
 const CHUNK = 150;
 
-export default function WordBookDialog({ live, pageId, draft, onGo, onClose }: Props) {
+export default function WordBookDialog({ live, pageId, draft, onPick, onGo, onClose }: Props) {
   const lib = useLibraryView()?.lib;
   const words = lib?.words;
   const dict = useDict();
@@ -207,6 +209,11 @@ export default function WordBookDialog({ live, pageId, draft, onGo, onClose }: P
           <>
             <AddBar dict={ready} words={words ?? {}} from={from} onAdded={() => setDone(false)} />
             <div className="wb-more">
+              {onPick && (
+                <button type="button" onClick={onPick}>
+                  <TextSelect size={16} /> 본문에서 고르기
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

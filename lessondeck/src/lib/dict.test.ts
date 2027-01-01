@@ -34,6 +34,9 @@ describe("영어사전 자료 (v1.12)", () => {
   it("역사·사회 낱말은 적은 그대로", () => {
     for (const [w, m] of [["independence", "독립, 자립, 자주"], ["cold war", "냉전"], ["warlord", "군벌"], ["suffrage", "참정권, 선거권, 투표권"], ["extraterritorial", "치외 법권의"]]) expect([w, meaningOf(entryOf(d, w)!)]).toEqual([w, m]);
   });
+  it("묵음 e·겹친 끝 글자·이름: 엉뚱한 짧은 말로 가지 않는다 (v1.14)", () => {
+    for (const [q, w] of "rates rate|notes note|sites site|games game|wages wage|hoped hope|hopped hop|hoping hope|stared stare|starred star|planes plane|using use|cured cure|striped stripe|pasted paste|changed change|changes change|themes theme|pines pine|unites unite|bathed bathe|breathed breathe|rolled roll|controlled control|telling tell|posted post|imposed impose|resisted resist|arranged arrange|boxes box|churches church|heroes hero|tried try|visited visit|created create|agreed agree|led lead|sat sit|wider wide".split("|").map((x) => x.split(" "))) expect([q, lookup(d, q)?.entry.w]).toEqual([q, w]);
+  });
   it("우리말로 찾기: 하다·한 꼴이 달라도", () => {
     expect(byKorean(d, "중요하다").map((e) => e.w)).toContain("important");
     expect(byKorean(d, "불평등 조약")[0].w).toBe("unequal treaty");

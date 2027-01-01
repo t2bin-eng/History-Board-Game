@@ -95,21 +95,26 @@ export function baseForms(d: Dict, key: string): string[] {
   add(w);
   add(d.forms.get(w));
   const cut = (n: number) => w.slice(0, -n);
-  /** 겹친 끝 글자(stopped)와 묵음 e(making) */
-  const stem = (s: string) => {
-    if (/([bdfgklmnprtvz])\1$/.test(s)) add(s.slice(0, -1));
-    if (/[^aeiou]$|[aeiou]e$|ue$/.test(s) || s.endsWith("e")) add(s);
-    add(`${s}e`);
-    add(s);
+  const inDict = (x: string) => !!rowOf(d.main, x) || !!rowOf(d.more, x);
+  const isVerb = (x: string) => /\t(.*;)?v:/.test(rowOf(d.main, x) ?? "");
+  /** 겹친 끝 글자(stopped)와 묵음 e(making). verb: -ed·-ing 앞은 동사이므로 동사인 것부터 (pasted → past가 아니라 paste) */
+  const stem = (x: string, verb: boolean) => {
+    // 짧은 홀소리 + 닿소리 하나로 끝나는 짧은 말은 끝 글자를 겹치므로(hop → hopping), 겹치지 않았으면 묵음 e가 빠진 것 (hoping → hope)
+    if (/^[^aeiou]*[aeiou][^aeiouwxy]$/.test(x) || x.endsWith("th")) return [`${x}e`, x].forEach(add);
+    const short = /([bdfgklmnprtvz])\1$/.test(x) && !isVerb(x) ? [x.slice(0, -1)] : [];
+    const list = [...short, x, `${x}e`];
+    if (verb) list.sort((a, b) => Number(isVerb(b)) - Number(isVerb(a)));
+    list.forEach(add);
   };
   if (w.endsWith("ies")) add(`${cut(3)}y`);
-  if (w.endsWith("es")) add(cut(2));
+  // rates → rate (rat이 아니라), boxes → box (boxe는 없는 말)
   if (w.endsWith("s") && !w.endsWith("ss")) add(cut(1));
+  if (/(s|x|z|ch|sh|o|i)es$/.test(w) || (w.endsWith("es") && !inDict(cut(1)))) add(cut(2));
   if (/i(ed|er|est|ly)$/.test(w)) add(w.replace(/i(ed|er|est|ly)$/, "y"));
-  if (w.endsWith("ed")) stem(cut(2));
-  if (w.endsWith("ing")) stem(cut(3));
-  if (w.endsWith("er")) stem(cut(2));
-  if (w.endsWith("est")) stem(cut(3));
+  if (w.endsWith("ed")) stem(cut(2), true);
+  if (w.endsWith("ing")) stem(cut(3), true);
+  if (w.endsWith("er")) stem(cut(2), false);
+  if (w.endsWith("est")) stem(cut(3), false);
   if (w.endsWith("ly")) add(cut(2));
   // 영국식 철자 (organised → organized → organize)
   for (const us of [w.replace(/is(e[drs]?|ing|ations?)$/, "iz$1"), w.replace(/our/, "or")])
@@ -122,7 +127,9 @@ export function baseForms(d: Dict, key: string): string[] {
     add(w.replace(/-/g, " "));
     add(w.replace(/-/g, ""));
   }
-  return out;
+  // 사람·땅 이름(Chang, Sat.)은 여느 낱말 뒤로
+  const name = (x: string) => /^[^\t]*[A-Z]/.test(rowOf(d.main, x) ?? rowOf(d.more, x) ?? "");
+  return out.sort((a, b) => Number(name(a)) - Number(name(b)));
 }
 
 export interface Lookup {
@@ -137,7 +144,9 @@ export function lookup(d: Dict, query: string): Lookup | null {
   const key = cleanLookup(query);
   if (!key) return null;
   const bases = baseForms(d, key);
-  const own = entryOf(d, key);
+  const exact = entryOf(d, key);
+  // 작은 글자로 쓴 led·sat은 LED·Sat이 아니라 lead·sit의 활용형
+  const own = exact && /[A-Z]/.test(exact.w) && !/[A-Z]/.test(query) && bases.some((b) => rowOf(d.main, b)) ? null : exact;
   // 보탠 자료에만 있는 활용형(treaties 따위)보다 뜻이 제대로 있는 원형을 먼저
   if (own && (own.groups.length || !bases.some((b) => rowOf(d.main, b)))) return { entry: own, also: bases.filter((b) => rowOf(d.main, b) && !sameFamily(d, key, b)) };
   const base = bases.find((b) => rowOf(d.main, b)) ?? bases[0];

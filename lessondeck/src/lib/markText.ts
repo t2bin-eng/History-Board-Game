@@ -1,16 +1,17 @@
-import { textUnder, type BookItem, type TextRun } from "../doc/book";
+import { textUnder, type BookItem } from "../doc/book";
+import type { FontRun } from "../doc/pickWords";
 import { openPdf } from "../pdf/pdfjs";
 import { getAsset } from "../store/docStore";
 
 // 형광펜이 덮은 PDF 글자 (v1.5 단권화 노트의 중복 확인). 쪽의 글자와 그 자리를 그때 읽어 쓰고 저장하지 않는다
 
-/** 원래 PDF 쪽의 글자 토막들 (쪽 가로·세로 0~1) */
-export async function pdfRuns(pdf: Awaited<ReturnType<typeof openPdf>>, pageIndex: number): Promise<TextRun[]> {
+/** 원래 PDF 쪽의 글자 토막들 (쪽 가로·세로 0~1). 글꼴(font·face)은 글자 폭을 어림할 때 (v1.14) */
+export async function pdfRuns(pdf: Awaited<ReturnType<typeof openPdf>>, pageIndex: number): Promise<FontRun[]> {
   const page = await pdf.getPage(pageIndex + 1);
   try {
     const vp = page.getViewport({ scale: 1 });
     const content = await page.getTextContent();
-    const out: TextRun[] = [];
+    const out: FontRun[] = [];
     for (const item of content.items) {
       if (!("str" in item) || !item.str.trim()) continue;
       const [a, b, c, d, e, f] = item.transform as number[];
@@ -25,7 +26,7 @@ export async function pdfRuns(pdf: Awaited<ReturnType<typeof openPdf>>, pageInde
       const x = m0 * e + m2 * f + m4;
       const base = m1 * e + m3 * f + m5;
       const tall = Math.abs(upY);
-      out.push({ text: item.str, x0: x / vp.width, x1: (x + item.width) / vp.width, y0: (base - tall * 0.85) / vp.height, y1: (base + tall * 0.2) / vp.height });
+      out.push({ text: item.str, x0: x / vp.width, x1: (x + item.width) / vp.width, y0: (base - tall * 0.85) / vp.height, y1: (base + tall * 0.2) / vp.height, font: content.styles[item.fontName]?.fontFamily, face: item.fontName });
     }
     return out;
   } finally {
@@ -55,7 +56,7 @@ export async function markTexts(items: readonly BookItem[], aspectOf: (it: BookI
       continue;
     }
     try {
-      const pages = new Map<number, TextRun[]>();
+      const pages = new Map<number, FontRun[]>();
       for (const it of list) {
         if (stop()) break;
         if (it.page.kind !== "pdf") continue;

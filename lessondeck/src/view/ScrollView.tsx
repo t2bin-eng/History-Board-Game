@@ -557,6 +557,8 @@ export function ScrollView(props: Props) {
       const id = pageOf(start.target);
       takeCurrent(id);
       if (id && start.target?.closest(".web-shield")) setWebActive(id);
+      // 낱말을 톡톡 고르는 중에는 두 번 톡이 확대가 아니다 (v1.14)
+      if (start.target?.closest("[data-tap-picks]")) return;
       if (lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(p.x - lastTap.p.x, p.y - lastTap.p.y) < 40) {
         lastTap = null;
         const v = view.current;
